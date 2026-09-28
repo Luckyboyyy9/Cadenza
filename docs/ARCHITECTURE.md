@@ -2,19 +2,19 @@
 
 ## 1. Stack yang direkomendasikan
 
-| Lapisan | Pilihan | Alasan |
-|---|---|---|
-| Framework | **Next.js (App Router) + TypeScript** | Satu basis kode untuk web + PWA, server actions/route handlers untuk webhook |
-| UI | Tailwind CSS + shadcn/ui (dikustom sesuai `design.md`) + Lucide | Cepat, konsisten dengan token |
-| State/data klien | TanStack Query + Zustand (seperlunya) | Cache, sinkron, offline-friendly |
-| Database & Auth | **Supabase** (Postgres + Auth + RLS) | Cepat untuk MVP, RLS untuk isolasi data |
-| PWA | **Serwist** (service worker untuk Next.js) + Web App Manifest | Precache, runtime cache, background sync |
-| Validasi | Zod | Skema tunggal untuk form, API, dan output LLM |
-| Tanggal | date-fns + date-fns-tz | Zona waktu pengguna |
-| Grafik | Recharts atau visx | Ringan, dapat diaksesibilitaskan |
-| LLM | Gemini atau Claude via API (server-side saja) | Penjelasan coach, ringkasan; bukan sumber angka beban |
-| Deploy | Vercel (web) + Supabase (DB) | Cepat; cron lewat Vercel Cron / Supabase pg_cron |
-| Test | Vitest (unit, terutama mesin latihan), Playwright (e2e) | Mesin latihan harus teruji ketat |
+| Lapisan          | Pilihan                                                         | Alasan                                                                       |
+| ---------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Framework        | **Next.js (App Router) + TypeScript**                           | Satu basis kode untuk web + PWA, server actions/route handlers untuk webhook |
+| UI               | Tailwind CSS + shadcn/ui (dikustom sesuai `design.md`) + Lucide | Cepat, konsisten dengan token                                                |
+| State/data klien | TanStack Query + Zustand (seperlunya)                           | Cache, sinkron, offline-friendly                                             |
+| Database & Auth  | **Supabase** (Postgres + Auth + RLS)                            | Cepat untuk MVP, RLS untuk isolasi data                                      |
+| PWA              | **Serwist** (service worker untuk Next.js) + Web App Manifest   | Precache, runtime cache, background sync                                     |
+| Validasi         | Zod                                                             | Skema tunggal untuk form, API, dan output LLM                                |
+| Tanggal          | date-fns + date-fns-tz                                          | Zona waktu pengguna                                                          |
+| Grafik           | Recharts atau visx                                              | Ringan, dapat diaksesibilitaskan                                             |
+| LLM              | Gemini atau Claude via API (server-side saja)                   | Penjelasan coach, ringkasan; bukan sumber angka beban                        |
+| Deploy           | Vercel (web) + Supabase (DB)                                    | Cepat; cron lewat Vercel Cron / Supabase pg_cron                             |
+| Test             | Vitest (unit, terutama mesin latihan), Playwright (e2e)         | Mesin latihan harus teruji ketat                                             |
 
 Catatan: ini rekomendasi. Jika ingin alternatif (mis. SvelteKit, Firebase), perbarui file ini dulu.
 
@@ -103,14 +103,14 @@ Semua tabel berisi data pengguna memakai **RLS**: `user_id = auth.uid()`. Token 
 
 ## 6. Integrasi jam tangan & platform
 
-| Platform | Jalur realistis | Catatan |
-|---|---|---|
-| **Strava** | OAuth + webhook (API publik) | Jalur utama MVP. Garmin, Coros, Apple Watch, dan Fitbit biasanya bisa menyinkronkan ke Strava. Periksa Strava API Agreement terkini (batas penggunaan data, AI, rate limit) |
-| **File .fit/.gpx/.tcx** | Unggah manual + parser | Cadangan universal, tanpa persetujuan partner |
-| **Garmin** | Garmin Connect Developer Program | Perlu pendaftaran/persetujuan bisnis; tunda |
-| **Coros** | Program partner API | Perlu persetujuan; tunda |
-| **Fitbit** | Fitbit Web API | Status API bertransisi; verifikasi dokumentasi terbaru sebelum membangun |
-| **Apple Watch / Health** | HealthKit hanya untuk app native | Tidak bisa dari PWA; butuh app iOS pendamping (fase akhir) |
+| Platform                 | Jalur realistis                  | Catatan                                                                                                                                                                     |
+| ------------------------ | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Strava**               | OAuth + webhook (API publik)     | Jalur utama MVP. Garmin, Coros, Apple Watch, dan Fitbit biasanya bisa menyinkronkan ke Strava. Periksa Strava API Agreement terkini (batas penggunaan data, AI, rate limit) |
+| **File .fit/.gpx/.tcx**  | Unggah manual + parser           | Cadangan universal, tanpa persetujuan partner                                                                                                                               |
+| **Garmin**               | Garmin Connect Developer Program | Perlu pendaftaran/persetujuan bisnis; tunda                                                                                                                                 |
+| **Coros**                | Program partner API              | Perlu persetujuan; tunda                                                                                                                                                    |
+| **Fitbit**               | Fitbit Web API                   | Status API bertransisi; verifikasi dokumentasi terbaru sebelum membangun                                                                                                    |
+| **Apple Watch / Health** | HealthKit hanya untuk app native | Tidak bisa dari PWA; butuh app iOS pendamping (fase akhir)                                                                                                                  |
 
 Semua status di atas harus diverifikasi ulang saat fase integrasi karena kebijakan API bisa berubah.
 

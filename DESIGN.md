@@ -6,7 +6,7 @@
 
 ## 1. Arah visual
 
-**Nama konsep:** *Neo-Pop Athletic*
+**Nama konsep:** _Neo-Pop Athletic_
 **Kata kunci:** volt, glow, sticker, bento, bouncy, hype tapi tetap suportif.
 
 Gen Z menyukai antarmuka yang punya kepribadian, terasa seperti "milikku", dan enak dibagikan ke Story. Prinsipnya:
@@ -25,16 +25,16 @@ Referensi rasa (bukan untuk ditiru persis): app olahraga bertema neon, kartu rec
 
 ### 2.1 Palet inti
 
-| Nama | Hex | Peran |
-|---|---|---|
-| **Volt** | `#C6FF3D` | Warna utama: CTA, sesi hari ini, progres |
-| **Hyper Violet** | `#7B5CFF` | Aksen sekunder: strength, level, elemen "coach" |
-| **Bubblegum** | `#FF5CAA` | Aksen highlight: streak, badge, momen perayaan |
-| **Aqua Pop** | `#2DE2E6` | Aksen dingin: mobility, info, gradien |
-| **Tangerine** | `#FF8A3D` | Intensitas tempo, peringatan ringan |
-| **Midnight** | `#0B0B12` | Latar gelap utama |
-| **Lavender Mist** | `#F7F3FF` | Latar terang utama |
-| **Ink** | `#14102B` | Teks/border di mode terang, teks di atas Volt |
+| Nama              | Hex       | Peran                                           |
+| ----------------- | --------- | ----------------------------------------------- |
+| **Volt**          | `#C6FF3D` | Warna utama: CTA, sesi hari ini, progres        |
+| **Hyper Violet**  | `#7B5CFF` | Aksen sekunder: strength, level, elemen "coach" |
+| **Bubblegum**     | `#FF5CAA` | Aksen highlight: streak, badge, momen perayaan  |
+| **Aqua Pop**      | `#2DE2E6` | Aksen dingin: mobility, info, gradien           |
+| **Tangerine**     | `#FF8A3D` | Intensitas tempo, peringatan ringan             |
+| **Midnight**      | `#0B0B12` | Latar gelap utama                               |
+| **Lavender Mist** | `#F7F3FF` | Latar terang utama                              |
+| **Ink**           | `#14102B` | Teks/border di mode terang, teks di atas Volt   |
 
 Aturan pemakaian: **60% netral, 30% Volt, 10% aksen lain** di satu layar. Jangan menaruh tiga aksen di satu komponen kecuali kartu perayaan/recap.
 
@@ -43,40 +43,40 @@ Aturan pemakaian: **60% netral, 30% Volt, 10% aksen lain** di satu layar. Jangan
 ```css
 :root {
   /* Mode terang */
-  --bg: #F7F3FF;
-  --surface: #FFFFFF;
-  --surface-2: #EEE8FF;
-  --border: #14102B;          /* border tegas untuk gaya sticker */
-  --text: #14102B;
-  --text-muted: #5E5A78;
+  --bg: #f7f3ff;
+  --surface: #ffffff;
+  --surface-2: #eee8ff;
+  --border: #14102b; /* border tegas untuk gaya sticker */
+  --text: #14102b;
+  --text-muted: #5e5a78;
 
-  --primary: #C6FF3D;         /* Volt */
-  --on-primary: #14102B;      /* teks di atas Volt: selalu Ink */
-  --secondary: #6A45FF;       /* Violet versi terang (kontras lebih baik di latar putih) */
-  --on-secondary: #FFFFFF;
-  --highlight: #FF3D9A;
-  --aqua: #00B8C4;
-  --tangerine: #F06A1A;
+  --primary: #c6ff3d; /* Volt */
+  --on-primary: #14102b; /* teks di atas Volt: selalu Ink */
+  --secondary: #6a45ff; /* Violet versi terang (kontras lebih baik di latar putih) */
+  --on-secondary: #ffffff;
+  --highlight: #ff3d9a;
+  --aqua: #00b8c4;
+  --tangerine: #f06a1a;
 
   /* Status */
-  --success: #16A66B;
-  --warning: #E0A100;
-  --danger: #E5344F;
-  --info: #2F6FDE;
+  --success: #16a66b;
+  --warning: #e0a100;
+  --danger: #e5344f;
+  --info: #2f6fde;
 
   /* Intensitas sesi */
-  --z-easy: #3DDC97;
-  --z-steady: #FFD84D;
-  --z-tempo: #FF8A3D;
-  --z-hard: #FF4D6D;
-  --z-strength: #7B5CFF;
-  --z-mobility: #2DE2E6;
-  --z-rest: #8B88A6;
+  --z-easy: #3ddc97;
+  --z-steady: #ffd84d;
+  --z-tempo: #ff8a3d;
+  --z-hard: #ff4d6d;
+  --z-strength: #7b5cff;
+  --z-mobility: #2de2e6;
+  --z-rest: #8b88a6;
 
   /* Gradien (pakai hemat) */
-  --grad-volt: linear-gradient(135deg, #C6FF3D 0%, #2DE2E6 100%);
-  --grad-dusk: linear-gradient(135deg, #7B5CFF 0%, #FF5CAA 100%);
-  --grad-heat: linear-gradient(135deg, #FF8A3D 0%, #FF5CAA 100%);
+  --grad-volt: linear-gradient(135deg, #c6ff3d 0%, #2de2e6 100%);
+  --grad-dusk: linear-gradient(135deg, #7b5cff 0%, #ff5caa 100%);
+  --grad-heat: linear-gradient(135deg, #ff8a3d 0%, #ff5caa 100%);
 
   /* Sticker shadow */
   --shadow-sticker: 4px 4px 0 0 var(--border);
@@ -84,33 +84,35 @@ Aturan pemakaian: **60% netral, 30% Volt, 10% aksen lain** di satu layar. Jangan
 }
 
 [data-theme="dark"] {
-  --bg: #0B0B12;
-  --surface: #14141F;
-  --surface-2: #1D1D2B;
-  --border: #2E2E42;
-  --text: #F5F3FF;
-  --text-muted: #A6A3BD;
+  --bg: #0b0b12;
+  --surface: #14141f;
+  --surface-2: #1d1d2b;
+  --border: #2e2e42;
+  --text: #f5f3ff;
+  --text-muted: #a6a3bd;
 
-  --primary: #C6FF3D;
-  --on-primary: #10130A;
-  --secondary: #7B5CFF;
-  --on-secondary: #FFFFFF;
-  --highlight: #FF5CAA;
-  --aqua: #2DE2E6;
-  --tangerine: #FF8A3D;
+  --primary: #c6ff3d;
+  --on-primary: #10130a;
+  --secondary: #7b5cff;
+  --on-secondary: #ffffff;
+  --highlight: #ff5caa;
+  --aqua: #2de2e6;
+  --tangerine: #ff8a3d;
 
-  --success: #3DDC97;
-  --warning: #FFC940;
-  --danger: #FF5470;
-  --info: #4DA3FF;
+  --success: #3ddc97;
+  --warning: #ffc940;
+  --danger: #ff5470;
+  --info: #4da3ff;
 
-  --shadow-sticker: 0 0 0 1px var(--border), 0 0 24px rgba(198, 255, 61, 0.18); /* glow, bukan offset */
+  --shadow-sticker:
+    0 0 0 1px var(--border), 0 0 24px rgba(198, 255, 61, 0.18); /* glow, bukan offset */
   --shadow-soft: 0 16px 40px rgba(0, 0, 0, 0.5);
 }
 ```
 
 Catatan gaya per mode:
-- **Gelap:** kartu memakai permukaan bertingkat + border tipis; elemen kunci diberi *glow* Volt lembut.
+
+- **Gelap:** kartu memakai permukaan bertingkat + border tipis; elemen kunci diberi _glow_ Volt lembut.
 - **Terang:** kartu kunci memakai **border 2 px Ink + offset shadow keras** (rasa sticker/neo-brutalism); kartu biasa cukup border tipis.
 - Volt di latar terang **tidak dipakai sebagai warna teks**. Hanya sebagai isi (fill) dengan teks Ink.
 
@@ -123,11 +125,11 @@ Catatan gaya per mode:
 
 ### 2.4 Tipografi
 
-| Peran | Font | Catatan |
-|---|---|---|
-| **Display** (judul, angka hero) | **Unbounded** (600–800) | Lebar, chunky, ber-karakter. Pakai hanya untuk judul dan angka besar |
-| **Body / UI** | **Plus Jakarta Sans** (400–700) | Dirancang dengan konteks Indonesia, sangat terbaca di layar kecil |
-| **Data / angka tabel** | **JetBrains Mono** (500–700), `tabular-nums` | Pace, waktu, split |
+| Peran                           | Font                                         | Catatan                                                              |
+| ------------------------------- | -------------------------------------------- | -------------------------------------------------------------------- |
+| **Display** (judul, angka hero) | **Unbounded** (600–800)                      | Lebar, chunky, ber-karakter. Pakai hanya untuk judul dan angka besar |
+| **Body / UI**                   | **Plus Jakarta Sans** (400–700)              | Dirancang dengan konteks Indonesia, sangat terbaca di layar kecil    |
+| **Data / angka tabel**          | **JetBrains Mono** (500–700), `tabular-nums` | Pace, waktu, split                                                   |
 
 Muat lewat `next/font` (self-host) dengan fallback `system-ui, sans-serif`. Bila performa terasa berat, kurangi bobot Unbounded ke satu (700).
 
@@ -148,7 +150,7 @@ Judul display: `line-height 1.05`, `letter-spacing -0.02em`. Body: `line-height 
 ### 2.7 Gerak & feedback
 
 - Durasi: `120 ms` (mikro), `240 ms` (transisi), `420 ms` (perayaan). Easing pegas: `cubic-bezier(0.34, 1.56, 0.64, 1)` untuk elemen "muncul", `cubic-bezier(0.2, 0.8, 0.2, 1)` untuk transisi biasa.
-- Momen reward: sesi selesai → cincin terisi + **confetti singkat (≤ 1,2 dtk)** + angka *count-up*; rencana dibuat → kartu rencana "pop in"; naik level → glow + badge.
+- Momen reward: sesi selesai → cincin terisi + **confetti singkat (≤ 1,2 dtk)** + angka _count-up_; rencana dibuat → kartu rencana "pop in"; naik level → glow + badge.
 - Tekan tombol: skala turun 0.97 + geser sticker shadow (efek "ditekan").
 - Haptic: `navigator.vibrate(10)` singkat pada aksi penting (Android; abaikan bila tak didukung).
 - `prefers-reduced-motion`: matikan confetti/pegas, ganti fade sederhana.
@@ -162,30 +164,31 @@ Judul display: `line-height 1.05`, `letter-spacing -0.02em`. Body: `line-height 
 
 ## 3. Komponen inti
 
-| Komponen | Spesifikasi |
-|---|---|
-| **Button primary** | Isi Volt, teks Ink, radius full, tinggi 52 px, sticker shadow (terang) / glow (gelap). Pressed: geser + shadow mengecil |
-| **Button secondary** | Border 2 px, latar transparan; **Ghost** untuk aksi tersier |
-| **BentoCard** | Radius `lg`, padding 16, judul kecil muted + konten. Varian: `plain`, `volt`, `dusk` (gradien), `glass` |
-| **SessionHero** | Blok 2×2 di beranda: tipe sesi (chip warna zona), jarak/durasi sangat besar, pace target, tombol "Gas, lihat sesi" |
-| **StreakBadge** | Api/kilat + jumlah minggu; animasi kecil saat bertambah |
-| **LevelBar** | "Cadenza Level" + bilah XP tipis dengan label level |
-| **StickerChip** | Label pendek (zona, badge, fase) dengan border dan sedikit rotasi opsional |
-| **WeekStrip** | 7 hari; hari ini diberi lingkaran Volt; selesai = centang mint; terlewat = titik redup |
-| **IntensityBar** | Profil sesi horizontal, warna per zona, bentuk batang membulat |
-| **StepList** | Langkah sesi dengan garis waktu vertikal berwarna zona |
-| **ProgressRing** | Cincin tebal dengan ujung membulat; gradien Volt→Aqua |
-| **CoachBubble** | Balon obrolan dengan avatar Coach (Violet), maksimum 3 kalimat, boleh 1 emoji |
-| **RecapCard** | Kartu 9:16 untuk dibagikan (lihat bagian 5) |
-| **BottomNav** | 4 tab (Hari Ini, Rencana, Progres, Kamu); tab aktif berupa pil Volt dengan label; ikon + label |
-| **Sheet** | Bottom sheet radius `xl`, handle jelas, swipe untuk menutup |
-| **Toast/Banner** | Bergaya sticker; status sync/offline/adaptasi |
-| **Skeleton** | Bentuk sesuai konten, shimmer halus |
-| **Empty state** | Ilustrasi flat + satu kalimat + satu CTA |
+| Komponen             | Spesifikasi                                                                                                             |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **Button primary**   | Isi Volt, teks Ink, radius full, tinggi 52 px, sticker shadow (terang) / glow (gelap). Pressed: geser + shadow mengecil |
+| **Button secondary** | Border 2 px, latar transparan; **Ghost** untuk aksi tersier                                                             |
+| **BentoCard**        | Radius `lg`, padding 16, judul kecil muted + konten. Varian: `plain`, `volt`, `dusk` (gradien), `glass`                 |
+| **SessionHero**      | Blok 2×2 di beranda: tipe sesi (chip warna zona), jarak/durasi sangat besar, pace target, tombol "Gas, lihat sesi"      |
+| **StreakBadge**      | Api/kilat + jumlah minggu; animasi kecil saat bertambah                                                                 |
+| **LevelBar**         | "Cadenza Level" + bilah XP tipis dengan label level                                                                     |
+| **StickerChip**      | Label pendek (zona, badge, fase) dengan border dan sedikit rotasi opsional                                              |
+| **WeekStrip**        | 7 hari; hari ini diberi lingkaran Volt; selesai = centang mint; terlewat = titik redup                                  |
+| **IntensityBar**     | Profil sesi horizontal, warna per zona, bentuk batang membulat                                                          |
+| **StepList**         | Langkah sesi dengan garis waktu vertikal berwarna zona                                                                  |
+| **ProgressRing**     | Cincin tebal dengan ujung membulat; gradien Volt→Aqua                                                                   |
+| **CoachBubble**      | Balon obrolan dengan avatar Coach (Violet), maksimum 3 kalimat, boleh 1 emoji                                           |
+| **RecapCard**        | Kartu 9:16 untuk dibagikan (lihat bagian 5)                                                                             |
+| **BottomNav**        | 4 tab (Hari Ini, Rencana, Progres, Kamu); tab aktif berupa pil Volt dengan label; ikon + label                          |
+| **Sheet**            | Bottom sheet radius `xl`, handle jelas, swipe untuk menutup                                                             |
+| **Toast/Banner**     | Bergaya sticker; status sync/offline/adaptasi                                                                           |
+| **Skeleton**         | Bentuk sesuai konten, shimmer halus                                                                                     |
+| **Empty state**      | Ilustrasi flat + satu kalimat + satu CTA                                                                                |
 
 ## 4. Layar
 
 ### 4.1 Onboarding — "Vibe check" 5 langkah
+
 - Satu pertanyaan per layar, latar gelap dengan blob gradien halus di sudut, progres berupa 5 segmen Volt.
 - Pilihan berupa **kartu besar yang bisa ditekan** (bukan dropdown), bersuara santai: "Baru mulai", "Udah rutin", "Kejar PB".
 - Slider besar untuk jarak dan hari; hasil langsung terlihat ("Kamu akan lari 3× seminggu").
@@ -193,6 +196,7 @@ Judul display: `line-height 1.05`, `letter-spacing -0.02em`. Body: `line-height 
 - Screening PAR-Q dibuat ringan dan jelas, bukan formulir menakutkan.
 
 ### 4.2 Hari Ini (beranda, bento)
+
 ```
 ┌──────────────┬───────┐
 │ SessionHero  │Streak │
@@ -205,33 +209,42 @@ Judul display: `line-height 1.05`, `letter-spacing -0.02em`. Body: `line-height 
 │ (2x1)    │ minggu 1x1│
 └──────────┴───────────┘
 ```
+
 Hari libur: SessionHero berganti menjadi kartu "Rest day" (tetap ada isi: tips pemulihan, mobility 10 menit opsional).
 
 ### 4.3 Rencana
+
 Tampilan minggu (default) dan bulan. Header: chip fase (Base/Build/Peak/Taper) + hitung mundur "H-42 lomba". Sesi ditampilkan sebagai kartu dengan bilah zona di kiri. Tahan atau geser untuk pindah, lewati, tukar.
 
 ### 4.4 Detail sesi
+
 Judul + baris "Kenapa sesi ini?", IntensityBar, StepList, target pace/RPE, tips, tombol "Tandai selesai" (primary) dan "Log manual". Bagian strength: gerakan bergaya kartu horizontal dengan set × repetisi.
 
 ### 4.5 Progres
+
 Maksimum 4 blok bento: volume mingguan (bar), tren pace easy (garis), konsistensi 12 minggu (heatmap kotak), prediksi waktu lomba. Tiap blok punya satu kalimat kesimpulan bernada santai ("Volume kamu naik 8% — aman dan solid").
 
 ### 4.6 Kamu (profil)
+
 Kartu identitas gaya sticker (nama, level, total km), target, zona pace, integrasi (Strava terhubung/putuskan), tema, notifikasi, bahasa, ekspor/hapus data.
 
 ## 5. Gamifikasi & fitur shareable
 
 ### 5.1 Prinsip aman (penting)
+
 Gamifikasi tidak boleh mendorong latihan berlebihan.
+
 - **Streak dihitung mingguan** (menyelesaikan mayoritas sesi rencana), bukan harian. **Hari istirahat dan minggu cutback tetap menjaga streak.**
 - Tidak ada reward untuk "lari lebih banyak dari rencana".
 - Badge menghargai konsistensi, pemulihan, dan hasil (bukan volume ekstrem).
 - Level (XP) naik dari menyelesaikan sesi sesuai rencana, log RPE, dan sesi mobility/strength.
 
 ### 5.2 Contoh badge
+
 "Minggu Pertama", "5 Minggu Konsisten", "Long Run Pertama", "Rest Day Juara" (mengikuti hari istirahat), "PB Baru", "Mobility Enjoyer".
 
 ### 5.3 RecapCard (untuk Story/status)
+
 - Ukuran 1080×1920, digenerate di klien (canvas) atau server (OG image).
 - Tema: latar `--bg` dengan blob gradien `--grad-dusk` atau `--grad-volt`, angka utama sangat besar (Unbounded), satu-dua stat pendukung, badge, logo kecil.
 - Varian: setelah sesi, rekap mingguan, badge baru, hitung mundur lomba.
@@ -244,15 +257,15 @@ Gamifikasi tidak boleh mendorong latihan berlebihan.
 - Kalimat pendek, kata kerja aktif, tanpa menggurui, tanpa rasa bersalah ("Nggak apa-apa skip, minggu ini kita sesuaikan").
 - Angka konsisten: `5,2 km`, `5:30 /km`, `42 mnt`.
 
-| Situasi | Contoh |
-|---|---|
-| Sesi easy | "Santai aja hari ini. Pace ngobrol, bangun fondasi." |
-| Sesi keras | "Hari kerja keras. Warm-up yang bener dulu ya." |
-| Selesai | "Kelar! Sesi ke-12 masuk. Badan kamu makin siap." |
-| Terlewat | "Kelewat? Aman. Kita geser dan lanjut tanpa ngebut." |
-| Rest day | "Istirahat itu bagian dari latihan. Beneran." |
+| Situasi           | Contoh                                                                       |
+| ----------------- | ---------------------------------------------------------------------------- |
+| Sesi easy         | "Santai aja hari ini. Pace ngobrol, bangun fondasi."                         |
+| Sesi keras        | "Hari kerja keras. Warm-up yang bener dulu ya."                              |
+| Selesai           | "Kelar! Sesi ke-12 masuk. Badan kamu makin siap."                            |
+| Terlewat          | "Kelewat? Aman. Kita geser dan lanjut tanpa ngebut."                         |
+| Rest day          | "Istirahat itu bagian dari latihan. Beneran."                                |
 | Peringatan risiko | "Beberapa sesi terasa berat berturut-turut. Yuk turunin dulu intensitasnya." |
-| Nyeri | "Kalau nyerinya bukan pegal biasa, stop dulu dan cek ke tenaga kesehatan." |
+| Nyeri             | "Kalau nyerinya bukan pegal biasa, stop dulu dan cek ke tenaga kesehatan."   |
 
 Hindari: bahasa toxic-positivity, "no pain no gain", body-shaming, klaim medis, dan perbandingan dengan pengguna lain.
 
@@ -303,11 +316,12 @@ Hindari: bahasa toxic-positivity, "no pain no gain", body-shaming, klaim medis, 
 
 ## 12. Brand: Cadenza
 
-**Makna nama.** *Cadenza* adalah istilah musik untuk bagian solo yang bebas dan penuh ekspresi, dan bunyinya dekat dengan *cadence* (irama langkah per menit). Artinya: lari yang punya ritme dan kepribadian kamu sendiri.
+**Makna nama.** _Cadenza_ adalah istilah musik untuk bagian solo yang bebas dan penuh ekspresi, dan bunyinya dekat dengan _cadence_ (irama langkah per menit). Artinya: lari yang punya ritme dan kepribadian kamu sendiri.
 
 **Tagline (pilih satu, uji ke calon pengguna)**
-- EN: *"Find your rhythm."* / *"Every step in rhythm."*
-- ID: *"Temukan ritme larimu."* / *"Lari sesuai iramamu."*
+
+- EN: _"Find your rhythm."_ / _"Every step in rhythm."_
+- ID: _"Temukan ritme larimu."_ / _"Lari sesuai iramamu."_
 
 **Wordmark:** `cadenza` huruf kecil, Unbounded 700, letter-spacing -0.02em. Titik/aksen kecil berwarna Volt sebagai "ketukan" (mis. di atas huruf "z" atau sebagai titik akhir).
 
@@ -315,13 +329,13 @@ Hindari: bahasa toxic-positivity, "no pain no gain", body-shaming, klaim medis, 
 
 **Kosakata brand (opsional, pakai hemat, jangan sampai membingungkan):**
 
-| Fitur | Istilah brand | Catatan |
-|---|---|---|
-| Rencana latihan | Rencana (tetap) | Jangan diganti agar jelas |
-| Streak mingguan | Streak | Tetap istilah umum |
-| Level | Cadenza Level | Nama level: Warm-up, Groove, Flow, Crescendo |
-| Badge PB | Encore | Metafora "tampil ulang" saat PB baru |
-| Kartu recap | Recap | Bisa diberi label "Setlist minggu ini" untuk rekap mingguan |
+| Fitur           | Istilah brand   | Catatan                                                     |
+| --------------- | --------------- | ----------------------------------------------------------- |
+| Rencana latihan | Rencana (tetap) | Jangan diganti agar jelas                                   |
+| Streak mingguan | Streak          | Tetap istilah umum                                          |
+| Level           | Cadenza Level   | Nama level: Warm-up, Groove, Flow, Crescendo                |
+| Badge PB        | Encore          | Metafora "tampil ulang" saat PB baru                        |
+| Kartu recap     | Recap           | Bisa diberi label "Setlist minggu ini" untuk rekap mingguan |
 
 **Nada tambahan:** boleh memakai metafora ritme secara ringan ("ketemu ritme", "tempo pas"), maksimal satu per layar dan tidak menggantikan kejelasan instruksi.
 

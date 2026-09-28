@@ -41,6 +41,7 @@ Bila ada konflik antar dokumen: PRD > TRAINING_LOGIC > ARCHITECTURE > DESIGN.md 
 - Hindari anti-pola di bagian 9 `DESIGN.md`.
 
 ### Aturan Stitch MCP
+
 - Layar di Stitch adalah **referensi visual**, bukan sumber kebenaran token. Jika warna/font/spasi di Stitch berbeda dari `DESIGN.md`, ikuti `DESIGN.md` dan laporkan perbedaannya kepada saya.
 - Jangan menyalin HTML/CSS hasil Stitch mentah-mentah. Terjemahkan ke komponen React + Tailwind yang memakai token, aksesibel (AA), dan mengikuti struktur folder di `ARCHITECTURE.md`.
 - Gunakan Stitch MCP hanya untuk tugas tampilan. Untuk mesin latihan, database, dan integrasi, tidak perlu memanggilnya.
