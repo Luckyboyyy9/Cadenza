@@ -23,7 +23,7 @@ export function Sheet({
         <VaulDrawer.Overlay className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm" />
         <VaulDrawer.Content
           aria-modal="true"
-          className="fixed right-0 bottom-0 left-0 z-50 mt-24 flex h-[96%] max-h-[96vh] flex-col rounded-t-[2rem] border-t border-muted/20 bg-surface focus-visible:outline-none"
+          className="fixed right-0 bottom-0 left-0 z-50 mx-auto mt-24 flex h-[92%] max-h-[92vh] w-full max-w-2xl flex-col rounded-t-[2rem] border-x border-t border-border bg-surface shadow-[var(--shadow-elevated)] focus-visible:outline-none"
         >
           <div className="mx-auto mt-4 mb-2 h-1.5 w-12 rounded-full bg-muted/30" />
           {title && (
