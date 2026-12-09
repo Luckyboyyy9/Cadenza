@@ -7,6 +7,8 @@ import {
   deriveTrainingZonesFromVdot,
   formatPaceSecPerKm,
   getRpeFallbackZones,
+  getSessionHeartRateTarget,
+  mapWatchHrZonesToTrainingZones,
   predictRaceTimeRange,
   resolveTrainingZones,
 } from "@/lib/training/zones";
@@ -183,6 +185,54 @@ describe("Prompt 1.1 — /lib/training/zones.ts", () => {
         minBpm: 137,
         maxBpm: 153,
       });
+    });
+
+    it("maps 5-zone Garmin/COROS and 7-zone Intervals.icu HR arrays cleanly to each user watch", () => {
+      const garmin5 = mapWatchHrZonesToTrainingZones({
+        hrZones: [120, 142, 158, 174, 192],
+        maxHr: 192,
+        restingHr: 52,
+      });
+      expect(garmin5.isWatchDerived).toBe(true);
+      expect(garmin5.zones.easy).toEqual({
+        zoneNumber: 2,
+        minBpm: 121,
+        maxBpm: 142,
+      });
+      expect(garmin5.zones.threshold).toEqual({
+        zoneNumber: 4,
+        minBpm: 159,
+        maxBpm: 174,
+      });
+
+      const intervals7 = mapWatchHrZonesToTrainingZones({
+        hrZones: [141, 150, 158, 167, 172, 177, 185],
+        maxHr: 185,
+        lthr: 168,
+      });
+      expect(intervals7.isWatchDerived).toBe(true);
+      expect(intervals7.zones.easy).toEqual({
+        zoneNumber: 2,
+        minBpm: 142,
+        maxBpm: 150,
+      });
+      expect(intervals7.zones.interval).toEqual({
+        zoneNumber: 5,
+        minBpm: 173,
+        maxBpm: 185,
+      });
+
+      const resolved = resolveTrainingZones({
+        customHrZones: garmin5.zones,
+        hrZonesSource: "smartwatch_intervals",
+      });
+      expect(resolved.hrZonesSource).toBe("smartwatch_intervals");
+      expect(getSessionHeartRateTarget("easy", resolved)).toEqual(
+        garmin5.zones.easy,
+      );
+      expect(getSessionHeartRateTarget("tempo", resolved)).toEqual(
+        garmin5.zones.threshold,
+      );
     });
   });
 });

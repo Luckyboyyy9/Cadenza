@@ -22,6 +22,7 @@ import {
   TRAINING_UI_COPY,
 } from "@/lib/i18n/training-ui";
 import type { TodayDashboardData } from "@/lib/training/dashboard";
+import type { HeartRateRange, HrZonesSource } from "@/types/training";
 import { BentoCard } from "@/components/ui/bento-card";
 import { Button } from "@/components/ui/button";
 import { StickerChip } from "@/components/ui/sticker-chip";
@@ -33,11 +34,15 @@ import { ActivityImportSheet } from "@/components/integrations/activity-import-s
 
 interface TodayBentoProps {
   dashboard: TodayDashboardData;
+  todayHrTarget?: HeartRateRange | null;
+  hrZonesSource?: HrZonesSource;
   showOnboardingSuccess?: boolean;
 }
 
 export function TodayBento({
   dashboard,
+  todayHrTarget = null,
+  hrZonesSource,
   showOnboardingSuccess = false,
 }: TodayBentoProps) {
   const copy = TRAINING_UI_COPY.today;
@@ -160,8 +165,20 @@ export function TodayBento({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs text-muted tabular-nums">
+                  {todayHrTarget ? (
+                    <span>
+                      Zona {todayHrTarget.zoneNumber}:{" "}
+                      <strong className="text-foreground">
+                        {todayHrTarget.minBpm}–{todayHrTarget.maxBpm}{" "}
+                        denyut/menit
+                      </strong>
+                      {hrZonesSource === "smartwatch_intervals"
+                        ? " (Jam Tangan)"
+                        : ""}
+                    </span>
+                  ) : null}
                   <span>
-                    Target:{" "}
+                    Acuan:{" "}
                     <strong className="text-foreground">
                       {formatPaceWindowId(
                         session.targetPaceLowS,
@@ -171,7 +188,7 @@ export function TodayBento({
                   </span>
                   {session.targetRpe ? (
                     <span>
-                      RPE{" "}
+                      Usaha{" "}
                       <strong className="text-foreground">
                         {session.targetRpe}/10
                       </strong>

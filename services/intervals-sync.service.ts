@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/lib/db/database.types";
+import type { Database, Json } from "@/lib/db/database.types";
 import {
   decryptSecret,
   encryptSecret,
@@ -8,10 +8,12 @@ import {
 import {
   fetchIntervalsActivities,
   fetchIntervalsAthlete,
+  fetchIntervalsRunHrSettings,
   formatSessionToIntervalsWorkoutText,
   isIntervalsRunType,
   pushIntervalsWorkoutEvent,
 } from "@/lib/integrations/intervals/client";
+import { mapWatchHrZonesToTrainingZones } from "@/lib/training/zones";
 import { evaluateAndApplyAdaptation } from "@/services/adaptation.service";
 import {
   notifyNewActivityReceived,
@@ -35,6 +37,103 @@ export interface IntervalsSyncSummary {
 function isoDaysAgo(days: number): string {
   const d = new Date(Date.now() - days * 86_400_000);
   return d.toISOString().slice(0, 10);
+}
+
+function toJsonRecord<T>(value: T): NonNullable<Json> {
+  return value as unknown as NonNullable<Json>;
+}
+
+async function syncWatchHrZonesFromIntervals(options: {
+  supabase: SupabaseClient<Database>;
+  userId: string;
+  apiKey: string;
+  athleteId: string;
+}): Promise<void> {
+  try {
+    const [hrSettings, { data: latestSnapshot }] = await Promise.all([
+      fetchIntervalsRunHrSettings({
+        apiKey: options.apiKey,
+        athleteId: options.athleteId,
+      }),
+      options.supabase
+        .from("fitness_snapshots")
+        .select("id, hr_zones, hr_zones_source")
+        .eq("user_id", options.userId)
+        .order("captured_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
+
+    const mapped = mapWatchHrZonesToTrainingZones({
+      hrZones: hrSettings.hrZones,
+      maxHr: hrSettings.maxHr,
+      lthr: hrSettings.lthr,
+      restingHr: hrSettings.restingHr,
+    });
+
+    if (!mapped.isWatchDerived && latestSnapshot?.hr_zones) {
+      return;
+    }
+
+    // Preserve explicit custom overrides only if watch returned no explicit zones
+    if (
+      latestSnapshot?.hr_zones_source === "custom" &&
+      !mapped.isWatchDerived
+    ) {
+      return;
+    }
+
+    const source = mapped.isWatchDerived ? "smartwatch_intervals" : "estimated";
+
+    if (latestSnapshot?.id) {
+      await options.supabase
+        .from("fitness_snapshots")
+        .update({
+          hr_max: mapped.hrMax,
+          hr_rest: mapped.hrRest,
+          hr_zones: toJsonRecord(mapped.zones),
+          hr_zones_source: source,
+        })
+        .eq("id", latestSnapshot.id)
+        .eq("user_id", options.userId);
+    } else {
+      await options.supabase.from("fitness_snapshots").insert({
+        user_id: options.userId,
+        weekly_km_4w: 0,
+        longest_run_m: 0,
+        hr_max: mapped.hrMax,
+        hr_rest: mapped.hrRest,
+        hr_zones: toJsonRecord(mapped.zones),
+        hr_zones_source: source,
+      });
+    }
+  } catch {
+    // Non-fatal: activity sync still proceeds if Intervals sport settings are temporarily unreachable
+  }
+}
+
+export async function ensureIntervalsHrZonesSynced(options: {
+  supabase: SupabaseClient<Database>;
+  userId: string;
+}): Promise<void> {
+  const { data: integration } = await options.supabase
+    .from("integrations")
+    .select("external_user_id, access_token_enc, status")
+    .eq("user_id", options.userId)
+    .eq("provider", "intervals_icu")
+    .eq("status", "active")
+    .maybeSingle();
+
+  if (!integration?.access_token_enc) return;
+
+  const encKey = getServerTokenEncryptionKey();
+  const apiKey = decryptSecret(integration.access_token_enc, encKey);
+  await syncWatchHrZonesFromIntervals({
+    supabase: options.supabase,
+    userId: options.userId,
+    apiKey,
+    athleteId: integration.external_user_id ?? "0",
+  });
 }
 
 export async function connectIntervalsIcu(options: {
@@ -116,12 +215,20 @@ export async function syncIntervalsRecentActivities(options: {
     .slice(0, 10);
   const oldestIso = isoDaysAgo(options.daysBack ?? 28);
 
-  const activities = await fetchIntervalsActivities({
-    apiKey,
-    athleteId,
-    oldestIso,
-    newestIso,
-  });
+  const [activities] = await Promise.all([
+    fetchIntervalsActivities({
+      apiKey,
+      athleteId,
+      oldestIso,
+      newestIso,
+    }),
+    syncWatchHrZonesFromIntervals({
+      supabase: options.supabase,
+      userId: options.userId,
+      apiKey,
+      athleteId,
+    }),
+  ]);
 
   const normalizedActivities: NormalizedActivityInput[] = [];
   for (const act of activities) {

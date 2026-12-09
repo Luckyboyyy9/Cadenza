@@ -294,11 +294,22 @@ export function StepSummary({ summary }: StepSummaryProps) {
                 : copy.zoneSourceLabels[summary.zones.source]}
             </p>
           </div>
-          {summary.zones.hrMax ? (
-            <span className="rounded-lg border border-border bg-surface-2 px-2.5 py-1 text-[11px] font-medium text-muted tabular-nums">
-              Detak Maksimal {summary.zones.hrMax}
-            </span>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            {summary.zones.hrMax ? (
+              <span className="rounded-lg border border-border bg-surface-2 px-2.5 py-1 text-[11px] font-medium text-muted tabular-nums">
+                Detak Maksimal {summary.zones.hrMax}
+              </span>
+            ) : null}
+            {summary.zones.hrZonesSource === "smartwatch_intervals" ? (
+              <span className="rounded-lg border border-zone-easy-strong/30 bg-zone-easy/10 px-2.5 py-1 text-[11px] font-semibold text-zone-easy-strong dark:text-zone-easy">
+                Sesuai Smartwatch
+              </span>
+            ) : summary.zones.hrZonesSource === "custom" ? (
+              <span className="rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">
+                Zona Disesuaikan
+              </span>
+            ) : null}
+          </div>
         </div>
 
         <div className="space-y-2.5">

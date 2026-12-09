@@ -210,6 +210,8 @@ export type Database = {
           captured_at: string;
           hr_max: number | null;
           hr_rest: number | null;
+          hr_zones: Json | null;
+          hr_zones_source: string;
           id: string;
           longest_run_m: number;
           recent_race_distance_m: number | null;
@@ -223,6 +225,8 @@ export type Database = {
           captured_at?: string;
           hr_max?: number | null;
           hr_rest?: number | null;
+          hr_zones?: Json | null;
+          hr_zones_source?: string;
           id?: string;
           longest_run_m?: number;
           recent_race_distance_m?: number | null;
@@ -235,6 +239,8 @@ export type Database = {
           captured_at?: string;
           hr_max?: number | null;
           hr_rest?: number | null;
+          hr_zones?: Json | null;
+          hr_zones_source?: string;
           id?: string;
           longest_run_m?: number;
           recent_race_distance_m?: number | null;

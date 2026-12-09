@@ -26,10 +26,20 @@ export type PaceZoneKey =
 
 export type TrainingGuidanceMode = "heart_rate" | "pace";
 
+export type HrZonesSource = "smartwatch_intervals" | "custom" | "estimated";
+
 export interface HeartRateRange {
   zoneNumber: 1 | 2 | 3 | 4 | 5;
   minBpm: number;
   maxBpm: number;
+}
+
+export interface CustomHeartRateZones {
+  easy: HeartRateRange;
+  marathon: HeartRateRange;
+  threshold: HeartRateRange;
+  interval: HeartRateRange;
+  repetition?: HeartRateRange;
 }
 
 export interface PaceRange {
@@ -47,6 +57,7 @@ export interface TrainingZones {
   source: "vdot" | "target_estimate" | "rpe_fallback";
   vdot: number | null;
   trainingMode?: TrainingGuidanceMode;
+  hrZonesSource?: HrZonesSource;
   hrMax?: number;
   hrRest?: number;
   easyPaceCalibrated?: boolean;
@@ -128,6 +139,8 @@ export interface PlanInput {
     };
     hrMax?: number;
     hrRest?: number;
+    customHrZones?: CustomHeartRateZones;
+    hrZonesSource?: HrZonesSource;
     easyPaceSecPerKm?: number;
     guidanceMode?: TrainingGuidanceMode;
   };

@@ -1,6 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/db/database.types";
-import { generatePlan, validatePlan } from "@/lib/training";
+import {
+  computeHeartRateZones,
+  generatePlan,
+  validatePlan,
+} from "@/lib/training";
 import {
   isParqFlagged,
   onboardingPayloadSchema,
@@ -159,6 +163,13 @@ export async function persistOnboardingPlan({
     throw new Error("Gagal menyimpan target lomba.");
   }
 
+  const persistedHrZones =
+    input.fitness.customHrZones ??
+    computeHeartRateZones({
+      hrMax: input.fitness.hrMax ?? plan.zones.hrMax,
+      hrRest: input.fitness.hrRest ?? plan.zones.hrRest,
+    }).zones;
+
   // 5. Insert fitness snapshot
   const { error: fitnessError } = await supabase
     .from("fitness_snapshots")
@@ -171,6 +182,8 @@ export async function persistOnboardingPlan({
       vdot: plan.zones.vdot,
       hr_max: input.fitness.hrMax ?? plan.zones.hrMax ?? null,
       hr_rest: input.fitness.hrRest ?? plan.zones.hrRest ?? null,
+      hr_zones: toRecordJson(persistedHrZones),
+      hr_zones_source: input.fitness.hrZonesSource ?? "estimated",
     });
 
   if (fitnessError) {

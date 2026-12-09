@@ -1,8 +1,12 @@
+import { z } from "zod";
 import type {
+  CustomHeartRateZones,
   HeartRateRange,
+  HrZonesSource,
   PaceRange,
   PaceZoneKey,
   RacePrediction,
+  SessionType,
   TrainingGuidanceMode,
   TrainingZones,
   TropicalAdjustment,
@@ -161,8 +165,47 @@ export interface ResolveZonesOptions {
   goal?: { distanceM: number; targetTimeS?: number };
   hrMax?: number;
   hrRest?: number;
+  customHrZones?: CustomHeartRateZones;
+  hrZonesSource?: HrZonesSource;
   easyPaceSecPerKm?: number;
   guidanceMode?: TrainingGuidanceMode;
+}
+
+const heartRateRangeSchema = z.object({
+  zoneNumber: z.union([
+    z.literal(1),
+    z.literal(2),
+    z.literal(3),
+    z.literal(4),
+    z.literal(5),
+  ]),
+  minBpm: z.number().int().min(60).max(225),
+  maxBpm: z.number().int().min(65).max(230),
+});
+
+export const customHeartRateZonesSchema = z.object({
+  easy: heartRateRangeSchema,
+  marathon: heartRateRangeSchema,
+  threshold: heartRateRangeSchema,
+  interval: heartRateRangeSchema,
+  repetition: heartRateRangeSchema.optional(),
+});
+
+export function parseCustomHeartRateZones(
+  raw: unknown,
+): CustomHeartRateZones | undefined {
+  const parsed = customHeartRateZonesSchema.safeParse(raw);
+  if (!parsed.success) return undefined;
+  const z2 = parsed.data;
+  if (
+    z2.easy.minBpm >= z2.easy.maxBpm ||
+    z2.marathon.minBpm >= z2.marathon.maxBpm ||
+    z2.threshold.minBpm >= z2.threshold.maxBpm ||
+    z2.interval.minBpm >= z2.interval.maxBpm
+  ) {
+    return undefined;
+  }
+  return z2;
 }
 
 /**
@@ -176,7 +219,7 @@ export function computeHeartRateZones(options?: {
 }): {
   hrMax: number;
   hrRest: number;
-  zones: Record<PaceZoneKey, HeartRateRange>;
+  zones: CustomHeartRateZones;
 } {
   const hrMax = Math.round(Math.min(225, Math.max(130, options?.hrMax ?? 190)));
   const rawRest = Math.round(
@@ -201,12 +244,165 @@ export function computeHeartRateZones(options?: {
 }
 
 /**
+ * Maps smartwatch HR upper bounds (5-zone Garmin/COROS/Polar or 7-zone Friel/Intervals.icu)
+ * or LTHR into Cadenza's running training intensity buckets cleanly.
+ */
+export function mapWatchHrZonesToTrainingZones(options: {
+  hrZones?: number[] | null;
+  maxHr?: number | null;
+  lthr?: number | null;
+  restingHr?: number | null;
+}): {
+  hrMax: number;
+  hrRest: number;
+  zones: CustomHeartRateZones;
+  isWatchDerived: boolean;
+} {
+  const cleanBounds = Array.from(
+    new Set(
+      (options.hrZones ?? [])
+        .filter((v) => Number.isFinite(v) && v >= 70 && v <= 230)
+        .map((v) => Math.round(v)),
+    ),
+  ).sort((a, b) => a - b);
+
+  const fallbackMax =
+    cleanBounds.length >= 4 ? cleanBounds[cleanBounds.length - 1] : 190;
+  const hrMax = Math.round(
+    Math.min(225, Math.max(130, options.maxHr ?? fallbackMax ?? 190)),
+  );
+  const rawRest = Math.round(
+    Math.min(110, Math.max(35, options.restingHr ?? 58)),
+  );
+  const hrRest = Math.min(rawRest, hrMax - 40);
+
+  // Case 1: 7-zone Friel / Intervals.icu model [Z1, Z2, Z3, Z4(Sub), Z5a(Super), Z5b, Z5c]
+  if (cleanBounds.length >= 7) {
+    const [z1, z2, z3, , z5a, , z5c] = cleanBounds;
+    const z4Max = Math.max(z3 + 2, z5a);
+    const z5Max = Math.max(hrMax, z5c ?? hrMax);
+    return {
+      hrMax,
+      hrRest,
+      isWatchDerived: true,
+      zones: {
+        easy: { zoneNumber: 2, minBpm: z1 + 1, maxBpm: Math.max(z1 + 2, z2) },
+        marathon: {
+          zoneNumber: 3,
+          minBpm: z2 + 1,
+          maxBpm: Math.max(z2 + 2, z3),
+        },
+        threshold: { zoneNumber: 4, minBpm: z3 + 1, maxBpm: z4Max },
+        interval: {
+          zoneNumber: 5,
+          minBpm: z4Max + 1,
+          maxBpm: Math.max(z4Max + 2, z5Max),
+        },
+        repetition: {
+          zoneNumber: 5,
+          minBpm: z4Max + 1,
+          maxBpm: Math.max(z4Max + 2, z5Max),
+        },
+      },
+    };
+  }
+
+  // Case 2: Standard 5-zone smartwatch array [Z1, Z2, Z3, Z4, Z5] (Garmin / COROS / Polar)
+  if (cleanBounds.length >= 5) {
+    const [z1, z2, z3, z4, z5] = cleanBounds;
+    const top = Math.max(hrMax, z5);
+    return {
+      hrMax,
+      hrRest,
+      isWatchDerived: true,
+      zones: {
+        easy: { zoneNumber: 2, minBpm: z1 + 1, maxBpm: Math.max(z1 + 2, z2) },
+        marathon: {
+          zoneNumber: 3,
+          minBpm: z2 + 1,
+          maxBpm: Math.max(z2 + 2, z3),
+        },
+        threshold: {
+          zoneNumber: 4,
+          minBpm: z3 + 1,
+          maxBpm: Math.max(z3 + 2, z4),
+        },
+        interval: {
+          zoneNumber: 5,
+          minBpm: z4 + 1,
+          maxBpm: Math.max(z4 + 2, top),
+        },
+        repetition: {
+          zoneNumber: 5,
+          minBpm: z4 + 1,
+          maxBpm: Math.max(z4 + 2, top),
+        },
+      },
+    };
+  }
+
+  // Case 3: Lactate Threshold HR (LTHR) configured on watch without zone array
+  if (
+    typeof options.lthr === "number" &&
+    Number.isFinite(options.lthr) &&
+    options.lthr >= 110 &&
+    options.lthr <= 205
+  ) {
+    const lt = Math.round(options.lthr);
+    const z2Min = Math.round(lt * 0.81);
+    const z2Max = Math.max(z2Min + 2, Math.round(lt * 0.89));
+    const z3Max = Math.max(z2Max + 2, Math.round(lt * 0.94));
+    const z4Max = Math.max(z3Max + 2, lt);
+    const z5Max = Math.max(hrMax, z4Max + 10);
+    return {
+      hrMax,
+      hrRest,
+      isWatchDerived: true,
+      zones: {
+        easy: { zoneNumber: 2, minBpm: z2Min, maxBpm: z2Max },
+        marathon: { zoneNumber: 3, minBpm: z2Max + 1, maxBpm: z3Max },
+        threshold: { zoneNumber: 4, minBpm: z3Max + 1, maxBpm: z4Max },
+        interval: { zoneNumber: 5, minBpm: z4Max + 1, maxBpm: z5Max },
+        repetition: { zoneNumber: 5, minBpm: z4Max + 1, maxBpm: z5Max },
+      },
+    };
+  }
+
+  const fallback = computeHeartRateZones({ hrMax, hrRest });
+  return {
+    ...fallback,
+    isWatchDerived: false,
+  };
+}
+
+export function getSessionHeartRateTarget(
+  sessionType: SessionType,
+  zones: TrainingZones,
+): HeartRateRange | null {
+  switch (sessionType) {
+    case "easy":
+    case "recovery":
+    case "long_run":
+      return zones.zones.easy.targetHr ?? null;
+    case "race":
+      return zones.zones.marathon.targetHr ?? null;
+    case "tempo":
+      return zones.zones.threshold.targetHr ?? null;
+    case "interval":
+    case "hill_strides":
+      return zones.zones.interval.targetHr ?? null;
+    default:
+      return null;
+  }
+}
+
+/**
  * Resolves training zones with priority:
  * 1. Recent race/test VDOT
  * 2. Conservative target-time VDOT estimate (reduced 3% to avoid overtraining)
  * 3. RPE + Talk Test fallback
- * Always attaches Karvonen Heart Rate zones and honors personal Easy Pace calibration
- * when a runner's real Zone 2 pace is slower than theoretical VDOT easy pace.
+ * Attaches user's smartwatch HR zones (or custom/estimated fallback) and honors personal
+ * Easy Pace calibration when a runner's real Zone 2 pace is slower than theoretical VDOT easy pace.
  */
 export function resolveTrainingZones(
   options: ResolveZonesOptions,
@@ -235,14 +431,19 @@ export function resolveTrainingZones(
     hrRest: options.hrRest,
   });
 
+  const activeHrZones = options.customHrZones ?? hrModel.zones;
+  const hrZonesSource: HrZonesSource = options.customHrZones
+    ? (options.hrZonesSource ?? "custom")
+    : "estimated";
+
   const calibratedZones: Record<PaceZoneKey, PaceRange> = {
-    easy: { ...base.zones.easy, targetHr: hrModel.zones.easy },
-    marathon: { ...base.zones.marathon, targetHr: hrModel.zones.marathon },
-    threshold: { ...base.zones.threshold, targetHr: hrModel.zones.threshold },
-    interval: { ...base.zones.interval, targetHr: hrModel.zones.interval },
+    easy: { ...base.zones.easy, targetHr: activeHrZones.easy },
+    marathon: { ...base.zones.marathon, targetHr: activeHrZones.marathon },
+    threshold: { ...base.zones.threshold, targetHr: activeHrZones.threshold },
+    interval: { ...base.zones.interval, targetHr: activeHrZones.interval },
     repetition: {
       ...base.zones.repetition,
-      targetHr: hrModel.zones.repetition,
+      targetHr: activeHrZones.repetition ?? activeHrZones.interval,
     },
   };
 
@@ -273,6 +474,7 @@ export function resolveTrainingZones(
   return {
     ...base,
     trainingMode: options.guidanceMode ?? "heart_rate",
+    hrZonesSource,
     hrMax: hrModel.hrMax,
     hrRest: hrModel.hrRest,
     easyPaceCalibrated,

@@ -1,8 +1,11 @@
+import * as React from "react";
 import {
   CheckCircle2,
   Flame,
   Gauge,
   HeartPulse,
+  RotateCcw,
+  SlidersHorizontal,
   Timer,
   Zap,
 } from "lucide-react";
@@ -21,6 +24,13 @@ interface StepFitnessProps {
   syncedRunCount?: number;
 }
 
+const ZONE_EDIT_FIELDS = [
+  { key: "easy", zoneNumber: 2 as const, label: "Zona 2 · Lari Santai" },
+  { key: "marathon", zoneNumber: 3 as const, label: "Zona 3 · Lari Stabil" },
+  { key: "threshold", zoneNumber: 4 as const, label: "Zona 4 · Lari Tempo" },
+  { key: "interval", zoneNumber: 5 as const, label: "Zona 5 · Lari Cepat" },
+] as const;
+
 export function StepFitness({
   data,
   onChange,
@@ -28,16 +38,72 @@ export function StepFitness({
 }: StepFitnessProps) {
   const copy = ONBOARDING_COPY.fitness;
   const goalCopy = ONBOARDING_COPY.goal;
+  const [showCustomZones, setShowCustomZones] = React.useState(false);
 
   const guidanceMode = data.trainingGuidanceMode ?? "heart_rate";
   const hrMax = data.hrMax ?? 190;
   const hrRest = data.hrRest ?? 58;
   const easyPaceSecPerKm = data.easyPaceSecPerKm ?? 480;
-  const hrPreview = computeHeartRateZones({ hrMax, hrRest });
+  const estimatedZones = computeHeartRateZones({ hrMax, hrRest }).zones;
+  const activeZones = data.customHrZones ?? {
+    easy: {
+      zoneNumber: 2 as const,
+      minBpm: estimatedZones.easy.minBpm,
+      maxBpm: estimatedZones.easy.maxBpm,
+    },
+    marathon: {
+      zoneNumber: 3 as const,
+      minBpm: estimatedZones.marathon.minBpm,
+      maxBpm: estimatedZones.marathon.maxBpm,
+    },
+    threshold: {
+      zoneNumber: 4 as const,
+      minBpm: estimatedZones.threshold.minBpm,
+      maxBpm: estimatedZones.threshold.maxBpm,
+    },
+    interval: {
+      zoneNumber: 5 as const,
+      minBpm: estimatedZones.interval.minBpm,
+      maxBpm: estimatedZones.interval.maxBpm,
+    },
+  };
+  const hrZonesSource = data.hrZonesSource ?? "estimated";
   const easyPacePct = Math.max(
     0,
     Math.min(100, ((easyPaceSecPerKm - 300) / (660 - 300)) * 100),
   );
+
+  const updateZoneBound = (
+    key: "easy" | "marathon" | "threshold" | "interval",
+    bound: "minBpm" | "maxBpm",
+    rawValue: number,
+  ) => {
+    const safeVal = Math.max(70, Math.min(225, Math.round(rawValue || 0)));
+    const nextZones = {
+      ...activeZones,
+      [key]: {
+        ...activeZones[key],
+        [bound]: safeVal,
+      },
+    };
+    if (bound === "minBpm" && nextZones[key].maxBpm <= safeVal) {
+      nextZones[key].maxBpm = Math.min(230, safeVal + 5);
+    }
+    if (bound === "maxBpm" && nextZones[key].minBpm >= safeVal) {
+      nextZones[key].minBpm = Math.max(65, safeVal - 5);
+    }
+    onChange({
+      customHrZones: nextZones,
+      hrZonesSource: "custom",
+    });
+  };
+
+  const resetToEstimatedZones = () => {
+    onChange({
+      customHrZones: undefined,
+      hrZonesSource: "estimated",
+    });
+  };
 
   const getPresetIcon = (id: "beginner" | "intermediate" | "advanced") => {
     if (id === "beginner") return <Gauge className="h-4 w-4" />;
@@ -57,7 +123,10 @@ export function StepFitness({
             aria-hidden="true"
           />
           <span>
-            Jarak mingguan, kecepatan lari santai, dan estimasi detak jantung
+            Jarak mingguan, kecepatan lari santai, dan{" "}
+            {hrZonesSource === "smartwatch_intervals"
+              ? "zona detak jantung smartwatch"
+              : "estimasi detak jantung"}{" "}
             sudah diisi otomatis dari {syncedRunCount} catatan jam tanganmu.
             Kamu tetap bisa menyesuaikannya kapan saja.
           </span>
@@ -123,7 +192,7 @@ export function StepFitness({
         />
       </div>
 
-      {/* Heart Rate vs Pace Training Guidance + Personal Easy Pace */}
+      {/* Heart Rate vs Pace Training Guidance + Personal Smartwatch HR Zones */}
       <section aria-labelledby="guidance-mode-heading" className="space-y-3">
         <div>
           <h2
@@ -133,8 +202,8 @@ export function StepFitness({
             Patokan latihan utama
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-muted">
-            Pilih panduan yang paling relevan dengan kondisi tubuh dan cuaca
-            larimu saat ini.
+            Pilih panduan yang paling relevan dengan kondisi tubuh dan zona
+            detak jantung di smartwatch kamu.
           </p>
         </div>
 
@@ -142,7 +211,7 @@ export function StepFitness({
           <SelectableCard
             selected={guidanceMode === "heart_rate"}
             title="Detak Jantung (Disarankan)"
-            description="Lari santai mengikuti Zona 2 detak jantung. Kecepatan boleh melambat (misal 8:30–9:30/km) asal napas tenang."
+            description="Lari santai mengikuti Zona 2 di jam tanganmu. Kecepatan boleh melambat (misal 8:30–9:30/km) asal detak jantung tenang."
             icon={<HeartPulse className="h-4 w-4" />}
             onSelect={() => onChange({ trainingGuidanceMode: "heart_rate" })}
           />
@@ -155,7 +224,7 @@ export function StepFitness({
           />
         </div>
 
-        <div className="space-y-3 rounded-2xl border border-border bg-surface p-4">
+        <div className="space-y-4 rounded-2xl border border-border bg-surface p-4">
           <div className="space-y-2">
             <div className="flex items-baseline justify-between gap-2">
               <label
@@ -193,7 +262,7 @@ export function StepFitness({
             </div>
           </div>
 
-          <div className="border-t border-border pt-3">
+          <div className="space-y-3 border-t border-border pt-3">
             <RangeSliderField
               id="hr-max-slider"
               label="Detak jantung maksimal"
@@ -205,19 +274,118 @@ export function StepFitness({
               valueText={`${hrMax} denyut per menit`}
               onChange={(val) => onChange({ hrMax: val })}
             />
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zone-easy-strong/25 bg-zone-easy/10 px-3 py-2 text-xs">
-              <span className="font-medium text-foreground">
-                Target Lari Santai (Zona 2)
-              </span>
-              <span className="font-bold text-foreground tabular-nums">
-                {hrPreview.zones.easy.minBpm}–{hrPreview.zones.easy.maxBpm}{" "}
-                denyut/menit
-              </span>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zone-easy-strong/25 bg-zone-easy/10 px-3 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-foreground">
+                  Target Lari Santai (Zona 2):{" "}
+                  <span className="tabular-nums">
+                    {activeZones.easy.minBpm}–{activeZones.easy.maxBpm}{" "}
+                    denyut/menit
+                  </span>
+                </span>
+                <span className="rounded-md border border-border bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-muted">
+                  {hrZonesSource === "smartwatch_intervals"
+                    ? "Sesuai Smartwatch"
+                    : hrZonesSource === "custom"
+                      ? "Zona Disesuaikan"
+                      : "Estimasi Otomatis"}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowCustomZones((prev) => !prev)}
+                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-[11px] font-semibold text-foreground hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {showCustomZones
+                    ? "Tutup Pengaturan Zona"
+                    : "Sesuaikan dengan Jam Tangan"}
+                </span>
+              </button>
             </div>
-            <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
-              Patokan cepat: 220 dikurangi usiamu, atau cek angka detak jantung
-              tertinggi yang pernah tercatat di jam tangan.
-            </p>
+
+            {showCustomZones ? (
+              <div className="space-y-3 rounded-xl border border-border bg-surface-2 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs leading-relaxed text-muted">
+                    Samakan angka batas bawah dan atas dengan zona detak jantung
+                    di Garmin Connect, COROS, Apple Watch, atau jam tanganmu.
+                  </p>
+                  {hrZonesSource === "custom" ? (
+                    <button
+                      type="button"
+                      onClick={resetToEstimatedZones}
+                      className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1 text-[11px] font-semibold text-muted hover:text-foreground"
+                    >
+                      <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                      <span>Reset ke Estimasi</span>
+                    </button>
+                  ) : null}
+                </div>
+
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {ZONE_EDIT_FIELDS.map((field) => {
+                    const z = activeZones[field.key];
+                    return (
+                      <div
+                        key={field.key}
+                        className="rounded-xl border border-border bg-surface p-2.5"
+                      >
+                        <p className="text-xs font-semibold text-foreground">
+                          {field.label}
+                        </p>
+                        <div className="mt-2 flex items-center gap-2">
+                          <label className="flex-1 text-[11px] text-muted">
+                            Minimal
+                            <input
+                              type="number"
+                              min={70}
+                              max={220}
+                              value={z.minBpm}
+                              onChange={(e) =>
+                                updateZoneBound(
+                                  field.key,
+                                  "minBpm",
+                                  Number(e.target.value),
+                                )
+                              }
+                              className="mt-1 min-h-[38px] w-full rounded-lg border border-border bg-surface-2 px-2.5 text-xs font-semibold text-foreground tabular-nums focus:border-primary focus:outline-none"
+                            />
+                          </label>
+                          <span className="pt-5 text-xs text-muted">–</span>
+                          <label className="flex-1 text-[11px] text-muted">
+                            Maksimal
+                            <input
+                              type="number"
+                              min={75}
+                              max={230}
+                              value={z.maxBpm}
+                              onChange={(e) =>
+                                updateZoneBound(
+                                  field.key,
+                                  "maxBpm",
+                                  Number(e.target.value),
+                                )
+                              }
+                              className="mt-1 min-h-[38px] w-full rounded-lg border border-border bg-surface-2 px-2.5 text-xs font-semibold text-foreground tabular-nums focus:border-primary focus:outline-none"
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <p className="text-[11px] leading-relaxed text-muted">
+                {hrZonesSource === "smartwatch_intervals"
+                  ? "Zona ini diambil langsung dari pengaturan lari smartwatch kamu di Intervals.icu."
+                  : "Jika zona di Garmin, COROS, atau Apple Watch kamu berbeda, klik tombol di atas untuk menyamakannya."}
+              </p>
+            )}
           </div>
         </div>
       </section>

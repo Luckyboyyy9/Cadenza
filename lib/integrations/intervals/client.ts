@@ -3,11 +3,29 @@ import type { SessionStep } from "@/types/training";
 
 const INTERVALS_BASE_URL = "https://intervals.icu/api/v1";
 
+const intervalsSportSettingsSchema = z.object({
+  id: z.union([z.string(), z.number()]).transform(String).optional(),
+  types: z.array(z.string()).nullable().optional(),
+  max_hr: z.number().nullable().optional(),
+  lthr: z.number().nullable().optional(),
+  hr_zones: z.array(z.number()).nullable().optional(),
+  hr_zone_names: z.array(z.string()).nullable().optional(),
+});
+
 const intervalsAthleteSchema = z.object({
   id: z.union([z.string(), z.number()]).transform(String),
   name: z.string().nullable().optional(),
   icu_resting_hr: z.number().nullable().optional(),
+  sportSettings: z.array(intervalsSportSettingsSchema).nullable().optional(),
 });
+
+export interface IntervalsRunHrSettings {
+  maxHr: number | null;
+  lthr: number | null;
+  restingHr: number | null;
+  hrZones: number[] | null;
+  hrZoneNames: string[] | null;
+}
 
 const intervalsActivitySchema = z.object({
   id: z.union([z.string(), z.number()]).transform(String),
@@ -95,6 +113,80 @@ export async function fetchIntervalsAthlete(options: {
     throw new Error("Respons profil Intervals.icu tidak sesuai format.");
   }
   return parsed.data;
+}
+
+/**
+ * Fetches the athlete's Run sport settings (max_hr, lthr, hr_zones) and resting HR
+ * from Intervals.icu so Cadenza matches the exact HR zones configured on their smartwatch.
+ */
+export async function fetchIntervalsRunHrSettings(options: {
+  apiKey: string;
+  athleteId?: string | null;
+}): Promise<IntervalsRunHrSettings> {
+  const id = sanitizeAthleteId(options.athleteId);
+  const headers = {
+    Authorization: buildBasicAuthHeader(options.apiKey),
+    Accept: "application/json",
+  };
+
+  const [sportRes, athleteRes] = await Promise.allSettled([
+    fetch(`${INTERVALS_BASE_URL}/athlete/${id}/sport-settings/Run`, {
+      method: "GET",
+      headers,
+      signal: AbortSignal.timeout(5000),
+      cache: "no-store",
+    }),
+    fetch(`${INTERVALS_BASE_URL}/athlete/${id}`, {
+      method: "GET",
+      headers,
+      signal: AbortSignal.timeout(5000),
+      cache: "no-store",
+    }),
+  ]);
+
+  let sportData: z.infer<typeof intervalsSportSettingsSchema> | null = null;
+  if (sportRes.status === "fulfilled" && sportRes.value.ok) {
+    const raw: unknown = await sportRes.value.json().catch(() => null);
+    const parsed = intervalsSportSettingsSchema.safeParse(raw);
+    if (parsed.success) {
+      sportData = parsed.data;
+    }
+  }
+
+  let athleteData: IntervalsAthlete | null = null;
+  if (athleteRes.status === "fulfilled" && athleteRes.value.ok) {
+    const raw: unknown = await athleteRes.value.json().catch(() => null);
+    const parsed = intervalsAthleteSchema.safeParse(raw);
+    if (parsed.success) {
+      athleteData = parsed.data;
+    }
+  }
+
+  if (!sportData && athleteData?.sportSettings?.length) {
+    sportData =
+      athleteData.sportSettings.find((s) =>
+        s.types?.some((t) => t.toLowerCase() === "run"),
+      ) ??
+      athleteData.sportSettings[0] ??
+      null;
+  }
+
+  return {
+    maxHr:
+      typeof sportData?.max_hr === "number"
+        ? Math.round(sportData.max_hr)
+        : null,
+    lthr:
+      typeof sportData?.lthr === "number" ? Math.round(sportData.lthr) : null,
+    restingHr:
+      typeof athleteData?.icu_resting_hr === "number"
+        ? Math.round(athleteData.icu_resting_hr)
+        : null,
+    hrZones: sportData?.hr_zones?.length ? sportData.hr_zones : null,
+    hrZoneNames: sportData?.hr_zone_names?.length
+      ? sportData.hr_zone_names
+      : null,
+  };
 }
 
 export async function fetchIntervalsActivities(options: {

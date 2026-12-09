@@ -379,6 +379,8 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
     goal: input.goal,
     hrMax: input.fitness.hrMax,
     hrRest: input.fitness.hrRest,
+    customHrZones: input.fitness.customHrZones,
+    hrZonesSource: input.fitness.hrZonesSource,
     easyPaceSecPerKm: input.fitness.easyPaceSecPerKm,
     guidanceMode: input.fitness.guidanceMode,
   });

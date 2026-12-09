@@ -3,6 +3,10 @@ import { createClient, getAuthenticatedUser } from "@/lib/db/server";
 import { redirect } from "next/navigation";
 import { TRAINING_UI_COPY } from "@/lib/i18n/training-ui";
 import { buildTodayDashboard } from "@/lib/training/dashboard";
+import {
+  getSessionHeartRateTarget,
+  resolveTrainingZones,
+} from "@/lib/training/zones";
 import { fetchActivePlanBundle } from "@/services/plan-view.service";
 import { fetchPendingAdaptation } from "@/services/adaptation.service";
 import { maybeAutoSyncIntervalsOnVisit } from "@/services/intervals-sync.service";
@@ -68,6 +72,25 @@ export default async function TodayPage(props: {
       })
     : null;
 
+  const todayHrTarget =
+    bundle && dashboard?.todaySession
+      ? getSessionHeartRateTarget(
+          dashboard.todaySession.type,
+          resolveTrainingZones({
+            goal: bundle.goal
+              ? {
+                  distanceM: bundle.goal.distanceM,
+                  targetTimeS: bundle.goal.targetTimeS ?? undefined,
+                }
+              : undefined,
+            hrMax: bundle.userHr?.hrMax ?? undefined,
+            hrRest: bundle.userHr?.hrRest ?? undefined,
+            customHrZones: bundle.userHr?.hrZones,
+            hrZonesSource: bundle.userHr?.hrZonesSource,
+          }),
+        )
+      : null;
+
   return (
     <AppShell>
       <AppHeader
@@ -116,6 +139,8 @@ export default async function TodayPage(props: {
             ) : null}
             <TodayBento
               dashboard={dashboard}
+              todayHrTarget={todayHrTarget}
+              hrZonesSource={bundle.userHr?.hrZonesSource}
               showOnboardingSuccess={searchParams.onboarding === "success"}
             />
             <NotificationPermissionCard compact />

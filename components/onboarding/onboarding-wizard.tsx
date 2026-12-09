@@ -9,6 +9,7 @@ import {
   Loader2,
   Wind,
 } from "lucide-react";
+import type { CustomHeartRateZones, HrZonesSource } from "@/types/training";
 import { ONBOARDING_COPY } from "@/lib/i18n/onboarding";
 import {
   onboardingFitnessSchema,
@@ -38,6 +39,8 @@ export interface OnboardingWatchDefaults {
   longestRunKm?: number;
   hrMax?: number;
   hrRest?: number;
+  customHrZones?: CustomHeartRateZones;
+  hrZonesSource?: HrZonesSource;
   easyPaceSecPerKm?: number;
 }
 
@@ -97,6 +100,31 @@ export function OnboardingWizard({
     trainingGuidanceMode: "heart_rate",
     hrMax: watchDefaults?.hrMax ?? 190,
     hrRest: watchDefaults?.hrRest ?? 58,
+    customHrZones: watchDefaults?.customHrZones
+      ? {
+          easy: {
+            zoneNumber: 2,
+            minBpm: watchDefaults.customHrZones.easy.minBpm,
+            maxBpm: watchDefaults.customHrZones.easy.maxBpm,
+          },
+          marathon: {
+            zoneNumber: 3,
+            minBpm: watchDefaults.customHrZones.marathon.minBpm,
+            maxBpm: watchDefaults.customHrZones.marathon.maxBpm,
+          },
+          threshold: {
+            zoneNumber: 4,
+            minBpm: watchDefaults.customHrZones.threshold.minBpm,
+            maxBpm: watchDefaults.customHrZones.threshold.maxBpm,
+          },
+          interval: {
+            zoneNumber: 5,
+            minBpm: watchDefaults.customHrZones.interval.minBpm,
+            maxBpm: watchDefaults.customHrZones.interval.maxBpm,
+          },
+        }
+      : undefined,
+    hrZonesSource: watchDefaults?.hrZonesSource ?? "estimated",
     easyPaceSecPerKm: watchDefaults?.easyPaceSecPerKm ?? 510,
     daysAvailable: [1, 3, 5, 0],
     longRunDay: 0,

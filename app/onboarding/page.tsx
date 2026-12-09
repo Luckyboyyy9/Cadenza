@@ -1,7 +1,10 @@
 import { redirect } from "next/navigation";
 import { createClient, getAuthenticatedUser } from "@/lib/db/server";
 import { addDaysIso } from "@/lib/training/date";
+import { parseCustomHeartRateZones } from "@/lib/training/zones";
+import { ensureIntervalsHrZonesSynced } from "@/services/intervals-sync.service";
 import { getTodayIsoInTimezone } from "@/services/onboarding.service";
+import type { HrZonesSource } from "@/types/training";
 import {
   OnboardingWizard,
   type OnboardingWatchDefaults,
@@ -20,8 +23,9 @@ export default async function OnboardingPage() {
   const [
     { data: profile },
     { data: existingPlan },
-    { data: latestFitness },
+    { data: initialFitness },
     { data: recentActivities },
+    { data: activeIntervals },
   ] = await Promise.all([
     supabase
       .from("profiles")
@@ -37,7 +41,7 @@ export default async function OnboardingPage() {
       .maybeSingle(),
     supabase
       .from("fitness_snapshots")
-      .select("hr_max, hr_rest")
+      .select("hr_max, hr_rest, hr_zones, hr_zones_source")
       .eq("user_id", user.id)
       .order("captured_at", { ascending: false })
       .limit(1)
@@ -48,11 +52,45 @@ export default async function OnboardingPage() {
       .eq("user_id", user.id)
       .order("started_at", { ascending: false })
       .limit(30),
+    supabase
+      .from("integrations")
+      .select("id")
+      .eq("user_id", user.id)
+      .eq("provider", "intervals_icu")
+      .eq("status", "active")
+      .maybeSingle(),
   ]);
+
+  let latestFitness = initialFitness;
+  if (
+    activeIntervals &&
+    (!latestFitness?.hr_zones || latestFitness.hr_zones_source === "estimated")
+  ) {
+    await ensureIntervalsHrZonesSynced({ supabase, userId: user.id });
+    const { data: refreshed } = await supabase
+      .from("fitness_snapshots")
+      .select("hr_max, hr_rest, hr_zones, hr_zones_source")
+      .eq("user_id", user.id)
+      .order("captured_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (refreshed) {
+      latestFitness = refreshed;
+    }
+  }
 
   const todayIso = getTodayIsoInTimezone(profile?.timezone ?? "Asia/Jakarta");
   const minRaceDateIso = addDaysIso(todayIso, 14);
   const defaultRaceDateIso = addDaysIso(todayIso, 70);
+
+  const parsedCustomHrZones = parseCustomHeartRateZones(
+    latestFitness?.hr_zones,
+  );
+  const hrZonesSource =
+    latestFitness?.hr_zones_source === "smartwatch_intervals" ||
+    latestFitness?.hr_zones_source === "custom"
+      ? (latestFitness.hr_zones_source as HrZonesSource)
+      : undefined;
 
   let watchDefaults: OnboardingWatchDefaults | undefined;
   const runs = recentActivities ?? [];
@@ -78,7 +116,6 @@ export default async function OnboardingPage() {
       .filter((sec) => sec >= 240 && sec <= 780)
       .sort((a, b) => a - b);
 
-    // Use 65th percentile pace (slower/more relaxed side of recent runs) as natural easy pace
     const easyPaceRaw =
       validPaces.length > 0
         ? validPaces[
@@ -110,13 +147,21 @@ export default async function OnboardingPage() {
       longestRunKm,
       hrMax: estimatedHrMax,
       hrRest: latestFitness?.hr_rest ?? undefined,
+      customHrZones: parsedCustomHrZones,
+      hrZonesSource,
       easyPaceSecPerKm,
     };
-  } else if (latestFitness?.hr_max || latestFitness?.hr_rest) {
+  } else if (
+    latestFitness?.hr_max ||
+    latestFitness?.hr_rest ||
+    parsedCustomHrZones
+  ) {
     watchDefaults = {
       syncedRunCount: 0,
-      hrMax: latestFitness.hr_max ?? undefined,
-      hrRest: latestFitness.hr_rest ?? undefined,
+      hrMax: latestFitness?.hr_max ?? undefined,
+      hrRest: latestFitness?.hr_rest ?? undefined,
+      customHrZones: parsedCustomHrZones,
+      hrZonesSource,
     };
   }
 

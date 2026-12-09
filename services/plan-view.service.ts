@@ -4,6 +4,7 @@ import type { Database, Json } from "@/lib/db/database.types";
 import {
   classifyRunnerLevel,
   deriveTrainingZonesFromVdot,
+  parseCustomHeartRateZones,
   resolveTrainingZones,
 } from "@/lib/training";
 import type {
@@ -17,6 +18,8 @@ import {
   type SessionExercisesBundle,
 } from "@/services/exercises.service";
 import type {
+  CustomHeartRateZones,
+  HrZonesSource,
   PlanInput,
   RiskTolerance,
   SessionStatus,
@@ -98,6 +101,12 @@ export interface ActivePlanBundle {
   weeks: DbPlanWeekRow[];
   sessions: DbSessionRow[];
   logs: DbSessionLogSummary[];
+  userHr?: {
+    hrMax: number | null;
+    hrRest: number | null;
+    hrZones?: CustomHeartRateZones;
+    hrZonesSource: HrZonesSource;
+  };
 }
 
 export async function fetchActivePlanBundle(
@@ -127,29 +136,40 @@ export async function fetchActivePlanBundle(
     return null;
   }
 
-  const [{ data: goalRow }, { data: weekRows }, { data: logRows }] =
-    await Promise.all([
-      supabase
-        .from("goals")
-        .select("id, distance_m, race_date, target_time_s")
-        .eq("id", planRow.goal_id)
-        .eq("user_id", userId)
-        .maybeSingle(),
-      supabase
-        .from("plan_weeks")
-        .select("id, week_index, phase, target_km, is_cutback")
-        .eq("plan_id", planRow.id)
-        .eq("user_id", userId)
-        .order("week_index", { ascending: true }),
-      supabase
-        .from("session_logs")
-        .select(
-          "session_id, actual_distance_m, actual_duration_s, rpe, feeling, created_at",
-        )
-        .eq("user_id", userId)
-        .order("created_at", { ascending: false })
-        .limit(120),
-    ]);
+  const [
+    { data: goalRow },
+    { data: weekRows },
+    { data: logRows },
+    { data: fitnessRow },
+  ] = await Promise.all([
+    supabase
+      .from("goals")
+      .select("id, distance_m, race_date, target_time_s")
+      .eq("id", planRow.goal_id)
+      .eq("user_id", userId)
+      .maybeSingle(),
+    supabase
+      .from("plan_weeks")
+      .select("id, week_index, phase, target_km, is_cutback")
+      .eq("plan_id", planRow.id)
+      .eq("user_id", userId)
+      .order("week_index", { ascending: true }),
+    supabase
+      .from("session_logs")
+      .select(
+        "session_id, actual_distance_m, actual_duration_s, rpe, feeling, created_at",
+      )
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(120),
+    supabase
+      .from("fitness_snapshots")
+      .select("hr_max, hr_rest, hr_zones, hr_zones_source")
+      .eq("user_id", userId)
+      .order("captured_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
 
   const weeks: DbPlanWeekRow[] = (weekRows ?? []).map((w) => ({
     id: w.id,
@@ -202,6 +222,18 @@ export async function fetchActivePlanBundle(
     weeks,
     sessions,
     logs,
+    userHr: fitnessRow
+      ? {
+          hrMax: fitnessRow.hr_max,
+          hrRest: fitnessRow.hr_rest,
+          hrZones: parseCustomHeartRateZones(fitnessRow.hr_zones),
+          hrZonesSource:
+            fitnessRow.hr_zones_source === "smartwatch_intervals" ||
+            fitnessRow.hr_zones_source === "custom"
+              ? fitnessRow.hr_zones_source
+              : "estimated",
+        }
+      : undefined,
   };
 }
 

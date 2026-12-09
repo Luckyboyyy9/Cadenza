@@ -56,6 +56,29 @@ export const onboardingGoalSchema = z
     }
   });
 
+export const customHrZonesInputSchema = z.object({
+  easy: z.object({
+    zoneNumber: z.literal(2),
+    minBpm: z.number().int().min(70).max(210),
+    maxBpm: z.number().int().min(75).max(220),
+  }),
+  marathon: z.object({
+    zoneNumber: z.literal(3),
+    minBpm: z.number().int().min(75).max(215),
+    maxBpm: z.number().int().min(80).max(225),
+  }),
+  threshold: z.object({
+    zoneNumber: z.literal(4),
+    minBpm: z.number().int().min(80).max(220),
+    maxBpm: z.number().int().min(85).max(225),
+  }),
+  interval: z.object({
+    zoneNumber: z.literal(5),
+    minBpm: z.number().int().min(85).max(225),
+    maxBpm: z.number().int().min(90).max(230),
+  }),
+});
+
 export const onboardingFitnessSchema = z
   .object({
     fitnessPreset: z.enum(["beginner", "intermediate", "advanced"]),
@@ -67,6 +90,10 @@ export const onboardingFitnessSchema = z
     trainingGuidanceMode: z.enum(["heart_rate", "pace"]).optional(),
     hrMax: z.number().int().min(130).max(225).optional(),
     hrRest: z.number().int().min(35).max(110).optional(),
+    customHrZones: customHrZonesInputSchema.optional(),
+    hrZonesSource: z
+      .enum(["smartwatch_intervals", "custom", "estimated"])
+      .optional(),
     easyPaceSecPerKm: z.number().int().min(210).max(900).optional(),
   })
   .superRefine((data, ctx) => {
@@ -228,6 +255,8 @@ export function toPlanInput(
           : undefined,
       hrMax: payload.hrMax,
       hrRest: payload.hrRest,
+      customHrZones: payload.customHrZones,
+      hrZonesSource: payload.hrZonesSource,
       easyPaceSecPerKm: payload.easyPaceSecPerKm,
       guidanceMode: payload.trainingGuidanceMode ?? "heart_rate",
     },
