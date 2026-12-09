@@ -15,7 +15,8 @@ import {
 import { evaluateAndApplyAdaptation } from "@/services/adaptation.service";
 import {
   notifyNewActivityReceived,
-  upsertActivityAndMatch,
+  upsertActivitiesBatch,
+  type NormalizedActivityInput,
 } from "@/services/activity-import.service";
 import { parseSessionSteps } from "@/services/plan-view.service";
 
@@ -122,12 +123,7 @@ export async function syncIntervalsRecentActivities(options: {
     newestIso,
   });
 
-  let importedCount = 0;
-  let newlyImportedCount = 0;
-  let matchedCount = 0;
-  let latestNewDistanceM: number | null = null;
-  let latestMatchedTitle: string | null = null;
-
+  const normalizedActivities: NormalizedActivityInput[] = [];
   for (const act of activities) {
     if (!isIntervalsRunType(act.type)) continue;
     const distanceM = Math.round(act.distance ?? 0);
@@ -148,30 +144,40 @@ export async function syncIntervalsRecentActivities(options: {
         ? Math.round(act.decoupling * 100) / 100
         : null;
 
-    const result = await upsertActivityAndMatch({
-      supabase: options.supabase,
-      userId: options.userId,
-      activity: {
-        provider: "intervals_icu",
-        externalId: `${athleteId}:${act.id}`,
-        startedAtIso: act.start_date_local.endsWith("Z")
-          ? act.start_date_local
-          : `${act.start_date_local}+07:00`,
-        distanceM,
-        movingTimeS,
-        avgHr,
-        elevationM,
-        aerobicDecouplingPct: decoupling,
-        isRunSport: true,
-        summaryMeta: {
-          source: "intervals_icu",
-          type: act.type ?? "Run",
-          icu_training_load: act.icu_training_load ?? null,
-        },
+    normalizedActivities.push({
+      provider: "intervals_icu",
+      externalId: `${athleteId}:${act.id}`,
+      startedAtIso: act.start_date_local.endsWith("Z")
+        ? act.start_date_local
+        : `${act.start_date_local}+07:00`,
+      distanceM,
+      movingTimeS,
+      avgHr,
+      elevationM,
+      aerobicDecouplingPct: decoupling,
+      isRunSport: true,
+      summaryMeta: {
+        source: "intervals_icu",
+        type: act.type ?? "Run",
+        icu_training_load: act.icu_training_load ?? null,
       },
     });
+  }
 
-    importedCount += 1;
+  const results = await upsertActivitiesBatch({
+    supabase: options.supabase,
+    userId: options.userId,
+    activities: normalizedActivities,
+  });
+
+  const importedCount = results.length;
+  let newlyImportedCount = 0;
+  let matchedCount = 0;
+  let latestNewDistanceM: number | null = null;
+  let latestMatchedTitle: string | null = null;
+  const newResults: typeof results = [];
+
+  for (const result of results) {
     if (result.matchedSessionId) {
       matchedCount += 1;
     }
@@ -179,18 +185,30 @@ export async function syncIntervalsRecentActivities(options: {
       newlyImportedCount += 1;
       latestNewDistanceM = result.distanceM;
       latestMatchedTitle = result.matchedSessionTitle;
-      if (!options.skipPushNotifications) {
-        await notifyNewActivityReceived({
-          supabase: options.supabase,
-          userId: options.userId,
-          result,
-        });
-      }
+      newResults.push(result);
     }
   }
 
+  if (!options.skipPushNotifications && newResults.length > 0) {
+    await Promise.all(
+      newResults.map((result) =>
+        notifyNewActivityReceived({
+          supabase: options.supabase,
+          userId: options.userId,
+          result,
+        }),
+      ),
+    );
+  }
+
+  await options.supabase
+    .from("integrations")
+    .update({ updated_at: new Date().toISOString() })
+    .eq("user_id", options.userId)
+    .eq("provider", "intervals_icu");
+
   let adapted = false;
-  if (newlyImportedCount > 0 || importedCount > 0) {
+  if (newlyImportedCount > 0) {
     const adaptRes = await evaluateAndApplyAdaptation({
       supabase: options.supabase,
       userId: options.userId,

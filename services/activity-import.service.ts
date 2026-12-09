@@ -48,166 +48,272 @@ export interface UpsertActivityResult {
   aerobicDecouplingPct: number | null;
 }
 
+export async function upsertActivitiesBatch(options: {
+  supabase: SupabaseClient<Database>;
+  userId: string;
+  activities: NormalizedActivityInput[];
+  alwaysUpsertExisting?: boolean;
+}): Promise<UpsertActivityResult[]> {
+  const {
+    supabase,
+    userId,
+    activities,
+    alwaysUpsertExisting = false,
+  } = options;
+  if (activities.length === 0) {
+    return [];
+  }
+
+  // Deduplicate within the incoming batch while preserving last-seen payload
+  const dedupedMap = new Map<string, NormalizedActivityInput>();
+  for (const act of activities) {
+    dedupedMap.set(`${act.provider}:${act.externalId}`, act);
+  }
+  const deduped = [...dedupedMap.values()];
+
+  const [{ data: fitness }, bundle, { data: existingActivities }] =
+    await Promise.all([
+      supabase
+        .from("fitness_snapshots")
+        .select("hr_max, hr_rest")
+        .eq("user_id", userId)
+        .order("captured_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      fetchActivePlanBundle(supabase, userId),
+      supabase
+        .from("activities")
+        .select(
+          "id, provider, external_id, matched_session_id, distance_m, moving_time_s, avg_hr, elevation_m, aerobic_decoupling_pct",
+        )
+        .eq("user_id", userId),
+    ]);
+
+  const hrRest = fitness?.hr_rest ?? 55;
+  const hrMax = fitness?.hr_max ?? 190;
+
+  const existingByKey = new Map<
+    string,
+    NonNullable<typeof existingActivities>[number]
+  >();
+  const alreadyMatchedIds = new Set<string>();
+  for (const row of existingActivities ?? []) {
+    existingByKey.set(`${row.provider}:${row.external_id}`, row);
+    if (row.matched_session_id) {
+      alreadyMatchedIds.add(row.matched_session_id);
+    }
+  }
+
+  interface PreparedActivity {
+    key: string;
+    activity: NormalizedActivityInput;
+    existing: NonNullable<typeof existingActivities>[number] | undefined;
+    isNewActivity: boolean;
+    needsDbUpsert: boolean;
+    needsSessionSync: boolean;
+    trimp: number | null;
+    matchedSessionId: string | null;
+    matchedSessionTitle: string | null;
+    matchConfidence: UpsertActivityResult["matchConfidence"];
+  }
+
+  const prepared: PreparedActivity[] = [];
+
+  for (const activity of deduped) {
+    const key = `${activity.provider}:${activity.externalId}`;
+    const existing = existingByKey.get(key);
+    const trimp =
+      activity.avgHr !== null
+        ? calculateTrimp({
+            durationS: activity.movingTimeS,
+            avgHr: activity.avgHr,
+            hrRest,
+            hrMax,
+          })
+        : null;
+
+    let matchedSessionId: string | null = existing?.matched_session_id ?? null;
+    let matchConfidence: UpsertActivityResult["matchConfidence"] =
+      existing?.matched_session_id ? "exact" : "none";
+
+    if (!matchedSessionId && bundle) {
+      const match = matchSession({
+        activity: {
+          startedAtIso: activity.startedAtIso,
+          distanceM: activity.distanceM,
+          movingTimeS: activity.movingTimeS,
+          isRunSport: activity.isRunSport,
+        },
+        candidateSessions: bundle.sessions,
+        alreadyMatchedSessionIds: alreadyMatchedIds,
+        timezone: bundle.timezone,
+      });
+      matchedSessionId = match.matchedSessionId;
+      matchConfidence = match.confidence;
+      if (matchedSessionId) {
+        alreadyMatchedIds.add(matchedSessionId);
+      }
+    }
+
+    const matchedSessionTitle =
+      matchedSessionId && bundle
+        ? (bundle.sessions.find((s) => s.id === matchedSessionId)?.title ??
+          null)
+        : null;
+
+    const isNewActivity = !existing;
+    const newlyMatched =
+      !existing?.matched_session_id && matchedSessionId !== null;
+    const changedMetrics =
+      !existing ||
+      existing.distance_m !== activity.distanceM ||
+      existing.moving_time_s !== activity.movingTimeS ||
+      existing.avg_hr !== activity.avgHr ||
+      existing.elevation_m !== activity.elevationM ||
+      existing.aerobic_decoupling_pct !== activity.aerobicDecouplingPct;
+
+    const needsDbUpsert =
+      alwaysUpsertExisting || isNewActivity || newlyMatched || changedMetrics;
+    const needsSessionSync =
+      matchedSessionId !== null && (isNewActivity || newlyMatched);
+
+    prepared.push({
+      key,
+      activity,
+      existing,
+      isNewActivity,
+      needsDbUpsert,
+      needsSessionSync,
+      trimp,
+      matchedSessionId,
+      matchedSessionTitle,
+      matchConfidence,
+    });
+  }
+
+  const toUpsert = prepared.filter((item) => item.needsDbUpsert);
+  const upsertedIdByKey = new Map<string, string>();
+
+  if (toUpsert.length > 0) {
+    const upsertRows = toUpsert.map((item) => ({
+      user_id: userId,
+      provider: item.activity.provider,
+      external_id: item.activity.externalId,
+      started_at: item.activity.startedAtIso,
+      distance_m: item.activity.distanceM,
+      moving_time_s: item.activity.movingTimeS,
+      avg_hr: item.activity.avgHr,
+      elevation_m: item.activity.elevationM,
+      trimp: item.trimp,
+      aerobic_decoupling_pct: item.activity.aerobicDecouplingPct,
+      raw: (item.activity.summaryMeta ?? {
+        source: item.activity.provider,
+        is_run: item.activity.isRunSport,
+      }) as unknown as NonNullable<Json>,
+      matched_session_id: item.matchedSessionId,
+    }));
+
+    const { data: upsertedRows, error: upsertError } = await supabase
+      .from("activities")
+      .upsert(upsertRows, { onConflict: "provider,external_id" })
+      .select("id, provider, external_id");
+
+    if (upsertError || !upsertedRows) {
+      throw new Error("Gagal menyimpan aktivitas ke database.");
+    }
+
+    for (const row of upsertedRows) {
+      upsertedIdByKey.set(`${row.provider}:${row.external_id}`, row.id);
+    }
+  }
+
+  // Batch-update matched planned sessions and insert missing session logs
+  const newlyMatchedItems = prepared.filter((item) => item.needsSessionSync);
+  if (newlyMatchedItems.length > 0) {
+    const uniqueSessionIds = [
+      ...new Set(
+        newlyMatchedItems
+          .map((item) => item.matchedSessionId)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    ];
+
+    if (uniqueSessionIds.length > 0) {
+      await supabase
+        .from("sessions")
+        .update({ status: "completed" })
+        .in("id", uniqueSessionIds)
+        .eq("user_id", userId);
+
+      const { data: existingLogs } = await supabase
+        .from("session_logs")
+        .select("session_id, source")
+        .in("session_id", uniqueSessionIds)
+        .eq("user_id", userId);
+
+      const existingLogKeys = new Set(
+        (existingLogs ?? []).map((log) => `${log.session_id}:${log.source}`),
+      );
+
+      const logsToInsert = newlyMatchedItems
+        .filter((item) => {
+          if (!item.matchedSessionId) return false;
+          const logSource =
+            item.activity.provider === "strava" ? "strava" : "file_import";
+          const logKey = `${item.matchedSessionId}:${logSource}`;
+          if (existingLogKeys.has(logKey)) return false;
+          existingLogKeys.add(logKey);
+          return true;
+        })
+        .map((item) => ({
+          session_id: item.matchedSessionId!,
+          user_id: userId,
+          actual_distance_m: item.activity.distanceM,
+          actual_duration_s: item.activity.movingTimeS,
+          source:
+            item.activity.provider === "strava"
+              ? ("strava" as const)
+              : ("file_import" as const),
+        }));
+
+      if (logsToInsert.length > 0) {
+        await supabase.from("session_logs").insert(logsToInsert);
+      }
+    }
+  }
+
+  return prepared.map((item) => {
+    const resolvedId = upsertedIdByKey.get(item.key) ?? item.existing?.id ?? "";
+    if (!resolvedId) {
+      throw new Error("Gagal membaca ID aktivitas yang disimpan.");
+    }
+    return {
+      activityId: resolvedId,
+      isNewActivity: item.isNewActivity,
+      matchedSessionId: item.matchedSessionId,
+      matchedSessionTitle: item.matchedSessionTitle,
+      matchConfidence: item.matchConfidence,
+      trimp: item.trimp,
+      distanceM: item.activity.distanceM,
+      movingTimeS: item.activity.movingTimeS,
+      avgHr: item.activity.avgHr,
+      aerobicDecouplingPct: item.activity.aerobicDecouplingPct,
+    };
+  });
+}
+
 export async function upsertActivityAndMatch(options: {
   supabase: SupabaseClient<Database>;
   userId: string;
   activity: NormalizedActivityInput;
 }): Promise<UpsertActivityResult> {
-  const { supabase, userId, activity } = options;
-
-  const [
-    { data: existingSelf },
-    { data: fitness },
-    bundle,
-    { data: existingActivities },
-  ] = await Promise.all([
-    supabase
-      .from("activities")
-      .select("id")
-      .eq("provider", activity.provider)
-      .eq("external_id", activity.externalId)
-      .maybeSingle(),
-    supabase
-      .from("fitness_snapshots")
-      .select("hr_max, hr_rest")
-      .eq("user_id", userId)
-      .order("captured_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-    fetchActivePlanBundle(supabase, userId),
-    supabase
-      .from("activities")
-      .select("matched_session_id, external_id, provider")
-      .eq("user_id", userId)
-      .not("matched_session_id", "is", null),
-  ]);
-
-  const hrRest = fitness?.hr_rest ?? 55;
-  const hrMax = fitness?.hr_max ?? 190;
-  const trimp =
-    activity.avgHr !== null
-      ? calculateTrimp({
-          durationS: activity.movingTimeS,
-          avgHr: activity.avgHr,
-          hrRest,
-          hrMax,
-        })
-      : null;
-
-  const alreadyMatchedIds = new Set<string>();
-  let existingSelfMatch: string | null = null;
-  for (const row of existingActivities ?? []) {
-    if (
-      row.provider === activity.provider &&
-      row.external_id === activity.externalId
-    ) {
-      existingSelfMatch = row.matched_session_id;
-    } else if (row.matched_session_id) {
-      alreadyMatchedIds.add(row.matched_session_id);
-    }
-  }
-
-  let matchedSessionId: string | null = existingSelfMatch;
-  let matchConfidence: UpsertActivityResult["matchConfidence"] =
-    existingSelfMatch ? "exact" : "none";
-  let matchedSessionTitle: string | null = null;
-
-  if (!matchedSessionId && bundle) {
-    const match = matchSession({
-      activity: {
-        startedAtIso: activity.startedAtIso,
-        distanceM: activity.distanceM,
-        movingTimeS: activity.movingTimeS,
-        isRunSport: activity.isRunSport,
-      },
-      candidateSessions: bundle.sessions,
-      alreadyMatchedSessionIds: alreadyMatchedIds,
-      timezone: bundle.timezone,
-    });
-    matchedSessionId = match.matchedSessionId;
-    matchConfidence = match.confidence;
-  }
-
-  if (matchedSessionId && bundle) {
-    matchedSessionTitle =
-      bundle.sessions.find((s) => s.id === matchedSessionId)?.title ?? null;
-  }
-
-  const rawPayload = (activity.summaryMeta ?? {
-    source: activity.provider,
-    is_run: activity.isRunSport,
-  }) as unknown as NonNullable<Json>;
-
-  const { data: upserted, error: upsertError } = await supabase
-    .from("activities")
-    .upsert(
-      {
-        user_id: userId,
-        provider: activity.provider,
-        external_id: activity.externalId,
-        started_at: activity.startedAtIso,
-        distance_m: activity.distanceM,
-        moving_time_s: activity.movingTimeS,
-        avg_hr: activity.avgHr,
-        elevation_m: activity.elevationM,
-        trimp,
-        aerobic_decoupling_pct: activity.aerobicDecouplingPct,
-        raw: rawPayload,
-        matched_session_id: matchedSessionId,
-      },
-      { onConflict: "provider,external_id" },
-    )
-    .select("id")
-    .single();
-
-  if (upsertError || !upserted) {
-    throw new Error("Gagal menyimpan aktivitas ke database.");
-  }
-
-  // Update matched planned session status and idempotent log
-  if (matchedSessionId) {
-    await supabase
-      .from("sessions")
-      .update({ status: "completed" })
-      .eq("id", matchedSessionId)
-      .eq("user_id", userId);
-
-    const logSource = activity.provider === "strava" ? "strava" : "file_import";
-
-    const { data: existingLog } = await supabase
-      .from("session_logs")
-      .select("id")
-      .eq("session_id", matchedSessionId)
-      .eq("user_id", userId)
-      .eq("source", logSource)
-      .limit(1)
-      .maybeSingle();
-
-    if (!existingLog) {
-      await supabase.from("session_logs").insert({
-        session_id: matchedSessionId,
-        user_id: userId,
-        actual_distance_m: activity.distanceM,
-        actual_duration_s: activity.movingTimeS,
-        source: logSource,
-      });
-    }
-  }
-
-  const isNewActivity = !existingSelf;
-
-  return {
-    activityId: upserted.id,
-    isNewActivity,
-    matchedSessionId,
-    matchedSessionTitle,
-    matchConfidence,
-    trimp,
-    distanceM: activity.distanceM,
-    movingTimeS: activity.movingTimeS,
-    avgHr: activity.avgHr,
-    aerobicDecouplingPct: activity.aerobicDecouplingPct,
-  };
+  const [res] = await upsertActivitiesBatch({
+    supabase: options.supabase,
+    userId: options.userId,
+    activities: [options.activity],
+    alwaysUpsertExisting: true,
+  });
+  return res!;
 }
 
 /**
