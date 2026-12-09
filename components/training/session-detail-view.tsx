@@ -631,7 +631,7 @@ export function SessionDetailView({
                         ·{" "}
                         {log.actualDurationS !== null
                           ? formatDurationMinutesId(log.actualDurationS)
-                          : "0 mnt"}
+                          : "0 menit"}
                       </span>
                       <span>
                         {log.rpe ? `RPE ${log.rpe}/10` : ""}
@@ -855,7 +855,7 @@ export function SessionDetailView({
               maxLength={500}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Mis. cuaca lembap, kaki terasa ringan di 3 km akhir"
+              placeholder="Contoh: cuaca lembap, kaki terasa ringan di 3 km akhir"
               className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
             />
           </div>

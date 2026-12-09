@@ -113,7 +113,7 @@ export function StepGoal({ data, minRaceDateIso, onChange }: StepGoalProps) {
             <span className="block font-sans text-sm font-semibold text-foreground">
               {copy.blockWeeksLabel}
             </span>
-            <div className="mt-3 grid grid-cols-4 gap-2">
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {BLOCK_WEEK_OPTIONS.map((weeks) => {
                 const active = data.blockWeeks === weeks;
                 return (
@@ -122,13 +122,13 @@ export function StepGoal({ data, minRaceDateIso, onChange }: StepGoalProps) {
                     type="button"
                     aria-pressed={active}
                     onClick={() => onChange({ blockWeeks: weeks })}
-                    className={`min-h-[48px] cursor-pointer rounded-xl border font-mono text-sm font-bold tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
+                    className={`min-h-[48px] cursor-pointer rounded-xl border px-3 font-sans text-xs font-bold tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none sm:text-sm ${
                       active
                         ? "border-primary bg-primary text-on-primary"
                         : "border-border bg-surface-2 text-foreground hover:bg-surface-3"
                     }`}
                   >
-                    {weeks} mg
+                    {weeks} minggu
                   </button>
                 );
               })}

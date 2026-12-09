@@ -8,7 +8,7 @@ export const INTEGRATIONS_UI_COPY = {
     cta: "Pilih File Latihan",
     sheetTitle: "Unggah Aktivitas Jam Tangan",
     sheetHint:
-      "Mendukung .fit, .gpx, dan .tcx (maks. 10 MB per file, hingga 10 file sekaligus). Koordinat GPS hanya dipakai menghitung jarak dan tidak disimpan.",
+      "Mendukung .fit, .gpx, dan .tcx (maksimal 10 MB per file, hingga 10 file sekaligus). Koordinat GPS hanya dipakai menghitung jarak dan tidak disimpan.",
     uploading: "Memproses file...",
     submitBtn: "Impor & Cocokkan Sesi",
     matchedLabel: (title: string) => `Cocok ke: ${title}`,
@@ -34,7 +34,7 @@ export const INTEGRATIONS_UI_COPY = {
     subtitle:
       "Jalur otomatis 100% gratis tanpa langganan Strava: sinkronisasi lari dari Garmin Connect, COROS, Polar, & Suunto langsung masuk dan jadwal terstruktur bisa dikirim ke jam.",
     guideHint:
-      "Masuk ke intervals.icu/settings (gratis), sambungkan Garmin/COROS Anda di sana, lalu salin API Key dari bagian Developer Settings.",
+      "Cara hubungkan jam Garmin / COROS: (1) Buat akun gratis di intervals.icu/settings. (2) Hubungkan Garmin Connect / COROS di menu Connections. (3) Gulir ke bagian Developer Settings paling bawah, salin API Key Anda lalu tempel di bawah ini (Athlete ID boleh dikosongkan).",
     apiKeyLabel: "API Key Intervals.icu",
     athleteIdLabel: "Athlete ID (opsional, default 0)",
     connectBtn: "Hubungkan Intervals.icu",

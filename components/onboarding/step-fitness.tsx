@@ -38,7 +38,7 @@ export function StepFitness({ data, onChange }: StepFitnessProps) {
               selected={data.fitnessPreset === preset.id}
               title={preset.title}
               description={preset.desc}
-              badge={`~${preset.weeklyKm} km/mg`}
+              badge={`~${preset.weeklyKm} km/minggu`}
               icon={getPresetIcon(preset.id)}
               onSelect={() =>
                 onChange({
@@ -60,7 +60,7 @@ export function StepFitness({ data, onChange }: StepFitnessProps) {
           min={0}
           max={100}
           step={1}
-          unitLabel="km/mg"
+          unitLabel="km/minggu"
           valueText={`${data.weeklyKm4w} kilometer per minggu`}
           onChange={(val) =>
             onChange({

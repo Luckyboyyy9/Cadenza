@@ -81,12 +81,12 @@ export function StepSummary({ summary }: StepSummaryProps) {
           <StatBlock
             label={copy.weeksUnit}
             value={summary.totalWeeks}
-            unit="mg"
+            unit="minggu"
           />
           <StatBlock
             label={copy.runsPerWeekUnit}
             value={summary.runsPerWeek}
-            unit="×"
+            unit="kali"
           />
           <StatBlock
             label={copy.peakVolumeUnit}
@@ -118,7 +118,7 @@ export function StepSummary({ summary }: StepSummaryProps) {
                 <span className="mt-1 block font-display text-lg font-bold text-foreground tabular-nums">
                   {count}
                 </span>
-                <span className="text-[11px] text-muted">mg</span>
+                <span className="text-[11px] text-muted">minggu</span>
               </div>
             );
           })}

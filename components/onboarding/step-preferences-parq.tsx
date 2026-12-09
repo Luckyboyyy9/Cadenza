@@ -40,7 +40,7 @@ export function StepPreferencesParq({
           min={2}
           max={maxRuns}
           step={1}
-          unitLabel="× / mg"
+          unitLabel="kali / minggu"
           valueText={copy.runsPerWeekPreview(
             Math.min(data.runsPerWeek, maxRuns),
           )}

@@ -320,7 +320,7 @@ export function LoginForm({ initialRedirect, initialError }: LoginFormProps) {
                   {isSubmitting
                     ? "Mengirim tautan..."
                     : cooldown > 0
-                      ? `Kirim ulang dalam ${cooldown} dtk`
+                      ? `Kirim ulang dalam ${cooldown} detik`
                       : "Kirim Tautan Masuk"}
                 </span>
                 {!isSubmitting && cooldown === 0 ? (

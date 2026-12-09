@@ -85,13 +85,13 @@ export const TRAINING_UI_COPY = {
     heroCta: "Gas, lihat sesi",
     heroCompletedCta: "Lihat ringkasan sesi",
     streakLabel: "Streak Aman",
-    streakUnit: "mg",
+    streakUnit: "minggu",
     consistencyTitle: "Konsistensi Sesi",
     coachTitle: "Catatan Coach",
     weekStripTitle: "Ritme 7 Hari",
     weekVolumeTitle: "Progres Minggu Ini",
     syncHint:
-      "Beres lari? Impor file .fit / .gpx / .tcx langsung dari jam tangan atau sambungkan Strava di Profil.",
+      "Beres lari? Sambungkan Garmin atau COROS gratis via Intervals.icu atau unggah file latihan di Profil.",
     onboardingSuccessToast: "Rencana kamu siap! Fokus satu sesi dulu hari ini.",
   },
   plan: {
@@ -217,12 +217,12 @@ export function formatMetersAsKmId(meters: number | null | undefined): string {
 export function formatDurationMinutesId(
   seconds: number | null | undefined,
 ): string {
-  if (!seconds || seconds <= 0) return "0 mnt";
+  if (!seconds || seconds <= 0) return "0 menit";
   const mins = Math.round(seconds / 60);
-  if (mins < 60) return `${mins} mnt`;
+  if (mins < 60) return `${mins} menit`;
   const h = Math.floor(mins / 60);
   const remM = mins % 60;
-  return remM === 0 ? `${h} jam` : `${h} j ${remM} mnt`;
+  return remM === 0 ? `${h} jam` : `${h} jam ${remM} menit`;
 }
 
 export function formatPaceWindowId(

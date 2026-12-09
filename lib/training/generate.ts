@@ -196,7 +196,7 @@ function buildQualityStructure(
       targetRpe: 3,
     },
     {
-      label: "4–6×20 dtk Strides / Tanjakan Ringan",
+      label: "4–6×20 detik Strides / Tanjakan Ringan",
       distanceM: 600,
       repeats: 1,
       recoverySec: 60,

@@ -316,9 +316,9 @@ export function computeEasyPaceHrTrend(options: {
 
   let summary = `Terakhir tercatat ${formatPaceSecPerKmId(latest.paceSecPerKm)}${latest.avgHr ? ` (${latest.avgHr} bpm)` : ""} dibanding awal ${formatPaceSecPerKmId(first.paceSecPerKm)}.`;
   if (paceDelta > 3 && (hrDelta === null || hrDelta >= 0)) {
-    summary = `Efisiensi aerobik meningkat: pace easy membaik ${paceDelta} dtk/km${hrDelta && hrDelta > 0 ? ` sambil HR turun ${hrDelta} bpm` : ""}.`;
+    summary = `Efisiensi aerobik meningkat: pace easy membaik ${paceDelta} detik/km${hrDelta && hrDelta > 0 ? ` sambil detak jantung turun ${hrDelta} bpm` : ""}.`;
   } else if (hrDelta !== null && hrDelta >= 3) {
-    summary = `Jantung makin hemat energi: HR easy turun ${hrDelta} bpm (${first.avgHr} → ${latest.avgHr} bpm) pada intensitas terkendali.`;
+    summary = `Jantung makin hemat energi: detak jantung easy turun ${hrDelta} bpm (${first.avgHr} → ${latest.avgHr} bpm) pada intensitas terkendali.`;
   }
 
   return { points: points.slice(-12), summary };

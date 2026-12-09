@@ -190,7 +190,7 @@ export const ONBOARDING_COPY = {
     badge: "TERVALIDASI 12 ATURAN",
     weeksUnit: "Minggu",
     runsPerWeekUnit: "Sesi / minggu",
-    peakVolumeUnit: "Puncak km / mg",
+    peakVolumeUnit: "Puncak km / minggu",
     phaseBreakdownTitle: "Pembagian fase latihan",
     phaseLabels: {
       base: "Base",
@@ -230,5 +230,5 @@ export function formatMinutesAsClock(totalMinutes: number): string {
   const m = totalMinutes % 60;
   if (h === 0) return `${m} menit`;
   if (m === 0) return `${h} jam`;
-  return `${h} jam ${m} mnt`;
+  return `${h} jam ${m} menit`;
 }

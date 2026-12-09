@@ -100,7 +100,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
           value={windowWeeks}
           onChange={(val) => setWindowWeeks(val as "all" | "4" | "8")}
           options={[
-            { value: "all", label: "Semua Minggu (maks 12)" },
+            { value: "all", label: "Semua Minggu (maksimal 12)" },
             { value: "8", label: "8 Minggu Terakhir" },
             { value: "4", label: "4 Minggu Terakhir" },
           ]}
@@ -221,7 +221,9 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                 <tbody className="divide-y divide-border">
                   {visibleVolume.map((w) => (
                     <tr key={w.weekIndex}>
-                      <td className="px-3 py-2 font-bold">M{w.weekIndex}</td>
+                      <td className="px-3 py-2 font-bold">
+                        Minggu {w.weekIndex}
+                      </td>
                       <td className="px-3 py-2 uppercase">{w.phase}</td>
                       <td className="px-3 py-2 tabular-nums">
                         {w.plannedKm.toFixed(1)} km
@@ -545,11 +547,11 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
               <div className="mt-2 flex flex-wrap items-center gap-4 font-mono text-[11px] text-muted">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="inline-block h-1 w-4 rounded-full bg-secondary" />
-                  CTL Kebugaran (42h)
+                  CTL Kebugaran (42 hari)
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="inline-block h-1 w-4 rounded-full bg-warning-strong dark:bg-warning" />
-                  ATL Kelelahan (7h)
+                  ATL Kelelahan (7 hari)
                 </span>
               </div>
             </div>
@@ -666,7 +668,9 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                 <tbody className="divide-y divide-border">
                   {progress.consistency.map((w) => (
                     <tr key={w.weekIndex}>
-                      <td className="px-3 py-2 font-bold">M{w.weekIndex}</td>
+                      <td className="px-3 py-2 font-bold">
+                        Minggu {w.weekIndex}
+                      </td>
                       <td className="px-3 py-2 tabular-nums">
                         {w.completedCount}
                       </td>
