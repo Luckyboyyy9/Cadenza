@@ -313,12 +313,22 @@ function repairPlan(plan: GeneratedPlan, input: PlanInput): GeneratedPlan {
           plan.weeks[idx].isCutback = true;
           const prevKm = plan.weeks[idx - 1].targetKm;
           const currKm = plan.weeks[idx].targetKm;
+          const minRunFloorM = Math.max(
+            1_500,
+            input.prefs.minRunDistanceM ?? 0,
+          );
+          const minLongFloorM = Math.max(
+            minRunFloorM,
+            input.prefs.minLongRunDistanceM ?? 0,
+          );
           if (currKm >= prevKm) {
             const scale = (prevKm * 0.75) / Math.max(1, currKm);
             for (const s of plan.weeks[idx].sessions) {
               if (isRunningSession(s) && s.type !== "race") {
+                const floorM =
+                  s.type === "long_run" ? minLongFloorM : minRunFloorM;
                 s.plannedDistanceM = Math.max(
-                  1_500,
+                  floorM,
                   Math.floor((s.plannedDistanceM * scale) / 100) * 100,
                 );
                 s.plannedDurationS = Math.round(s.plannedDurationS * scale);
@@ -332,13 +342,22 @@ function repairPlan(plan: GeneratedPlan, input: PlanInput): GeneratedPlan {
         const w = plan.weeks.find((wk) => wk.weekIndex === v.weekIndex);
         const lr = w?.sessions.find((s) => s.id === v.sessionId);
         if (w && lr) {
+          const minLongFloorM = input.prefs.minLongRunDistanceM ?? 0;
+          const strictCapM = Math.min(
+            Math.floor((w.targetKm * 1000 * 0.355) / 100) * 100,
+            getLongRunDistanceCapM(input.goal.distanceM),
+          );
           const capM = Math.min(
             Math.floor((w.targetKm * 1000 * 0.34) / 100) * 100,
             getLongRunDistanceCapM(input.goal.distanceM),
           );
-          if (lr.plannedDistanceM > capM) {
-            const ratio = capM / lr.plannedDistanceM;
-            lr.plannedDistanceM = Math.max(1_000, capM);
+          const targetCapM =
+            minLongFloorM > 0 && strictCapM >= minLongFloorM
+              ? Math.max(minLongFloorM, capM)
+              : capM;
+          if (lr.plannedDistanceM > targetCapM) {
+            const ratio = targetCapM / lr.plannedDistanceM;
+            lr.plannedDistanceM = Math.max(1_000, targetCapM);
             lr.plannedDurationS = Math.round(lr.plannedDurationS * ratio);
           }
           const maxDur = input.goal.distanceM >= 35_000 ? 12_000 : 8_700;
@@ -440,6 +459,82 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
     ? input.availability.longRunDay
     : runDays[runDays.length - 1];
 
+  const easyAvgPace = Math.round(
+    (zones.zones.easy.fastSecPerKm + zones.zones.easy.slowSecPerKm) / 2,
+  );
+  const maxLongRunDurS = input.goal.distanceM >= 35_000 ? 12_000 : 8_700;
+
+  const nonAnchorRunDows = runDays.filter((dow) => dow !== effectiveLongRunDay);
+  const allNonAnchorConstrained =
+    nonAnchorRunDows.length > 0 &&
+    nonAnchorRunDows.every(
+      (dow) => typeof input.availability.maxMinutesByDay[dow] === "number",
+    );
+  const maxNonAnchorCapM = allNonAnchorConstrained
+    ? nonAnchorRunDows.reduce((sum, dow) => {
+        const maxMin = input.availability.maxMinutesByDay[dow]!;
+        return (
+          sum +
+          Math.floor((((maxMin * 60 * 0.94) / easyAvgPace) * 1000) / 100) * 100
+        );
+      }, 0)
+    : Number.POSITIVE_INFINITY;
+  const availPeakCapKm = Number.isFinite(maxNonAnchorCapM)
+    ? roundKm(maxNonAnchorCapM / 0.65 / 1000)
+    : Number.POSITIVE_INFINITY;
+
+  const minRunM = Math.max(0, input.prefs.minRunDistanceM ?? 0);
+  const minLongM = Math.max(0, input.prefs.minLongRunDistanceM ?? 0);
+  const longRunCapM = getLongRunDistanceCapM(input.goal.distanceM);
+  const effectiveMinLongM = minLongM > 0 ? Math.min(minLongM, longRunCapM) : 0;
+  const effectiveMinRunM = minRunM;
+  const hasDistanceFloors = effectiveMinRunM > 0 || effectiveMinLongM > 0;
+
+  const fullWeekSumFloorKm = hasDistanceFloors
+    ? roundKm(
+        (Math.max(0, runDays.length - 1) * effectiveMinRunM +
+          effectiveMinLongM) /
+          1000,
+      )
+    : 0;
+  const shareFloorKm =
+    effectiveMinLongM > 0
+      ? Math.ceil((effectiveMinLongM / 1000 / 0.345) * 10) / 10
+      : 0;
+  const rawMinWeeklyFloorKm = Math.max(fullWeekSumFloorKm, shareFloorKm);
+
+  const effectivePeakCapKm = Math.min(
+    Math.max(peakCapKm, rawMinWeeklyFloorKm),
+    availPeakCapKm,
+  );
+  const minWeeklyFloorKm = Math.min(rawMinWeeklyFloorKm, effectivePeakCapKm);
+
+  const maxWeek1IncreasePct =
+    input.prefs.riskTolerance === "conservative"
+      ? 0.06
+      : input.prefs.riskTolerance === "aggressive"
+        ? 0.12
+        : 0.1;
+  const maxSafeWeek1Km =
+    input.fitness.weeklyKm4w > 0
+      ? Math.floor(
+          Math.max(
+            input.fitness.weeklyKm4w * (1 + maxWeek1IncreasePct) + 0.2,
+            input.fitness.weeklyKm4w < 20 ? input.fitness.weeklyKm4w + 3.0 : 0,
+          ) * 10,
+        ) / 10
+      : Number.POSITIVE_INFINITY;
+
+  const rawInitialKm =
+    input.fitness.weeklyKm4w > 0
+      ? Math.min(input.fitness.weeklyKm4w, effectivePeakCapKm)
+      : level === "beginner"
+        ? 9
+        : 18;
+  const adjustedInitialKm = hasDistanceFloors
+    ? Math.max(rawInitialKm, Math.min(minWeeklyFloorKm, maxSafeWeek1Km))
+    : rawInitialKm;
+
   // Step 1: Plan weekly target volumes & phases
   const weeklyPlanMeta: Array<{
     weekIndex: number;
@@ -449,11 +544,14 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
     isCutback: boolean;
   }> = [];
 
-  let currentNonCutbackKm = initialKm;
+  let currentNonCutbackKm = adjustedInitialKm;
   let consecutiveNonCutback = 0;
 
   for (let w = 1; w <= totalWeeks; w++) {
     const weekStart = addDaysIso(input.startDate, (w - 1) * 7);
+    const prevTargetKm =
+      weeklyPlanMeta[weeklyPlanMeta.length - 1]?.targetKm ??
+      currentNonCutbackKm;
 
     if (w > trainWeeksCount) {
       const taperIdx = w - trainWeeksCount; // 1..taperWeeksCount
@@ -464,11 +562,19 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
             ? [0.72, 0.5]
             : [0.78, 0.62, 0.46];
       const ratio = taperRatios[taperIdx - 1] ?? 0.5;
+      const baseTaperKm = roundKm(Math.max(6, currentNonCutbackKm * ratio));
+      const taperKm =
+        hasDistanceFloors && shareFloorKm > 0
+          ? Math.min(
+              roundKm(Math.max(6, prevTargetKm - 0.5)),
+              Math.max(shareFloorKm, baseTaperKm),
+            )
+          : baseTaperKm;
       weeklyPlanMeta.push({
         weekIndex: w,
         startDate: weekStart,
         phase: "taper",
-        targetKm: roundKm(Math.max(6, currentNonCutbackKm * ratio)),
+        targetKm: taperKm,
         isCutback: false,
       });
       continue;
@@ -482,16 +588,30 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
     let targetKm: number;
 
     if (w === 1) {
-      targetKm = roundKm(initialKm);
+      targetKm = roundKm(adjustedInitialKm);
       consecutiveNonCutback = 1;
     } else if (isCutback) {
-      targetKm = roundKm(Math.max(6, currentNonCutbackKm * 0.75));
+      const baseCutbackKm = roundKm(Math.max(6, currentNonCutbackKm * 0.75));
+      if (hasDistanceFloors && prevTargetKm > minWeeklyFloorKm + 0.4) {
+        targetKm = Math.max(minWeeklyFloorKm, baseCutbackKm);
+      } else if (hasDistanceFloors) {
+        targetKm = Math.min(
+          roundKm(prevTargetKm - 0.5),
+          Math.max(27.7, baseCutbackKm),
+        );
+      } else {
+        targetKm = baseCutbackKm;
+      }
       consecutiveNonCutback = 0;
     } else {
       const pctStep = currentNonCutbackKm * (1 + growth);
+      const safeCapStep = currentNonCutbackKm * (1 + maxWeek1IncreasePct) + 0.1;
       const lowVolStep =
         currentNonCutbackKm < 20 ? currentNonCutbackKm + 2.2 : pctStep;
-      const nextKm = Math.min(peakCapKm, Math.min(pctStep, lowVolStep));
+      let nextKm = Math.min(effectivePeakCapKm, Math.min(pctStep, lowVolStep));
+      if (hasDistanceFloors && currentNonCutbackKm < minWeeklyFloorKm) {
+        nextKm = Math.min(minWeeklyFloorKm, safeCapStep);
+      }
       currentNonCutbackKm = roundKm(nextKm);
       targetKm = currentNonCutbackKm;
       consecutiveNonCutback += 1;
@@ -514,12 +634,6 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
       distanceM: input.fitness.longestRunM,
     });
   }
-
-  const easyAvgPace = Math.round(
-    (zones.zones.easy.fastSecPerKm + zones.zones.easy.slowSecPerKm) / 2,
-  );
-  const longRunCapM = getLongRunDistanceCapM(input.goal.distanceM);
-  const maxLongRunDurS = input.goal.distanceM >= 35_000 ? 12_000 : 8_700;
 
   const weeks: PlannedWeek[] = [];
   let lastHardDate: string | null = null;
@@ -583,17 +697,60 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
         ? Math.floor((prior30dMax * 1.09) / 100) * 100
         : Number.POSITIVE_INFINITY;
 
+    const allNonAnchorDays = weekDayDates.filter(
+      (_, idx) => idx !== safeAnchorIdx,
+    );
+    const weekNonAnchorAvailCapM = allNonAnchorDays.reduce((sum, slot) => {
+      const m = input.availability.maxMinutesByDay[slot.dow];
+      if (typeof m !== "number") return Number.POSITIVE_INFINITY;
+      return (
+        sum + Math.floor((((m * 60 * 0.94) / easyAvgPace) * 1000) / 100) * 100
+      );
+    }, 0);
+    const maxLongByNonAnchorAvailM = Number.isFinite(weekNonAnchorAvailCapM)
+      ? Math.floor((weekNonAnchorAvailCapM * 0.355) / 0.645 / 100) * 100
+      : Number.POSITIVE_INFINITY;
+
+    const hardLongMaxM = Math.min(
+      longRunCapM,
+      maxByDurM,
+      maxByAvailM,
+      maxBySpikeM,
+      maxLongByNonAnchorAvailM,
+    );
+    const targetLongCapM = Math.min(maxByShareM, hardLongMaxM);
+    const maxSafeShareForFloorM = Math.min(
+      hardLongMaxM,
+      Math.floor((weekTargetM * 0.36 + 40) / 100) * 100,
+    );
+    let desiredLongM =
+      !isFinalRaceWeek && effectiveMinLongM > 0
+        ? Math.max(
+            targetLongCapM,
+            Math.min(effectiveMinLongM, maxSafeShareForFloorM),
+          )
+        : targetLongCapM;
+    if (
+      !isFinalRaceWeek &&
+      effectiveMinRunM > 0 &&
+      effectiveMinLongM > 0 &&
+      allNonAnchorDays.length > 0
+    ) {
+      const maxLongKeepingAllSlotsM =
+        weekTargetM - allNonAnchorDays.length * effectiveMinRunM;
+      if (
+        maxLongKeepingAllSlotsM >= effectiveMinLongM &&
+        desiredLongM > maxLongKeepingAllSlotsM
+      ) {
+        desiredLongM = Math.max(
+          effectiveMinLongM,
+          Math.floor(maxLongKeepingAllSlotsM / 100) * 100,
+        );
+      }
+    }
     const plannedLongRunM = isFinalRaceWeek
       ? input.goal.distanceM
-      : roundTo100m(
-          Math.min(
-            maxByShareM,
-            longRunCapM,
-            maxByDurM,
-            maxByAvailM,
-            maxBySpikeM,
-          ),
-        );
+      : roundTo100m(desiredLongM);
 
     // Pick quality day(s) respecting Rule 4 (no adjacent hard days) & Rule 7 (beginner >= W5)
     const canDoQuality =
@@ -601,9 +758,25 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
       !meta.isCutback &&
       weekDayDates.length >= 2;
 
-    const nonAnchorDays = weekDayDates.filter(
-      (_, idx) => idx !== safeAnchorIdx,
-    );
+    let nonAnchorDays = allNonAnchorDays;
+    if (effectiveMinRunM > 0 && allNonAnchorDays.length > 0) {
+      const remainingForRegularM = isFinalRaceWeek
+        ? weekTargetM
+        : Math.max(effectiveMinRunM, weekTargetM - plannedLongRunM);
+      const maxSlotsForFloor = Math.max(
+        1,
+        Math.floor(remainingForRegularM / effectiveMinRunM),
+      );
+      if (allNonAnchorDays.length > maxSlotsForFloor) {
+        const pickedDows = pickRunDays(
+          allNonAnchorDays.map((d) => d.dow),
+          allNonAnchorDays[0]!.dow,
+          maxSlotsForFloor,
+        );
+        const pickedSet = new Set(pickedDows);
+        nonAnchorDays = allNonAnchorDays.filter((d) => pickedSet.has(d.dow));
+      }
+    }
     const qualityDayIndices: number[] = [];
 
     if (canDoQuality && nonAnchorDays.length > 0) {
@@ -641,14 +814,25 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
 
     // Distribute remaining weekly distance across non-anchor days
     const nonAnchorTotalM = Math.max(
-      nonAnchorDays.length * 2_000,
+      nonAnchorDays.length * Math.max(2_000, effectiveMinRunM),
       isFinalRaceWeek
         ? Math.round(weekTargetM * 0.6)
         : weekTargetM - plannedLongRunM,
     );
     const perDayBaseM =
       nonAnchorDays.length > 0
-        ? roundTo100m(nonAnchorTotalM / nonAnchorDays.length)
+        ? hasDistanceFloors
+          ? Math.floor(nonAnchorTotalM / nonAnchorDays.length / 100) * 100
+          : roundTo100m(nonAnchorTotalM / nonAnchorDays.length)
+        : 0;
+    const perDayExtraHundreds =
+      hasDistanceFloors && nonAnchorDays.length > 0
+        ? Math.max(
+            0,
+            Math.round(
+              (nonAnchorTotalM - perDayBaseM * nonAnchorDays.length) / 100,
+            ),
+          )
         : 0;
 
     // Total quality work budget strictly <= 20% of weekly volume (Rule 6 <= 25%)
@@ -693,13 +877,20 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
               (((slotMaxMin * 60 * 0.94) / easyAvgPace) * 1000) / 100,
             ) * 100
           : Number.POSITIVE_INFINITY;
+      const slotTargetBaseM = perDayBaseM + (i < perDayExtraHundreds ? 100 : 0);
       const slotMaxBySpikeM =
-        slotPrior30dMax > 0 && !(level === "beginner" && perDayBaseM <= 4_000)
+        slotPrior30dMax > 0 &&
+        !(level === "beginner" && slotTargetBaseM <= 4_000)
           ? Math.floor((slotPrior30dMax * 1.09) / 100) * 100
           : Number.POSITIVE_INFINITY;
 
+      const constrainedMaxM = Math.min(slotMaxByAvailM, slotMaxBySpikeM);
+      const distFloorM =
+        effectiveMinRunM > 0
+          ? Math.min(effectiveMinRunM, constrainedMaxM)
+          : 1_000;
       const distM = roundTo100m(
-        Math.min(perDayBaseM, slotMaxByAvailM, slotMaxBySpikeM),
+        Math.max(distFloorM, Math.min(slotTargetBaseM, constrainedMaxM)),
       );
 
       if (isQualitySlot) {

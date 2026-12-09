@@ -43,9 +43,15 @@ export interface PreviewPlanResult {
   summary: OnboardingPlanSummary;
 }
 
+export interface DistanceFloorOptions {
+  minRunDistanceM?: number;
+  minLongRunDistanceM?: number;
+}
+
 export function previewOnboardingPlan(
   rawPayload: unknown,
   todayIso: string,
+  distanceFloors?: DistanceFloorOptions,
 ): PreviewPlanResult {
   const parsed = onboardingPayloadSchema.safeParse(rawPayload);
   if (!parsed.success) {
@@ -58,7 +64,21 @@ export function previewOnboardingPlan(
     throw new Error(dateError);
   }
 
-  const input = toPlanInput(parsed.data, todayIso);
+  const baseInput = toPlanInput(parsed.data, todayIso);
+  const input: PlanInput = distanceFloors
+    ? {
+        ...baseInput,
+        prefs: {
+          ...baseInput.prefs,
+          ...(typeof distanceFloors.minRunDistanceM === "number"
+            ? { minRunDistanceM: distanceFloors.minRunDistanceM }
+            : {}),
+          ...(typeof distanceFloors.minLongRunDistanceM === "number"
+            ? { minLongRunDistanceM: distanceFloors.minLongRunDistanceM }
+            : {}),
+        },
+      }
+    : baseInput;
   const plan = generatePlan(input);
   const validation = validatePlan(plan, input);
 
@@ -80,6 +100,7 @@ export interface PersistOnboardingOptions {
   userId: string;
   payload: OnboardingPayload;
   todayIso: string;
+  distanceFloors?: DistanceFloorOptions;
 }
 
 export interface PersistOnboardingResult {
@@ -97,8 +118,13 @@ export async function persistOnboardingPlan({
   userId,
   payload,
   todayIso,
+  distanceFloors,
 }: PersistOnboardingOptions): Promise<PersistOnboardingResult> {
-  const { input, plan, summary } = previewOnboardingPlan(payload, todayIso);
+  const { input, plan, summary } = previewOnboardingPlan(
+    payload,
+    todayIso,
+    distanceFloors,
+  );
   const parqFlagged = isParqFlagged(payload.parqAnswers);
 
   // 1. Record PAR-Q screening clearance on the user's profile

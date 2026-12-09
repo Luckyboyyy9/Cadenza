@@ -168,4 +168,58 @@ describe("Prompt 1.3 — generatePlan() Matrix & Validation Guarantee", () => {
 
     expect(validatePlan(plan, input).violations).toEqual([]);
   });
+
+  for (const runsPerWeek of [4, 5] as const) {
+    it(`enforces per-account 5 km run & 10 km long-run floors across all weeks (${runsPerWeek}x/wk, HR-calibrated)`, () => {
+      const input: PlanInput = {
+        goal: { distanceM: 10_000 },
+        fitness: {
+          weeklyKm4w: 25,
+          longestRunM: 10_000,
+          hrMax: 216,
+          hrRest: 51,
+          guidanceMode: "heart_rate",
+          easyPaceSecPerKm: 530, // ~8:50/km
+        },
+        availability: {
+          daysAvailable: [0, 2, 3, 4, 5, 6],
+          longRunDay: 0,
+          maxMinutesByDay: { 2: 60, 3: 60, 4: 60, 5: 60, 6: 60 },
+          runsPerWeek,
+        },
+        prefs: {
+          riskTolerance: "normal",
+          strength: true,
+          mobility: true,
+          minRunDistanceM: 5_000,
+          minLongRunDistanceM: 10_000,
+        },
+        startDate: "2026-12-09",
+        blockWeeks: 10,
+      };
+
+      const plan = generatePlan(input);
+      expect(validatePlan(plan, input).violations).toEqual([]);
+
+      const runSessions = plan.weeks.flatMap((w) =>
+        w.sessions.filter(
+          (s) =>
+            s.type === "easy" ||
+            s.type === "tempo" ||
+            s.type === "interval" ||
+            s.type === "hill_strides" ||
+            s.type === "recovery" ||
+            s.type === "long_run",
+        ),
+      );
+      expect(runSessions.length).toBeGreaterThan(0);
+
+      for (const s of runSessions) {
+        expect(s.plannedDistanceM).toBeGreaterThanOrEqual(5_000);
+        if (s.type === "long_run") {
+          expect(s.plannedDistanceM).toBeGreaterThanOrEqual(10_000);
+        }
+      }
+    });
+  }
 });

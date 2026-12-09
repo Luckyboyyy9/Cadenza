@@ -31,14 +31,30 @@ export async function previewOnboardingPlanAction(
   const supabase = await createClient();
   const { data: profile } = await supabase
     .from("profiles")
-    .select("timezone")
+    .select("timezone, min_run_distance_m, min_long_run_distance_m")
     .eq("user_id", user.id)
     .maybeSingle();
 
   const todayIso = getTodayIsoInTimezone(profile?.timezone ?? "Asia/Jakarta");
+  const distanceFloors =
+    profile?.min_run_distance_m != null ||
+    profile?.min_long_run_distance_m != null
+      ? {
+          ...(typeof profile?.min_run_distance_m === "number"
+            ? { minRunDistanceM: profile.min_run_distance_m }
+            : {}),
+          ...(typeof profile?.min_long_run_distance_m === "number"
+            ? { minLongRunDistanceM: profile.min_long_run_distance_m }
+            : {}),
+        }
+      : undefined;
 
   try {
-    const { summary } = previewOnboardingPlan(rawPayload, todayIso);
+    const { summary } = previewOnboardingPlan(
+      rawPayload,
+      todayIso,
+      distanceFloors,
+    );
     return { ok: true, summary, todayIso };
   } catch (err: unknown) {
     const message =
@@ -71,11 +87,23 @@ export async function completeOnboardingAction(
   const supabase = await createClient();
   const { data: profile } = await supabase
     .from("profiles")
-    .select("timezone")
+    .select("timezone, min_run_distance_m, min_long_run_distance_m")
     .eq("user_id", user.id)
     .maybeSingle();
 
   const todayIso = getTodayIsoInTimezone(profile?.timezone ?? "Asia/Jakarta");
+  const distanceFloors =
+    profile?.min_run_distance_m != null ||
+    profile?.min_long_run_distance_m != null
+      ? {
+          ...(typeof profile?.min_run_distance_m === "number"
+            ? { minRunDistanceM: profile.min_run_distance_m }
+            : {}),
+          ...(typeof profile?.min_long_run_distance_m === "number"
+            ? { minLongRunDistanceM: profile.min_long_run_distance_m }
+            : {}),
+        }
+      : undefined;
 
   try {
     await persistOnboardingPlan({
@@ -83,6 +111,7 @@ export async function completeOnboardingAction(
       userId: user.id,
       payload: parsed.data,
       todayIso,
+      distanceFloors,
     });
   } catch (err: unknown) {
     const message =

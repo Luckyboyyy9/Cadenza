@@ -67,7 +67,7 @@ Catatan: ini rekomendasi. Jika ingin alternatif (mis. SvelteKit, Firebase), perb
 ## 4. Model data (ringkas)
 
 ```sql
-profiles(id, user_id, display_name, birth_year, units, timezone, locale, created_at)
+profiles(id, user_id, display_name, birth_year, units, timezone, locale, min_run_distance_m, min_long_run_distance_m, created_at)
 
 goals(id, user_id, distance_m, race_date, target_time_s, status, created_at)
 

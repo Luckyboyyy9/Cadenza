@@ -416,6 +416,8 @@ export type Database = {
           display_name: string | null;
           id: string;
           locale: string;
+          min_long_run_distance_m: number | null;
+          min_run_distance_m: number | null;
           parq_cleared: boolean;
           parq_flagged: boolean;
           timezone: string;
@@ -430,6 +432,8 @@ export type Database = {
           display_name?: string | null;
           id?: string;
           locale?: string;
+          min_long_run_distance_m?: number | null;
+          min_run_distance_m?: number | null;
           parq_cleared?: boolean;
           parq_flagged?: boolean;
           timezone?: string;
@@ -443,6 +447,8 @@ export type Database = {
           display_name?: string | null;
           id?: string;
           locale?: string;
+          min_long_run_distance_m?: number | null;
+          min_run_distance_m?: number | null;
           parq_cleared?: boolean;
           parq_flagged?: boolean;
           timezone?: string;

@@ -156,6 +156,8 @@ export interface PlanInput {
     riskTolerance: RiskTolerance;
     strength: boolean;
     mobility: boolean;
+    minRunDistanceM?: number;
+    minLongRunDistanceM?: number;
   };
   startDate: string; // YYYY-MM-DD
   /** Optional explicit duration when raceDate is omitted (default 8-12 weeks) */

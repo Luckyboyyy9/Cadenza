@@ -1,6 +1,6 @@
 # PRD — Cadenza: AI Running Coach PWA
 
-> Versi 0.1 · Dokumen ini adalah sumber kebenaran produk. Agent (Antigravity) wajib membaca file ini + `AGENTS.md` sebelum mengerjakan tugas apa pun.
+> Versi 0.2 · Dokumen ini adalah sumber kebenaran produk (diperbarui sesuai implementasi aktif v0.1–v0.3). Agent (Antigravity) wajib membaca file ini + `AGENTS.md` sebelum mengerjakan tugas apa pun.
 
 ## 1. Ringkasan
 
@@ -31,7 +31,7 @@ Fase awal: pengguna tunggal (pembuat aplikasi), didesain agar bisa multi-user.
 
 - G1. Onboarding < 3 menit menghasilkan rencana latihan lengkap sampai hari lomba.
 - G2. Rencana beradaptasi otomatis saat sesi terlewat atau beban aktual berbeda dari rencana.
-- G3. Sinkronisasi aktivitas otomatis dari Strava (dan impor file .fit/.gpx sebagai cadangan).
+- G3. Sinkronisasi aktivitas & zona detak jantung otomatis dari smartwatch (Garmin, COROS, Polar, Suunto, dll.) melalui integrasi gratis Intervals.icu + impor file `.fit`/`.gpx`/`.tcx` (serta Strava OAuth opsional).
 - G4. Dapat di-install sebagai PWA dan berguna secara offline (lihat rencana hari ini).
 
 **Non-tujuan (MVP)**
@@ -43,12 +43,12 @@ Fase awal: pengguna tunggal (pembuat aplikasi), didesain agar bisa multi-user.
 
 ## 5. Cakupan per fase
 
-| Fase           | Isi                                                                                                                                                                                  |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **MVP (v0.1)** | Auth, onboarding, generator rencana (5K/10K/HM/Marathon), kalender, detail sesi, log manual, pace zones, Strava sync, PWA install + offline dasar, dark/light mode, Bahasa Indonesia |
-| **v0.2**       | Adaptasi rencana otomatis, strength & mobility library, reminder push, impor .fit/.gpx, penjelasan coach berbasis LLM                                                                |
-| **v0.3**       | Analitik (beban mingguan, tren pace, readiness), koreksi cuaca panas/lembap, ekspor sesi terstruktur ke jam tangan (jika API tersedia)                                               |
-| **Later**      | Garmin/Coros/Fitbit langsung (perlu persetujuan partner), app native untuk Apple Health/Watch, chat coach                                                                            |
+| Fase           | Isi                                                                                                                                                                                                                                                                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **MVP (v0.1)** | Auth, onboarding 5 langkah (target, level, jadwal, ritme & zona detak jantung, ringkasan), generator rencana (5K/10K/HM/Marathon), kalender 7 hari, detail sesi, log manual, zona pace & detak jantung smartwatch, sync Intervals.icu & Strava (opsional) + impor `.fit`/`.gpx`/`.tcx`, PWA install + offline dasar, dark/light mode, Bahasa Indonesia |
+| **v0.2**       | Adaptasi rencana otomatis, pustaka strength & mobility dengan ilustrasi gerak manusia & timer latihan, reminder push & popup aktivitas baru dari jam tangan, ringkasan coach berbahasa manusia awam (LLM)                                                                                                                                              |
+| **v0.3**       | Analitik progres lengkap (kebugaran/kelelahan/kesiapan, rasio beban mingguan, efisiensi detak jantung vs pace, prediksi lomba, VO2max), mode analitik tanpa rencana dari riwayat jam 180 hari, kalibrasi pace Easy dari HR aktual, koreksi cuaca panas/lembap, ekspor workout ke jam tangan via Intervals.icu                                          |
+| **Later**      | Partner API langsung Garmin/Coros/Fitbit, app native Apple Health/Watch, percakapan interaktif penuh dengan coach                                                                                                                                                                                                                                      |
 
 ## 6. User stories utama
 
@@ -65,31 +65,32 @@ Fase awal: pengguna tunggal (pembuat aplikasi), didesain agar bisa multi-user.
 ### 7.1 Autentikasi & profil
 
 - FR-1: Login email magic link / Google. Data pengguna terisolasi (row-level security).
-- FR-2: Profil: nama, tanggal lahir (opsional), tinggi/berat (opsional), satuan (km/mi), zona waktu, bahasa.
+- FR-2: Profil: nama, tanggal lahir (opsional), tinggi/berat (opsional), satuan (km/mi), zona waktu, bahasa, serta batas minimal jarak lari & long run opsional per akun (`min_run_distance_m`, `min_long_run_distance_m`).
 
 ### 7.2 Onboarding
 
-- FR-3: Wizard bertahap: (1) target, (2) level saat ini, (3) jadwal, (4) preferensi, (5) ringkasan & konfirmasi.
+- FR-3: Wizard bertahap 5 langkah: (1) target, (2) level saat ini, (3) jadwal, (4) ritme & zona detak jantung (mode Detak Jantung atau Pace, plus sinkronisasi/edit Z2–Z5 sesuai jam tangan), (5) ringkasan & konfirmasi.
 - FR-4: Input target: jarak (5K, 10K, 21K, 42K, custom), tanggal lomba (opsional), target waktu (opsional).
-- FR-5: Input level: volume lari 4 minggu terakhir (km/minggu), frekuensi, lari terpanjang terakhir, hasil lomba/tes terbaru (untuk menghitung pace zone), atau pilihan "saya belum punya data".
+- FR-5: Input level: volume lari 4 minggu terakhir (km/minggu), frekuensi, lari terpanjang terakhir, hasil lomba/tes terbaru (untuk menghitung pace zone), atau pengambilan otomatis dari riwayat jam tangan yang tersinkron.
 - FR-6: Input jadwal: hari tersedia, hari long run yang diinginkan, durasi maksimum per hari, hari yang wajib libur.
-- FR-7: Preferensi: jumlah hari lari per minggu, sertakan strength (ya/tidak), sertakan mobility/yoga/pilates (ya/tidak), toleransi risiko (konservatif/normal/agresif).
+- FR-7: Preferensi: jumlah hari lari per minggu, sertakan strength (ya/tidak), sertakan mobility/yoga/pilates (ya/tidak), toleransi risiko (konservatif/normal/agresif), dan target zona detak jantung jam tangan.
 - FR-8: Screening kesiapan sederhana (PAR-Q ringkas) dengan disclaimer non-medis; jawaban berisiko memunculkan saran konsultasi ke tenaga kesehatan sebelum melanjutkan.
 
 ### 7.3 Generator rencana
 
-- FR-9: Menghasilkan rencana berperiode (base → build → peak → taper) mundur dari tanggal lomba, atau rencana N minggu jika tanpa tanggal.
+- FR-9: Menghasilkan rencana berperiode (base → build → peak → taper) mundur dari tanggal lomba, atau rencana N minggu jika tanpa tanggal; tetap menyertakan sesi kecepatan/kualitas terstruktur (tempo, interval VO2max, hill/strides) secara aman bahkan saat panduan utama berbasis detak jantung, serta menghormati batas minimal jarak lari/long run per akun jika diatur.
 - FR-10: Tipe sesi: easy, long run, tempo, interval, hill/strides, recovery, race, cross-training, strength, mobility, rest.
-- FR-11: Setiap sesi memiliki: tujuan, durasi/jarak, struktur langkah, target pace/HR/RPE, alasan singkat ("mengapa sesi ini").
+- FR-11: Setiap sesi memiliki: tujuan, durasi/jarak, struktur langkah, target detak jantung (Z2–Z5)/pace terkalibrasi/RPE, dan alasan singkat ("mengapa sesi ini").
 - FR-12: Aturan keselamatan wajib (lihat `TRAINING_LOGIC.md`): 12 aturan termasuk batas kenaikan volume mingguan, batas lonjakan jarak sesi tunggal (≤ 10% vs lari terpanjang 30 hari terakhir), minggu pemulihan, minimal 1 hari libur, tidak ada dua sesi keras berturut-turut, dan koreksi cuaca panas/lembap (mode RPE tropis).
 - FR-13: Rencana dapat divalidasi oleh fungsi deterministik; jika melanggar aturan, generator gagal dan memperbaiki, bukan mengirim ke pengguna.
 
-### 7.4 Kalender & sesi
+### 7.4 Kalender, sesi & progres
 
-- FR-14: Tampilan minggu dan bulan; badge status (terjadwal, selesai, terlewat, dipindah).
-- FR-15: Detail sesi dengan langkah terstruktur, dapat dibuka offline.
+- FR-14: Tampilan minggu (agenda lengkap 7 hari termasuk hari istirahat) dan bulan di `/plan`; badge status (terjadwal, selesai, terlewat, dipindah).
+- FR-15: Detail sesi dengan langkah terstruktur dan kalibrasi zona detak jantung/pace, dapat dibuka offline.
 - FR-16: Pindah/lewati/tukar sesi; sistem menghitung ulang dampak pada minggu berjalan.
 - FR-17: Log manual sesi (jarak, durasi, RPE, catatan, perasaan).
+- FR-17b: Halaman `/progress` menampilkan analitik langsung dari riwayat jam tangan (kebugaran, kelelahan, kesiapan lomba, tren efisiensi detak jantung vs pace, zona detak jantung 180 hari) berbahasa Indonesia sehari-hari tanpa singkatan teknis yang membingungkan, dan tetap aktif meski pengguna belum membuat rencana latihan.
 
 ### 7.5 Adaptasi
 
@@ -97,17 +98,17 @@ Fase awal: pengguna tunggal (pembuat aplikasi), didesain agar bisa multi-user.
 - FR-19: Deteksi sinyal risiko (lonjakan volume, RPE tinggi berturut-turut, sesi terlewat banyak) dan sarankan penyesuaian.
 - FR-20: Setiap penyesuaian otomatis ditampilkan ke pengguna dengan alasan dan opsi membatalkan.
 
-### 7.6 Integrasi
+### 7.6 Integrasi & notifikasi aktivitas
 
-- FR-21: Strava OAuth; sinkronisasi aktivitas lari lewat webhook + backfill; cocokkan otomatis ke sesi terencana secara deterministik (data Strava dilarang dikirim ke LLM dan hanya ditampilkan ke pemilik akun).
-- FR-22: Impor langsung file `.fit` / `.gpx` / `.tcx` sebagai jalur kelas satu untuk semua smartwatch (Garmin, COROS, Polar, Suunto, Apple Watch) dengan ekstraksi jarak, durasi, HR, cadence, dan elevasi.
-- FR-23: (Later) Sambungan langsung Garmin, Coros, Fitbit; Apple Watch/Apple Health lewat aplikasi native.
+- FR-21: Integrasi otomatis smartwatch gratis via **Intervals.icu** (Garmin Connect, COROS, Polar, Suunto, Wahoo, Amazfit, Huawei) dengan backfill riwayat 180 hari, pengambilan zona detak jantung aktual jam tangan (Z1–Z5, HR maks, HR istirahat, LTHR), sinkronisasi latar belakang + push notifikasi saat lari baru masuk, serta ekspor workout ke jam tangan.
+- FR-22: Impor langsung file `.fit` / `.gpx` / `.tcx` sebagai jalur kelas satu untuk semua smartwatch dengan ekstraksi jarak, durasi, HR, cadence, dan elevasi; serta Strava OAuth opsional dengan _Compliance Firewall_ (data Strava dilarang dikirim ke LLM dan hanya ditampilkan ke pemilik akun).
+- FR-23: (Later) Sambungan langsung API partner Garmin, COROS, Fitbit; Apple Watch/Apple Health lewat aplikasi native.
 
 ### 7.7 Strength & mobility
 
-- FR-24: Pustaka latihan (nama, otot target, level, alat, durasi, instruksi, gambar/ilustrasi, catatan keselamatan).
+- FR-24: Pustaka latihan (nama, otot target, level, alat, durasi, instruksi, ilustrasi figur manusia/gerakan jelas + gambar studio, catatan keselamatan) tanpa gaya stickman dan tanpa emoticon.
 - FR-25: Sesi strength 1–2x/minggu berfokus pada lari (single-leg, glute, core, calf); mobility/yoga/pilates 10–30 menit.
-- FR-26: Sesi strength/mobility dijadwalkan agar tidak bertabrakan dengan sesi lari keras.
+- FR-26: Sesi strength/mobility dipasangkan ke hari **Easy Run** yang aman (tidak bertabrakan dengan sesi keras atau H-1 sebelum sesi keras/long run) agar hari libur tetap menjadi pemulihan penuh.
 
 ### 7.8 Coach & saran harian
 
@@ -126,7 +127,7 @@ Fase awal: pengguna tunggal (pembuat aplikasi), didesain agar bisa multi-user.
 - **Aksesibilitas:** WCAG 2.2 AA; kontras, fokus terlihat, target sentuh ≥ 44px, dukung reduced motion.
 - **Privasi:** data kesehatan dan lokasi bersifat sensitif; enkripsi in transit/at rest; ekspor dan hapus data atas permintaan; patuhi UU PDP Indonesia.
 - **Keamanan:** token integrasi disimpan terenkripsi di sisi server; tidak ada secret di klien; RLS di database.
-- **Lokalisasi:** Bahasa Indonesia default, English opsional; format tanggal/angka lokal; satuan km default.
+- **Lokalisasi & Bahasa:** Bahasa Indonesia default (ramah pelari awam, bebas singkatan membingungkan, bebas emoticon — gunakan ikon Lucide); format tanggal/angka lokal; satuan km default; single font family **Plus Jakarta Sans**.
 - **Keandalan:** sync idempoten, aman diulang; kegagalan integrasi tidak merusak rencana.
 
 ## 9. Metrik keberhasilan
