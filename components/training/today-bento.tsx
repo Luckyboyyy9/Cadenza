@@ -29,6 +29,7 @@ import { Toaster, toast } from "@/components/ui/toast";
 import { IntensityBar } from "./intensity-bar";
 import { ProgressRing } from "./progress-ring";
 import { WeekStrip } from "./week-strip";
+import { ActivityImportSheet } from "@/components/integrations/activity-import-sheet";
 
 interface TodayBentoProps {
   dashboard: TodayDashboardData;
@@ -41,6 +42,7 @@ export function TodayBento({
 }: TodayBentoProps) {
   const copy = TRAINING_UI_COPY.today;
   const shownToastRef = React.useRef(false);
+  const [importOpen, setImportOpen] = React.useState(false);
 
   React.useEffect(() => {
     if (showOnboardingSuccess && !shownToastRef.current) {
@@ -314,14 +316,34 @@ export function TodayBento({
         </BentoCard>
       </div>
 
-      {/* Subtle watch sync readiness cue */}
-      <div className="flex items-start gap-2.5 rounded-2xl border border-border bg-surface px-4 py-3 text-xs text-muted">
-        <Watch
-          className="mt-0.5 h-4 w-4 shrink-0 text-secondary"
-          aria-hidden="true"
-        />
-        <p className="leading-relaxed">{copy.syncHint}</p>
+      {/* Smartwatch import & sync readiness bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-xs text-muted">
+        <div className="flex min-w-0 flex-1 items-start gap-2.5">
+          <Watch
+            className="mt-0.5 h-4 w-4 shrink-0 text-secondary"
+            aria-hidden="true"
+          />
+          <p className="leading-relaxed">{copy.syncHint}</p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => setImportOpen(true)}
+          >
+            Impor Jam
+          </Button>
+          <Link
+            href="/profile"
+            className="inline-flex min-h-[44px] items-center rounded-xl border border-border bg-surface-2 px-3 font-sans text-xs font-semibold text-foreground hover:bg-surface-3"
+          >
+            Strava / Token
+          </Link>
+        </div>
       </div>
+
+      <ActivityImportSheet open={importOpen} onOpenChange={setImportOpen} />
     </div>
   );
 }

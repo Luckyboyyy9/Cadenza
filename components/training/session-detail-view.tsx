@@ -30,6 +30,7 @@ import {
   TRAINING_UI_COPY,
 } from "@/lib/i18n/training-ui";
 import { getDayOfWeekIso } from "@/lib/training/date";
+import { INTEGRATIONS_UI_COPY } from "@/lib/i18n/integrations";
 import { PWA_UI_COPY } from "@/lib/i18n/pwa";
 import { enqueueOfflineMutation } from "@/lib/pwa/offline-db";
 import { usePwa } from "@/components/pwa/pwa-provider";
@@ -49,6 +50,7 @@ import { StickerChip } from "@/components/ui/sticker-chip";
 import { Toaster, toast } from "@/components/ui/toast";
 import { IntensityBar } from "./intensity-bar";
 import { StepList } from "./step-list";
+import { ActivityImportSheet } from "@/components/integrations/activity-import-sheet";
 
 interface SessionDetailViewProps {
   userId: string;
@@ -74,6 +76,7 @@ export function SessionDetailView({ userId, bundle }: SessionDetailViewProps) {
   const [moveOpen, setMoveOpen] = React.useState(false);
   const [swapOpen, setSwapOpen] = React.useState(false);
   const [skipOpen, setSkipOpen] = React.useState(false);
+  const [importOpen, setImportOpen] = React.useState(false);
 
   // Manual log form state
   const defaultDistKm =
@@ -433,7 +436,9 @@ export function SessionDetailView({ userId, bundle }: SessionDetailViewProps) {
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-foreground uppercase">
               <Watch className="h-4 w-4 text-secondary" aria-hidden="true" />
-              Sinkronisasi {matchedActivity.provider}
+              Sinkronisasi{" "}
+              {INTEGRATIONS_UI_COPY.providerLabels[matchedActivity.provider] ??
+                matchedActivity.provider}
             </span>
             <span className="font-mono text-xs text-muted tabular-nums">
               {formatMetersAsKmId(matchedActivity.distanceM)} ·{" "}
@@ -447,12 +452,24 @@ export function SessionDetailView({ userId, bundle }: SessionDetailViewProps) {
           ) : null}
         </BentoCard>
       ) : (
-        <div className="flex items-start gap-2.5 rounded-2xl border border-border bg-surface px-4 py-3 text-xs text-muted">
-          <Watch
-            className="mt-0.5 h-4 w-4 shrink-0 text-secondary"
-            aria-hidden="true"
-          />
-          <p className="leading-relaxed">{copy.watchSyncNote}</p>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-xs text-muted">
+          <div className="flex min-w-0 flex-1 items-start gap-2.5">
+            <Watch
+              className="mt-0.5 h-4 w-4 shrink-0 text-secondary"
+              aria-hidden="true"
+            />
+            <p className="leading-relaxed">{copy.watchSyncNote}</p>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => setImportOpen(true)}
+            className="shrink-0"
+          >
+            Impor .FIT/.GPX/.TCX
+          </Button>
+          <ActivityImportSheet open={importOpen} onOpenChange={setImportOpen} />
         </div>
       )}
 

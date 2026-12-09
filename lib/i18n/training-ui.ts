@@ -91,7 +91,7 @@ export const TRAINING_UI_COPY = {
     weekStripTitle: "Ritme 7 Hari",
     weekVolumeTitle: "Progres Minggu Ini",
     syncHint:
-      "Sinkronisasi otomatis Garmin, COROS, & Strava hadir di Fase 4 — sementara kamu bisa tandai selesai di halaman sesi.",
+      "Beres lari? Impor file .fit / .gpx / .tcx langsung dari jam tangan atau sambungkan Strava di Profil.",
     onboardingSuccessToast: "Rencana kamu siap! Fokus satu sesi dulu hari ini.",
   },
   plan: {
@@ -121,7 +121,7 @@ export const TRAINING_UI_COPY = {
     paceTargetLabel: "Target Pace",
     rpeTargetLabel: "Target RPE",
     watchSyncNote:
-      "Data otomatis dari Garmin / COROS / file .FIT & Strava terhubung di Fase 4. Gunakan Log Manual di bawah jika ingin mencatat hasil hari ini.",
+      "Beres lari dengan Garmin, COROS, atau Apple Watch? Impor file .fit/.gpx/.tcx atau sambungkan Strava di Profil agar data otomatis cocok ke sesi ini.",
     markComplete: "Tandai selesai",
     alreadyCompleted: "Sesi selesai",
     manualLogBtn: "Log manual",

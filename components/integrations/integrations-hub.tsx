@@ -1,0 +1,424 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Activity,
+  AlertCircle,
+  CheckCircle2,
+  Copy,
+  FileUp,
+  KeyRound,
+  Link2,
+  Loader2,
+  RefreshCw,
+  ShieldCheck,
+  Trash2,
+  Unlink,
+  Watch,
+} from "lucide-react";
+import { INTEGRATIONS_UI_COPY } from "@/lib/i18n/integrations";
+import {
+  formatDurationMinutesId,
+  formatIsoDateShortId,
+  formatMetersAsKmId,
+} from "@/lib/i18n/training-ui";
+import type { IntegrationOverviewData } from "@/services/activity-import.service";
+import { BentoCard } from "@/components/ui/bento-card";
+import { Button } from "@/components/ui/button";
+import { StickerChip } from "@/components/ui/sticker-chip";
+import { Toaster, toast } from "@/components/ui/toast";
+import { ActivityImportSheet } from "./activity-import-sheet";
+
+interface IntegrationsHubProps {
+  overview: IntegrationOverviewData;
+  stravaServerConfigured: boolean;
+  stravaQueryStatus?: string;
+  stravaImportedCount?: number;
+  stravaMatchedCount?: number;
+}
+
+export function IntegrationsHub({
+  overview,
+  stravaServerConfigured,
+  stravaQueryStatus,
+  stravaImportedCount = 0,
+  stravaMatchedCount = 0,
+}: IntegrationsHubProps) {
+  const router = useRouter();
+  const copy = INTEGRATIONS_UI_COPY;
+
+  const [importOpen, setImportOpen] = React.useState(false);
+  const [isBusy, setIsBusy] = React.useState(false);
+  const [freshWatchToken, setFreshWatchToken] = React.useState<string | null>(
+    null,
+  );
+  const [copiedToken, setCopiedToken] = React.useState(false);
+
+  const stravaBannerHandledRef = React.useRef(false);
+  React.useEffect(() => {
+    if (!stravaQueryStatus || stravaBannerHandledRef.current) return;
+    stravaBannerHandledRef.current = true;
+    if (stravaQueryStatus === "connected") {
+      toast.success(
+        copy.strava.connectedToast(stravaImportedCount, stravaMatchedCount),
+      );
+    } else if (stravaQueryStatus === "not_configured") {
+      toast.info(copy.strava.notConfiguredNotice);
+    } else if (copy.strava.errorMessages[stravaQueryStatus]) {
+      toast.error(copy.strava.errorMessages[stravaQueryStatus]);
+    }
+  }, [stravaQueryStatus, stravaImportedCount, stravaMatchedCount, copy.strava]);
+
+  const handleStravaSync = async () => {
+    if (isBusy) return;
+    setIsBusy(true);
+    try {
+      const res = await fetch("/api/integrations/strava/sync", {
+        method: "POST",
+      });
+      const data = (await res.json()) as {
+        importedCount?: number;
+        matchedCount?: number;
+        error?: string;
+      };
+      if (!res.ok) {
+        toast.error(data.error ?? "Gagal menyinkronkan Strava.");
+        return;
+      }
+      toast.success(
+        `Sync selesai: ${data.importedCount ?? 0} aktivitas (${data.matchedCount ?? 0} cocok).`,
+      );
+      router.refresh();
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleStravaDisconnect = async () => {
+    if (isBusy) return;
+    setIsBusy(true);
+    try {
+      const res = await fetch("/api/integrations/strava/disconnect", {
+        method: "POST",
+      });
+      if (!res.ok) {
+        toast.error("Gagal memutus koneksi Strava.");
+        return;
+      }
+      toast.success("Koneksi Strava berhasil diputuskan.");
+      router.refresh();
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleGenerateWatchToken = async () => {
+    if (isBusy) return;
+    setIsBusy(true);
+    setCopiedToken(false);
+    try {
+      const res = await fetch("/api/integrations/watch-token", {
+        method: "POST",
+      });
+      const data = (await res.json()) as { token?: string; error?: string };
+      if (!res.ok || !data.token) {
+        toast.error(data.error ?? "Gagal membuat token sinkronisasi.");
+        return;
+      }
+      setFreshWatchToken(data.token);
+      toast.success("Token sinkronisasi jam dibuat.");
+      router.refresh();
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleRevokeWatchToken = async () => {
+    if (isBusy) return;
+    setIsBusy(true);
+    try {
+      await fetch("/api/integrations/watch-token", { method: "DELETE" });
+      setFreshWatchToken(null);
+      toast.success("Token sinkronisasi jam dicabut.");
+      router.refresh();
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleCopyToken = async () => {
+    if (!freshWatchToken) return;
+    try {
+      await navigator.clipboard.writeText(freshWatchToken);
+      setCopiedToken(true);
+      toast.success("Token disalin ke clipboard.");
+    } catch {
+      toast.error("Gagal menyalin otomatis. Salin manual dari kotak token.");
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <Toaster />
+
+      {/* 1. Primary Smartwatch File Import (.fit / .gpx / .tcx) */}
+      <BentoCard variant="accent" className="space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <StickerChip variant="volt" className="gap-1.5">
+            <Watch className="h-3.5 w-3.5" aria-hidden="true" />
+            {copy.importCard.badge}
+          </StickerChip>
+        </div>
+
+        <div>
+          <h2 className="font-display text-base font-bold text-foreground">
+            {copy.importCard.title}
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-muted">
+            {copy.importCard.subtitle}
+          </p>
+        </div>
+
+        <Button
+          type="button"
+          variant="primary"
+          onClick={() => setImportOpen(true)}
+          className="w-full gap-2 sm:w-auto"
+        >
+          <FileUp className="h-4 w-4" aria-hidden="true" />
+          <span>{copy.importCard.cta}</span>
+        </Button>
+      </BentoCard>
+
+      {/* 2. Personal Auto-Sync Token (Shortcuts / Watch Bridge) */}
+      <BentoCard className="space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <StickerChip variant="steady" className="gap-1.5">
+            <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+            {copy.watchAutoSync.badge}
+          </StickerChip>
+          <span
+            className={`font-mono text-[11px] font-semibold ${
+              overview.watchTokenConfigured
+                ? "text-zone-easy-strong dark:text-zone-easy"
+                : "text-muted"
+            }`}
+          >
+            {overview.watchTokenConfigured
+              ? copy.watchAutoSync.activeStatus
+              : copy.watchAutoSync.inactiveStatus}
+          </span>
+        </div>
+
+        <div>
+          <h2 className="font-display text-base font-bold text-foreground">
+            {copy.watchAutoSync.title}
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-muted">
+            {copy.watchAutoSync.subtitle}
+          </p>
+        </div>
+
+        {freshWatchToken ? (
+          <div className="space-y-2 rounded-xl border border-primary/40 bg-surface-2 p-3 text-xs">
+            <p className="font-semibold text-foreground">
+              {copy.watchAutoSync.tokenNotice}
+            </p>
+            <div className="flex items-center gap-2">
+              <code className="min-w-0 flex-1 truncate rounded-lg border border-border bg-surface px-2.5 py-2 font-mono text-xs text-foreground">
+                {freshWatchToken}
+              </code>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={handleCopyToken}
+                className="shrink-0 gap-1"
+              >
+                {copiedToken ? (
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{copiedToken ? "Disalin" : "Salin"}</span>
+              </Button>
+            </div>
+            <p className="font-mono text-[11px] text-muted">
+              {copy.watchAutoSync.endpointLabel}: POST /api/activities/ingest
+              (Header Authorization: Bearer &lt;token&gt;)
+            </p>
+          </div>
+        ) : null}
+
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={isBusy}
+            onClick={handleGenerateWatchToken}
+            className="gap-1.5"
+          >
+            <KeyRound className="h-4 w-4" aria-hidden="true" />
+            <span>
+              {overview.watchTokenConfigured
+                ? copy.watchAutoSync.rotateBtn
+                : copy.watchAutoSync.generateBtn}
+            </span>
+          </Button>
+          {overview.watchTokenConfigured ? (
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={isBusy}
+              onClick={handleRevokeWatchToken}
+              className="gap-1.5 border border-border text-danger"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              <span>{copy.watchAutoSync.revokeBtn}</span>
+            </Button>
+          ) : null}
+        </div>
+      </BentoCard>
+
+      {/* 3. Strava OAuth & Webhook */}
+      <BentoCard className="space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <StickerChip variant="tempo" className="gap-1.5">
+            <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+            {copy.strava.badge}
+          </StickerChip>
+          {overview.stravaConnected && overview.stravaAthleteId ? (
+            <span className="inline-flex items-center gap-1 rounded-lg bg-zone-easy px-2 py-0.5 font-mono text-[11px] font-bold text-ink">
+              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+              {copy.strava.connectedStatus(overview.stravaAthleteId)}
+            </span>
+          ) : null}
+        </div>
+
+        <div>
+          <h2 className="font-display text-base font-bold text-foreground">
+            {copy.strava.title}
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-muted">
+            {copy.strava.subtitle}
+          </p>
+        </div>
+
+        <div className="flex items-start gap-2 rounded-xl border border-border bg-surface-2 p-3 text-[11px] leading-relaxed text-muted">
+          <ShieldCheck
+            className="mt-0.5 h-4 w-4 shrink-0 text-zone-easy-strong dark:text-zone-easy"
+            aria-hidden="true"
+          />
+          <span>{copy.strava.complianceNote}</span>
+        </div>
+
+        {!stravaServerConfigured && !overview.stravaConnected ? (
+          <div className="flex items-start gap-2 rounded-xl border border-border-strong/25 bg-surface-2 p-3 text-xs text-foreground">
+            <AlertCircle
+              className="mt-0.5 h-4 w-4 shrink-0 text-warning-strong dark:text-warning"
+              aria-hidden="true"
+            />
+            <span>{copy.strava.notConfiguredNotice}</span>
+          </div>
+        ) : null}
+
+        {overview.stravaConnected ? (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={isBusy}
+              onClick={handleStravaSync}
+              className="gap-1.5"
+            >
+              {isBusy ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span>{copy.strava.syncNowBtn}</span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={isBusy}
+              onClick={handleStravaDisconnect}
+              className="gap-1.5 border border-border text-danger"
+            >
+              <Unlink className="h-4 w-4" aria-hidden="true" />
+              <span>{copy.strava.disconnectBtn}</span>
+            </Button>
+          </div>
+        ) : stravaServerConfigured ? (
+          <a href="/api/integrations/strava/connect" className="inline-block">
+            <Button type="button" variant="primary" className="gap-2">
+              <Link2 className="h-4 w-4" aria-hidden="true" />
+              <span>{copy.strava.connectBtn}</span>
+            </Button>
+          </a>
+        ) : null}
+      </BentoCard>
+
+      {/* 4. Recent Synced Smartwatch Activities */}
+      <BentoCard className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+            {copy.recentActivities.title}
+          </h2>
+          <Activity className="h-4 w-4 text-muted" aria-hidden="true" />
+        </div>
+
+        {overview.recentActivities.length === 0 ? (
+          <p className="text-xs leading-relaxed text-muted">
+            {copy.recentActivities.empty}
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {overview.recentActivities.map((act) => (
+              <li
+                key={act.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface-2 p-3 text-xs"
+              >
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-bold text-foreground">
+                      {copy.providerLabels[act.provider] ?? act.provider}
+                    </span>
+                    <span className="font-mono text-muted">
+                      {formatIsoDateShortId(act.startedAt.slice(0, 10))}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-3 font-mono text-[11px] text-muted tabular-nums">
+                    <span className="font-semibold text-foreground">
+                      {formatMetersAsKmId(act.distanceM)}
+                    </span>
+                    <span>{formatDurationMinutesId(act.movingTimeS)}</span>
+                    {act.avgHr ? <span>HR {act.avgHr}</span> : null}
+                    {act.trimp !== null ? <span>TRIMP {act.trimp}</span> : null}
+                  </div>
+                </div>
+
+                {act.matchedSessionId ? (
+                  <Link
+                    href={`/plan/${act.matchedSessionId}`}
+                    className="inline-flex min-h-[36px] items-center rounded-lg bg-zone-easy px-2.5 py-1 font-mono text-[11px] font-bold text-ink hover:opacity-90"
+                  >
+                    Lihat Sesi
+                  </Link>
+                ) : (
+                  <span className="font-mono text-[11px] text-muted">
+                    Tidak terikat sesi
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </BentoCard>
+
+      <ActivityImportSheet open={importOpen} onOpenChange={setImportOpen} />
+    </div>
+  );
+}

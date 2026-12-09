@@ -1,9 +1,12 @@
 import { ShieldCheck } from "lucide-react";
 import { redirect } from "next/navigation";
-import { getAuthenticatedUser } from "@/lib/db/server";
+import { createClient, getAuthenticatedUser } from "@/lib/db/server";
 import { maskEmail } from "@/lib/auth/security";
+import { getStravaConfig } from "@/lib/integrations/strava/client";
 import { PWA_UI_COPY } from "@/lib/i18n/pwa";
+import { fetchIntegrationOverview } from "@/services/activity-import.service";
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { IntegrationsHub } from "@/components/integrations/integrations-hub";
 import { AppShell } from "@/components/pwa/app-shell";
 import { InstallPromptCard } from "@/components/pwa/install-prompt-card";
 import { ShellModeToggle } from "@/components/pwa/shell-mode-toggle";
@@ -13,17 +16,28 @@ import { BottomNav } from "@/components/ui/bottom-nav";
 
 export const dynamic = "force-dynamic";
 
-export default async function ProfilePage() {
+export default async function ProfilePage(props: {
+  searchParams: Promise<{
+    strava?: string;
+    imported?: string;
+    matched?: string;
+  }>;
+}) {
   const user = await getAuthenticatedUser();
   if (!user) {
     redirect("/login?redirect=/profile");
   }
 
+  const searchParams = await props.searchParams;
+  const supabase = await createClient();
+  const overview = await fetchIntegrationOverview(supabase, user.id);
+  const stravaConfig = getStravaConfig();
+
   return (
     <AppShell>
       <AppHeader
         title="Profil"
-        subtitle="Akun terverifikasi & pengaturan tampilan"
+        subtitle="Akun terverifikasi, smartwatch, & pengaturan tampilan"
       />
 
       <div className="space-y-4">
@@ -45,6 +59,14 @@ export default async function ProfilePage() {
 
           <SignOutButton />
         </BentoCard>
+
+        <IntegrationsHub
+          overview={overview}
+          stravaServerConfigured={stravaConfig.configured}
+          stravaQueryStatus={searchParams.strava}
+          stravaImportedCount={Number(searchParams.imported ?? 0)}
+          stravaMatchedCount={Number(searchParams.matched ?? 0)}
+        />
 
         <BentoCard className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">

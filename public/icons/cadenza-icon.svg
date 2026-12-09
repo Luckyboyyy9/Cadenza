@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bgGlow" cx="46%" cy="44%" r="68%">
+      <stop offset="0%" stop-color="#1A2033" />
+      <stop offset="55%" stop-color="#0D1018" />
+      <stop offset="100%" stop-color="#08090D" />
+    </radialGradient>
+
+    <radialGradient id="ambientVolt" cx="34%" cy="50%" r="48%">
+      <stop offset="0%" stop-color="#C8F73B" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#C8F73B" stop-opacity="0" />
+    </radialGradient>
+
+    <radialGradient id="ambientAzure" cx="76%" cy="50%" r="40%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="cArcGrad" x1="10%" y1="12%" x2="88%" y2="88%">
+      <stop offset="0%" stop-color="#ECFF8A" />
+      <stop offset="50%" stop-color="#C8F73B" />
+      <stop offset="100%" stop-color="#8BD300" />
+    </linearGradient>
+
+    <linearGradient id="barAzureGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#7DD3FC" />
+      <stop offset="100%" stop-color="#0284C7" />
+    </linearGradient>
+
+    <linearGradient id="barVoltGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F2FFA6" />
+      <stop offset="55%" stop-color="#C8F73B" />
+      <stop offset="100%" stop-color="#87CC00" />
+    </linearGradient>
+
+    <filter id="voltGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="8" stdDeviation="14" flood-color="#C8F73B" flood-opacity="0.24" />
+    </filter>
+    <filter id="barGlow" x="-40%" y="-25%" width="180%" height="150%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#38BDF8" flood-opacity="0.24" />
+    </filter>
+  </defs>
+
+  <!-- Deep Midnight Studio Canvas -->
+  <rect width="512" height="512" fill="url(#bgGlow)" />
+  <rect width="512" height="512" fill="url(#ambientVolt)" />
+  <rect width="512" height="512" fill="url(#ambientAzure)" />
+
+  <!-- Subtle architectural stadium track rings -->
+  <circle cx="256" cy="256" r="204" fill="none" stroke="#FFFFFF" stroke-opacity="0.04" stroke-width="1.5" />
+  <circle cx="256" cy="256" r="168" fill="none" stroke="#FFFFFF" stroke-opacity="0.05" stroke-width="1.5" />
+
+  <!-- Sculpted open C running-track arc (centered cleanly with generous right opening) -->
+  <path
+    d="M 310 150 A 134 134 0 1 0 310 362"
+    fill="none"
+    stroke="url(#cArcGrad)"
+    stroke-width="44"
+    stroke-linecap="round"
+    filter="url(#voltGlow)"
+  />
+
+  <!-- Kinetic forward-leaning 3-bar Cadence Equalizer cleanly separated inside/right of opening -->
+  <g transform="translate(298, 256) skewX(-8)" filter="url(#barGlow)">
+    <rect x="0" y="-36" width="22" height="72" rx="11" fill="url(#barAzureGrad)" />
+    <rect x="34" y="-66" width="24" height="132" rx="12" fill="url(#barVoltGrad)" />
+    <rect x="70" y="-44" width="22" height="88" rx="11" fill="url(#barAzureGrad)" />
+  </g>
+</svg>
