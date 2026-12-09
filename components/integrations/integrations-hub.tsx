@@ -582,8 +582,8 @@ export function IntegrationsHub({
                       {formatMetersAsKmId(act.distanceM)}
                     </span>
                     <span>{formatDurationMinutesId(act.movingTimeS)}</span>
-                    {act.avgHr ? <span>HR {act.avgHr}</span> : null}
-                    {act.trimp !== null ? <span>TRIMP {act.trimp}</span> : null}
+                    {act.avgHr ? <span>Detak Jantung {act.avgHr}</span> : null}
+                    {act.trimp !== null ? <span>Beban {act.trimp}</span> : null}
                   </div>
                 </div>
 

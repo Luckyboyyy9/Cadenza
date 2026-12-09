@@ -76,7 +76,7 @@ export function EmptyPlanHero({
                 Target Pace Presisi
               </p>
               <p className="mt-0.5 text-[11px] leading-snug text-muted">
-                Dihitung dari VDOT &amp; kondisi cuaca tropis.
+                Dihitung dari catatan larimu &amp; kondisi cuaca tropis.
               </p>
             </li>
             <li className="rounded-xl border border-border bg-surface-2 p-3">

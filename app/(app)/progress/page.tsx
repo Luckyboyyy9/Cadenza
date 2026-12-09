@@ -29,7 +29,7 @@ export default async function ProgressPage() {
     <AppShell>
       <AppHeader
         title="Progres"
-        subtitle="Volume mingguan, efisiensi pace & detak jantung, serta prediksi lomba"
+        subtitle="Ringkasan jarak lari, detak jantung, kondisi tubuh, dan perkiraan waktu lomba"
       />
 
       {autoSync.newlyImportedCount > 0 ? (

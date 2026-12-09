@@ -133,7 +133,7 @@ describe("Progress Analytics Engine (Prompt 6.1)", () => {
     expect(trend.points[1]?.paceSecPerKm).toBe(360);
     expect(trend.points[0]?.avgHr).toBe(152);
     expect(trend.points[1]?.avgHr).toBe(144);
-    expect(trend.summary).toContain("Efisiensi aerobik meningkat");
+    expect(trend.summary).toContain("Lari santai makin cepat dan enteng");
   });
 
   it("computes consistency matrix and builds full 4-distance race predictions", () => {
@@ -193,6 +193,8 @@ describe("Progress Analytics Engine (Prompt 6.1)", () => {
     expect(bundle.easyTrend).toHaveLength(2);
     expect(bundle.banister.series.length).toBeGreaterThan(0);
     expect(bundle.banister.currentCtl).toBeGreaterThan(0);
-    expect(bundle.consistencySummary).toContain("Buat rencana lari");
+    expect(bundle.consistency).toHaveLength(8);
+    expect(bundle.consistencyPctOverall).toBeGreaterThan(0);
+    expect(bundle.consistencySummary).toContain("minggu terakhir");
   });
 });

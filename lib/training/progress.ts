@@ -66,6 +66,7 @@ export interface ConsistencyWeekPoint {
   weekIndex: number;
   completedCount: number;
   totalActiveCount: number;
+  totalKm?: number;
   pct: number;
   tier: "high" | "mid" | "low" | "upcoming";
 }
@@ -135,7 +136,7 @@ export function computeWeeklyVolumeSeries(options: {
       return {
         series: [],
         summary:
-          "Belum ada minggu latihan aktif. Buat rencana lari untuk mulai memantau progres volume.",
+          "Belum ada latihan aktif. Buat rencana lari untuk mulai melihat perkembangan jarak mingguan.",
       };
     }
 
@@ -163,7 +164,7 @@ export function computeWeeklyVolumeSeries(options: {
 
     return {
       series,
-      summary: `Total ${totalActual.toFixed(1).replace(".", ",")} km tercatat dari jam tangan dalam 8 minggu terakhir. Buat rencana lari untuk membandingkan terhadap target mingguan.`,
+      summary: `Total jarak lari ${totalActual.toFixed(1).replace(".", ",")} km tercatat dalam 8 minggu terakhir. Buat rencana lari jika ingin melihat perbandingan dengan target mingguan.`,
     };
   }
 
@@ -227,8 +228,8 @@ export function computeWeeklyVolumeSeries(options: {
 
   const summary =
     avgActual > 0
-      ? `Rata-rata volume aktual ${avgActual.toFixed(1).replace(".", ",")} km/minggu (${avgAdherence}% dari target rencana).`
-      : "Selesaikan sesi lari minggu ini atau sinkronkan jam tangan untuk mengisi grafik volume aktual.";
+      ? `Rata-rata jarak lari ${avgActual.toFixed(1).replace(".", ",")} km/minggu (${avgAdherence}% dari target).`
+      : "Selesaikan sesi lari minggu ini atau sinkronkan jam tangan untuk mengisi grafik jarak lari Anda.";
 
   return { series, summary };
 }
@@ -327,7 +328,7 @@ export function computeEasyPaceHrTrend(options: {
     return {
       points: [],
       summary:
-        "Belum ada sesi easy selesai dengan data pace/detak jantung untuk dianalisis.",
+        "Belum ada catatan lari santai dengan data kecepatan dan detak jantung untuk ditampilkan.",
     };
   }
 
@@ -335,7 +336,7 @@ export function computeEasyPaceHrTrend(options: {
     const p = points[0];
     return {
       points,
-      summary: `Titik awal tercatat: pace ${formatPaceSecPerKmId(p.paceSecPerKm)}${p.avgHr ? ` dengan HR rata-rata ${p.avgHr} bpm` : ""}. Tambah minimal 2 sesi lagi untuk melihat tren.`,
+      summary: `Catatan awal: kecepatan ${formatPaceSecPerKmId(p.paceSecPerKm)}${p.avgHr ? ` dengan detak jantung ${p.avgHr} denyut/menit` : ""}. Tambah minimal 2 lari lagi untuk melihat perkembangannya.`,
     };
   }
 
@@ -345,11 +346,11 @@ export function computeEasyPaceHrTrend(options: {
   const hrDelta =
     first.avgHr && latest.avgHr ? first.avgHr - latest.avgHr : null; // positive => lower HR
 
-  let summary = `Terakhir tercatat ${formatPaceSecPerKmId(latest.paceSecPerKm)}${latest.avgHr ? ` (${latest.avgHr} bpm)` : ""} dibanding awal ${formatPaceSecPerKmId(first.paceSecPerKm)}.`;
+  let summary = `Terakhir tercatat ${formatPaceSecPerKmId(latest.paceSecPerKm)}${latest.avgHr ? ` (${latest.avgHr} denyut/menit)` : ""} dibanding awal ${formatPaceSecPerKmId(first.paceSecPerKm)}.`;
   if (paceDelta > 3 && (hrDelta === null || hrDelta >= 0)) {
-    summary = `Efisiensi aerobik meningkat: pace easy membaik ${paceDelta} detik/km${hrDelta && hrDelta > 0 ? ` sambil detak jantung turun ${hrDelta} bpm` : ""}.`;
+    summary = `Lari santai makin cepat dan enteng: kecepatan membaik ${paceDelta} detik/km${hrDelta && hrDelta > 0 ? ` dengan detak jantung lebih tenang (turun ${hrDelta} denyut/menit)` : ""}.`;
   } else if (hrDelta !== null && hrDelta >= 3) {
-    summary = `Jantung makin hemat energi: detak jantung easy turun ${hrDelta} bpm (${first.avgHr} → ${latest.avgHr} bpm) pada intensitas terkendali.`;
+    summary = `Jantung makin kuat dan hemat tenaga: detak jantung turun ${hrDelta} denyut/menit (${first.avgHr} → ${latest.avgHr}) saat lari santai.`;
   }
 
   return { points: points.slice(-12), summary };
@@ -428,21 +429,23 @@ export function computeBanisterFitnessSeries(options: {
   };
 
   let formState: BanisterFitnessSnapshot["formState"] = "optimal";
-  let formLabel = "Bangun Optimal";
+  let formLabel = "Latihan Pas";
   let summary =
-    "Beban latihan seimbang antara kebugaran aerobik (CTL) dan pemulihan jangka pendek (ATL).";
+    "Porsi latihan dan waktu pulih Anda seimbang. Daya tahan perlahan naik tanpa membuat tubuh terlalu lelah.";
 
   if (loadByDate.size === 0) {
     summary =
-      "Catat sesi selesai atau sinkronkan jam tangan untuk mulai memetakan kurva kebugaran (CTL), kelelahan (ATL), dan form (TSB).";
+      "Catat sesi lari atau hubungkan jam tangan untuk melihat kondisi kebugaran, rasa lelah, dan kesiapan tubuh Anda.";
   } else if (latest.tsb >= 5) {
     formState = "fresh";
-    formLabel = "Segar Siap Lomba";
-    summary = `Form positif (+${latest.tsb.toFixed(1)} TSB): otot pulih baik dan siap menghadapi sesi berkualitas atau hari lomba.`;
+    formLabel = "Bugar & Siap";
+    summary =
+      "Tubuh terasa segar dan pulih dengan baik. Kondisi ini ideal untuk latihan lebih cepat atau menghadapi hari lomba.";
   } else if (latest.tsb < -15) {
     formState = "fatigued";
-    formLabel = "Lelah Berlebih";
-    summary = `Beban kelelahan tinggi (${latest.tsb.toFixed(1)} TSB): jaga easy run benar-benar santai agar adaptasi tidak berbalik menjadi kelelahan.`;
+    formLabel = "Perlu Istirahat";
+    summary =
+      "Minggu ini tubuh Anda menempuh beban lari yang cukup berat. Untuk lari berikutnya, pilih kecepatan santai atau istirahat sehari supaya otot pulih dan terhindar dari cedera.";
   }
 
   return {
@@ -459,16 +462,58 @@ export function computeBanisterFitnessSeries(options: {
 export function computeConsistencyMatrix(options: {
   weeks: DbPlanWeekRow[];
   sessions: DbSessionRow[];
+  activities?: ProgressActivityInput[];
   todayIso: string;
 }): {
   points: ConsistencyWeekPoint[];
   overallPct: number;
   summary: string;
 } {
-  const { weeks, sessions, todayIso } = options;
+  const { weeks, sessions, activities = [], todayIso } = options;
   const ordered = [...weeks]
     .sort((a, b) => a.weekIndex - b.weekIndex)
     .slice(0, 12);
+
+  if (ordered.length === 0) {
+    if (activities.length === 0) {
+      return {
+        points: [],
+        overallPct: 0,
+        summary:
+          "Buat rencana lari untuk mulai memantau konsistensi latihan mingguan Anda.",
+      };
+    }
+
+    const runCounts = new Array<number>(8).fill(0);
+    const runKm = new Array<number>(8).fill(0);
+    for (const act of activities) {
+      const actIso = act.startedAt.slice(0, 10);
+      const ageDays = diffDaysIso(actIso, todayIso);
+      if (ageDays < 0 || ageDays >= 56) continue;
+      const bucketFromEnd = Math.floor(ageDays / 7);
+      const idx = 7 - bucketFromEnd;
+      runCounts[idx] = (runCounts[idx] ?? 0) + 1;
+      runKm[idx] = (runKm[idx] ?? 0) + act.distanceM / 1000;
+    }
+
+    const points: ConsistencyWeekPoint[] = runCounts.map((count, idx) => ({
+      weekIndex: idx + 1,
+      completedCount: count,
+      totalActiveCount: count,
+      totalKm: Math.round((runKm[idx] ?? 0) * 10) / 10,
+      pct: count > 0 ? Math.min(100, Math.round((count / 3) * 100)) : 0,
+      tier: count >= 2 ? "high" : count === 1 ? "mid" : "upcoming",
+    }));
+
+    const activeWeeks = runCounts.filter((count) => count > 0).length;
+    const overallPct = Math.round((activeWeeks / 8) * 100);
+
+    return {
+      points,
+      overallPct,
+      summary: `Anda rutin berlari di ${activeWeeks} dari 8 minggu terakhir (${activities.length} total lari). Buat rencana lari jika ingin target jarak dan jadwal mingguan otomatis.`,
+    };
+  }
 
   let totalCompleted = 0;
   let totalElapsedActive = 0;
@@ -514,13 +559,11 @@ export function computeConsistencyMatrix(options: {
       : 0;
 
   const summary =
-    ordered.length === 0
-      ? "Buat rencana lari untuk mulai melacak kepatuhan jadwal mingguan Anda."
-      : totalElapsedActive === 0
-        ? "Konsistensi mingguan akan dihitung otomatis begitu sesi minggu pertama berjalan."
-        : overallPct >= 70
-          ? `Konsistensi keseluruhan ${overallPct}% (${totalCompleted}/${totalElapsedActive} sesi) — memenuhi target aman ≥ 70%.`
-          : `Konsistensi keseluruhan ${overallPct}% (${totalCompleted}/${totalElapsedActive} sesi). Jaga target ≥ 70% tanpa mengejar utang jarak.`;
+    totalElapsedActive === 0
+      ? "Konsistensi mingguan akan dihitung otomatis begitu sesi minggu pertama berjalan."
+      : overallPct >= 70
+        ? `Konsistensi Anda ${overallPct}% (${totalCompleted} dari ${totalElapsedActive} sesi selesai) — sudah memenuhi target aman minimal 70%.`
+        : `Konsistensi Anda ${overallPct}% (${totalCompleted} dari ${totalElapsedActive} sesi selesai). Usahakan minimal 70% tanpa memaksa mengejar sesi yang terlewat.`;
 
   return { points, overallPct, summary };
 }
@@ -566,6 +609,7 @@ export function buildProgressBundle(options: {
   } = computeConsistencyMatrix({
     weeks: options.weeks,
     sessions: options.sessions,
+    activities: options.activities,
     todayIso: options.todayIso,
   });
 
@@ -610,8 +654,8 @@ export function buildProgressBundle(options: {
   }));
 
   const predictionSummary = options.vdot
-    ? `Rentang estimasi kebugaran saat ini (VDOT ${options.vdot.toFixed(1)}, model Riegel & Vickers-Vertosick), bukan jaminan waktu finis.`
-    : "Rentang estimasi awal dari zona latihan aktif; catat hasil lomba atau time trial untuk kalibrasi lebih tajam.";
+    ? `Perkiraan waktu finis dari catatan kebugaran Anda saat ini (skor kebugaran ${options.vdot.toFixed(1)}). Hasil asli saat lomba tetap dipengaruhi cuaca, rute, dan kondisi hari H — bukan jaminan.`
+    : "Perkiraan waktu awal dari target kecepatan latihan saat ini. Catat hasil lari atau lomba terbaru agar perkiraannya lebih akurat.";
 
   const totalRunKm =
     Math.round(

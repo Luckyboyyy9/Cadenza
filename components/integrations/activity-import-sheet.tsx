@@ -174,10 +174,12 @@ export function ActivityImportSheet({
                   </span>
                 </div>
                 <div className="mt-1 flex flex-wrap gap-3 font-mono text-[11px] text-muted tabular-nums">
-                  {item.avgHr ? <span>HR {item.avgHr} bpm</span> : null}
-                  {item.trimp !== null ? <span>TRIMP {item.trimp}</span> : null}
+                  {item.avgHr ? <span>Detak Jantung {item.avgHr}</span> : null}
+                  {item.trimp !== null ? (
+                    <span>Beban Lari {item.trimp}</span>
+                  ) : null}
                   {item.aerobicDecouplingPct !== null ? (
-                    <span>Drift {item.aerobicDecouplingPct}%</span>
+                    <span>Stabilitas Jantung {item.aerobicDecouplingPct}%</span>
                   ) : null}
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">

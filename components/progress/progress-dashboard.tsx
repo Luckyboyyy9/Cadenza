@@ -78,12 +78,13 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
             />
             <div>
               <p className="font-sans text-sm font-bold text-foreground">
-                {progress.totalActivitiesSynced} Aktivitas Smartwatch Sudah
-                Tersinkron
+                {progress.totalActivitiesSynced} Catatan Lari dari Jam Tangan
+                Sudah Masuk
               </p>
               <p className="mt-0.5 font-sans text-xs text-muted">
-                Data lari dari jam tanganmu sudah tampil di bawah. Buat rencana
-                lari untuk mengaktifkan target mingguan dan jadwal adaptif.
+                Semua lari dari jam tanganmu sudah dirangkum di bawah. Jika
+                ingin jadwal latihan otomatis sesuai target jarak atau lomba,
+                buat rencana lari kapan saja.
               </p>
             </div>
           </div>
@@ -105,16 +106,16 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         <BentoCard variant="inset" className="p-4">
           <StatBlock
-            label="Konsistensi"
+            label={progress.hasActivePlan ? "Kepatuhan Jadwal" : "Minggu Aktif"}
             value={`${progress.consistencyPctOverall}`}
             unit="%"
           />
         </BentoCard>
         <BentoCard variant="inset" className="p-4">
           <StatBlock
-            label="Aktivitas Jam"
+            label="Total Lari"
             value={`${progress.totalActivitiesSynced}`}
-            unit="sesi"
+            unit="kali"
           />
         </BentoCard>
         <BentoCard variant="inset" className="p-4">
@@ -152,7 +153,9 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
             <div className="flex items-center gap-2">
               <BarChart3 className="h-4 w-4 text-primary" aria-hidden="true" />
               <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
-                Volume Mingguan (Rencana vs Aktual)
+                {progress.hasActivePlan
+                  ? "Jarak Lari Mingguan (Target vs Terpenuhi)"
+                  : "Jarak Lari 8 Minggu Terakhir"}
               </h2>
             </div>
 
@@ -197,23 +200,36 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
 
                   return (
                     <g key={w.weekIndex}>
-                      <rect
-                        x={groupX}
-                        y={122 - planH}
-                        width={barW}
-                        height={Math.max(2, planH)}
-                        rx="3"
-                        className="fill-surface-3 stroke-border-strong/30"
-                        strokeWidth="1"
-                      />
-                      <rect
-                        x={groupX + barW + 3}
-                        y={122 - actualH}
-                        width={barW}
-                        height={Math.max(2, actualH)}
-                        rx="3"
-                        className="fill-primary"
-                      />
+                      {progress.hasActivePlan ? (
+                        <>
+                          <rect
+                            x={groupX}
+                            y={122 - planH}
+                            width={barW}
+                            height={Math.max(2, planH)}
+                            rx="3"
+                            className="fill-surface-3 stroke-border-strong/30"
+                            strokeWidth="1"
+                          />
+                          <rect
+                            x={groupX + barW + 3}
+                            y={122 - actualH}
+                            width={barW}
+                            height={Math.max(2, actualH)}
+                            rx="3"
+                            className="fill-primary"
+                          />
+                        </>
+                      ) : (
+                        <rect
+                          x={groupX + barW * 0.5}
+                          y={122 - actualH}
+                          width={barW * 1.4}
+                          height={Math.max(2, actualH)}
+                          rx="3"
+                          className="fill-primary"
+                        />
+                      )}
                       <text
                         x={groupX + barW}
                         y="138"
@@ -228,13 +244,15 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
               </svg>
 
               <div className="mt-2 flex flex-wrap items-center gap-4 font-mono text-[11px] text-muted">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block h-2.5 w-2.5 rounded-xs border border-border-strong/30 bg-surface-3" />
-                  Target Rencana (km)
-                </span>
+                {progress.hasActivePlan ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block h-2.5 w-2.5 rounded-xs border border-border-strong/30 bg-surface-3" />
+                    Target Jadwal (km)
+                  </span>
+                ) : null}
                 <span className="inline-flex items-center gap-1.5">
                   <span className="inline-block h-2.5 w-2.5 rounded-xs bg-primary" />
-                  Aktual Tercatat (km)
+                  Jarak Lari Tercatat (km)
                 </span>
               </div>
             </div>
@@ -250,10 +268,16 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                 <thead className="bg-surface-2 text-muted">
                   <tr>
                     <th className="px-3 py-2">Minggu</th>
-                    <th className="px-3 py-2">Fase</th>
-                    <th className="px-3 py-2">Target</th>
-                    <th className="px-3 py-2">Aktual</th>
-                    <th className="px-3 py-2">Kepatuhan</th>
+                    {progress.hasActivePlan ? (
+                      <>
+                        <th className="px-3 py-2">Tahap</th>
+                        <th className="px-3 py-2">Target</th>
+                      </>
+                    ) : null}
+                    <th className="px-3 py-2">Jarak Lari</th>
+                    {progress.hasActivePlan ? (
+                      <th className="px-3 py-2">Terpenuhi</th>
+                    ) : null}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -262,16 +286,22 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                       <td className="px-3 py-2 font-bold">
                         Minggu {w.weekIndex}
                       </td>
-                      <td className="px-3 py-2 uppercase">{w.phase}</td>
-                      <td className="px-3 py-2 tabular-nums">
-                        {w.plannedKm.toFixed(1)} km
-                      </td>
+                      {progress.hasActivePlan ? (
+                        <>
+                          <td className="px-3 py-2 uppercase">{w.phase}</td>
+                          <td className="px-3 py-2 tabular-nums">
+                            {w.plannedKm.toFixed(1)} km
+                          </td>
+                        </>
+                      ) : null}
                       <td className="px-3 py-2 tabular-nums">
                         {w.actualKm.toFixed(1)} km
                       </td>
-                      <td className="px-3 py-2 tabular-nums">
-                        {w.adherencePct}%
-                      </td>
+                      {progress.hasActivePlan ? (
+                        <td className="px-3 py-2 tabular-nums">
+                          {w.adherencePct}%
+                        </td>
+                      ) : null}
                     </tr>
                   ))}
                 </tbody>
@@ -289,7 +319,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                 aria-hidden="true"
               />
               <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
-                Tren Pace Easy &amp; Detak Jantung
+                Kecepatan &amp; Detak Jantung Saat Lari Santai
               </h2>
             </div>
 
@@ -389,11 +419,11 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
               <div className="mt-2 flex flex-wrap items-center gap-4 font-mono text-[11px] text-muted">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="inline-block h-1 w-4 rounded-full bg-primary" />
-                  Pace Easy (lebih tinggi = lebih cepat)
+                  Kecepatan Lari Santai (makin tinggi = makin cepat)
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="inline-block h-1 w-4 rounded-full bg-secondary" />
-                  Detak Jantung Rata-rata (bpm)
+                  Detak Jantung Rata-rata
                 </span>
               </div>
             </div>
@@ -401,8 +431,8 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
             <div className="flex items-center gap-2.5 rounded-xl border border-border bg-surface-2 p-3 text-xs text-muted">
               <Activity className="h-4 w-4 shrink-0 text-primary" />
               <span>
-                Unggah file .FIT/.GPX/.TCX atau hubungkan Strava untuk merekam
-                HR dan pace secara otomatis.
+                Hubungkan jam tangan atau unggah file lari agar perkembangan
+                kecepatan dan detak jantung otomatis terlihat.
               </span>
             </div>
           )}
@@ -418,10 +448,10 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                   <tr>
                     <th className="px-3 py-2">Tanggal</th>
                     <th className="px-3 py-2">Jarak</th>
-                    <th className="px-3 py-2">Pace</th>
-                    <th className="px-3 py-2">GAP</th>
-                    <th className="px-3 py-2">HR</th>
-                    <th className="px-3 py-2">Efisiensi</th>
+                    <th className="px-3 py-2">Kecepatan</th>
+                    <th className="px-3 py-2">Setara Datar</th>
+                    <th className="px-3 py-2">Detak Jantung</th>
+                    <th className="px-3 py-2">Skor Tenaga</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -440,7 +470,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                           : "—"}
                       </td>
                       <td className="px-3 py-2 tabular-nums">
-                        {p.avgHr ? `${p.avgHr} bpm` : "—"}
+                        {p.avgHr ? `${p.avgHr} denyut/menit` : "—"}
                       </td>
                       <td className="px-3 py-2 tabular-nums">
                         {p.efficiencyFactor ?? "—"}
@@ -462,7 +492,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                 aria-hidden="true"
               />
               <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
-                Kebugaran &amp; Kelelahan (CTL / ATL / TSB)
+                Kondisi Tubuh &amp; Rasa Lelah
               </h2>
             </div>
 
@@ -497,28 +527,33 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
           <div className="grid grid-cols-3 gap-2.5">
             <div className="rounded-xl border border-border bg-surface-2 p-2.5 text-center">
               <span className="block font-mono text-[10px] text-muted uppercase">
-                Kebugaran (CTL)
+                Daya Tahan
               </span>
               <span className="mt-0.5 block font-mono text-base font-bold text-foreground tabular-nums">
                 {progress.banister.currentCtl.toFixed(1)}
               </span>
+              <span className="block text-[10px] text-muted">6 minggu</span>
             </div>
             <div className="rounded-xl border border-border bg-surface-2 p-2.5 text-center">
               <span className="block font-mono text-[10px] text-muted uppercase">
-                Kelelahan (ATL)
+                Beban Mingguan
               </span>
               <span className="mt-0.5 block font-mono text-base font-bold text-foreground tabular-nums">
                 {progress.banister.currentAtl.toFixed(1)}
               </span>
+              <span className="block text-[10px] text-muted">7 hari</span>
             </div>
             <div className="rounded-xl border border-border bg-surface-2 p-2.5 text-center">
               <span className="block font-mono text-[10px] text-muted uppercase">
-                Form (TSB)
+                Kesiapan Tubuh
               </span>
               <span className="mt-0.5 block font-mono text-base font-bold text-foreground tabular-nums">
                 {progress.banister.currentTsb >= 0
                   ? `+${progress.banister.currentTsb.toFixed(1)}`
                   : progress.banister.currentTsb.toFixed(1)}
+              </span>
+              <span className="block text-[10px] text-muted">
+                {progress.banister.formLabel}
               </span>
             </div>
           </div>
@@ -550,10 +585,10 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                     xmlns="http://www.w3.org/2000/svg"
                     viewBox="0 0 360 120"
                     role="img"
-                    aria-label="Grafik tren beban latihan CTL dan ATL 28 hari"
+                    aria-label="Grafik perbandingan daya tahan dan rasa lelah selama 28 hari terakhir"
                     className="h-32 w-full overflow-visible"
                   >
-                    <title>Grafik CTL vs ATL 28 Hari</title>
+                    <title>Grafik Daya Tahan dan Rasa Lelah 28 Hari</title>
                     <line
                       x1="16"
                       y1="104"
@@ -585,11 +620,11 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
               <div className="mt-2 flex flex-wrap items-center gap-4 font-mono text-[11px] text-muted">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="inline-block h-1 w-4 rounded-full bg-secondary" />
-                  CTL Kebugaran (42 hari)
+                  Daya Tahan (6 minggu terakhir)
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="inline-block h-1 w-4 rounded-full bg-warning-strong dark:bg-warning" />
-                  ATL Kelelahan (7 hari)
+                  Rasa Lelah (7 hari terakhir)
                 </span>
               </div>
             </div>
@@ -605,10 +640,10 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                 <thead className="bg-surface-2 text-muted">
                   <tr>
                     <th className="px-3 py-2">Tanggal</th>
-                    <th className="px-3 py-2">Beban</th>
-                    <th className="px-3 py-2">CTL</th>
-                    <th className="px-3 py-2">ATL</th>
-                    <th className="px-3 py-2">TSB</th>
+                    <th className="px-3 py-2">Skor Lari</th>
+                    <th className="px-3 py-2">Daya Tahan</th>
+                    <th className="px-3 py-2">Beban 7 Hari</th>
+                    <th className="px-3 py-2">Kesiapan</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -640,67 +675,113 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                 aria-hidden="true"
               />
               <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
-                Konsistensi 12 Minggu
+                {progress.hasActivePlan
+                  ? "Kepatuhan Jadwal Mingguan"
+                  : "Kebiasaan Lari 8 Minggu Terakhir"}
               </h2>
             </div>
 
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setShowConsistencyTable((prev) => !prev)}
-              className="gap-1.5 border border-border"
-            >
-              <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>
-                {showConsistencyTable ? "Sembunyikan Tabel" : "Tabel Data"}
-              </span>
-            </Button>
+            {progress.consistency.length > 0 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowConsistencyTable((prev) => !prev)}
+                className="gap-1.5 border border-border"
+              >
+                <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {showConsistencyTable ? "Sembunyikan Tabel" : "Tabel Data"}
+                </span>
+              </Button>
+            ) : null}
           </div>
 
-          <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-            {progress.consistency.map((w) => {
-              const tileClass =
-                w.tier === "high"
-                  ? "border-zone-easy-strong/50 bg-zone-easy/15 text-foreground"
-                  : w.tier === "mid"
-                    ? "border-warning-strong/50 bg-warning/15 text-foreground"
-                    : w.tier === "low"
-                      ? "border-danger/50 bg-danger/15 text-foreground"
-                      : "border-border bg-surface-2 text-muted";
+          {progress.consistency.length > 0 ? (
+            <div className="grid grid-cols-4 gap-2 sm:grid-cols-4">
+              {progress.consistency.map((w) => {
+                const tileClass =
+                  w.tier === "high"
+                    ? "border-zone-easy-strong/50 bg-zone-easy/15 text-foreground"
+                    : w.tier === "mid"
+                      ? "border-warning-strong/50 bg-warning/15 text-foreground"
+                      : w.tier === "low"
+                        ? "border-danger/50 bg-danger/15 text-foreground"
+                        : "border-border bg-surface-2 text-muted";
 
-              return (
-                <div
-                  key={w.weekIndex}
-                  className={`rounded-xl border p-2.5 text-center ${tileClass}`}
-                >
-                  <span className="block font-mono text-[10px] font-bold uppercase">
-                    M{w.weekIndex}
-                  </span>
-                  <span className="mt-0.5 block font-mono text-sm font-bold tabular-nums">
-                    {w.tier === "upcoming" ? "—" : `${w.pct}%`}
-                  </span>
-                  <span className="block font-mono text-[10px] text-muted tabular-nums">
-                    {w.completedCount}/{w.totalActiveCount}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
+                return (
+                  <div
+                    key={w.weekIndex}
+                    className={`rounded-xl border p-2.5 text-center ${tileClass}`}
+                  >
+                    <span className="block font-mono text-[10px] font-bold uppercase">
+                      Minggu {w.weekIndex}
+                    </span>
+                    {progress.hasActivePlan ? (
+                      <>
+                        <span className="mt-0.5 block font-mono text-sm font-bold tabular-nums">
+                          {w.tier === "upcoming" ? "—" : `${w.pct}%`}
+                        </span>
+                        <span className="block font-mono text-[10px] text-muted tabular-nums">
+                          {w.completedCount}/{w.totalActiveCount} sesi
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="mt-0.5 block font-mono text-sm font-bold tabular-nums">
+                          {w.completedCount > 0
+                            ? `${w.completedCount} kali`
+                            : "Istirahat"}
+                        </span>
+                        <span className="block font-mono text-[10px] text-muted tabular-nums">
+                          {(w.totalKm ?? 0).toFixed(1).replace(".", ",")} km
+                        </span>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
 
           <p className="text-sm leading-relaxed text-foreground">
             {progress.consistencySummary}
           </p>
 
-          {showConsistencyTable ? (
+          {!progress.hasActivePlan ? (
+            <div>
+              <Link href="/onboarding">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="gap-1.5 border border-border"
+                >
+                  <span>Buat Rencana Lari</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Button>
+              </Link>
+            </div>
+          ) : null}
+
+          {showConsistencyTable && progress.consistency.length > 0 ? (
             <div className="overflow-x-auto rounded-xl border border-border">
               <table className="w-full text-left font-mono text-xs">
                 <thead className="bg-surface-2 text-muted">
                   <tr>
                     <th className="px-3 py-2">Minggu</th>
-                    <th className="px-3 py-2">Selesai</th>
-                    <th className="px-3 py-2">Total Sesi</th>
-                    <th className="px-3 py-2">Skor</th>
+                    {progress.hasActivePlan ? (
+                      <>
+                        <th className="px-3 py-2">Selesai</th>
+                        <th className="px-3 py-2">Total Sesi</th>
+                        <th className="px-3 py-2">Persentase</th>
+                      </>
+                    ) : (
+                      <>
+                        <th className="px-3 py-2">Jumlah Lari</th>
+                        <th className="px-3 py-2">Total Jarak</th>
+                      </>
+                    )}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -709,15 +790,28 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                       <td className="px-3 py-2 font-bold">
                         Minggu {w.weekIndex}
                       </td>
-                      <td className="px-3 py-2 tabular-nums">
-                        {w.completedCount}
-                      </td>
-                      <td className="px-3 py-2 tabular-nums">
-                        {w.totalActiveCount}
-                      </td>
-                      <td className="px-3 py-2 tabular-nums">
-                        {w.tier === "upcoming" ? "Mendatang" : `${w.pct}%`}
-                      </td>
+                      {progress.hasActivePlan ? (
+                        <>
+                          <td className="px-3 py-2 tabular-nums">
+                            {w.completedCount}
+                          </td>
+                          <td className="px-3 py-2 tabular-nums">
+                            {w.totalActiveCount}
+                          </td>
+                          <td className="px-3 py-2 tabular-nums">
+                            {w.tier === "upcoming" ? "Mendatang" : `${w.pct}%`}
+                          </td>
+                        </>
+                      ) : (
+                        <>
+                          <td className="px-3 py-2 tabular-nums">
+                            {w.completedCount} kali
+                          </td>
+                          <td className="px-3 py-2 tabular-nums">
+                            {(w.totalKm ?? 0).toFixed(1).replace(".", ",")} km
+                          </td>
+                        </>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -733,7 +827,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
           <div className="flex items-center gap-2">
             <Award className="h-4 w-4 text-primary" aria-hidden="true" />
             <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
-              Prediksi Rentang Waktu Lomba
+              Perkiraan Waktu Finis Lomba
             </h2>
           </div>
 
@@ -768,7 +862,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                 {formatTimeHmsId(pred.conservativeTimeS)}
               </p>
               <p className="mt-0.5 font-mono text-[10px] text-muted tabular-nums">
-                Tengah {formatTimeHmsId(pred.expectedTimeS)}
+                Perkiraan utama {formatTimeHmsId(pred.expectedTimeS)}
               </p>
             </div>
           ))}
@@ -784,9 +878,9 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
               <thead className="bg-surface-2 text-muted">
                 <tr>
                   <th className="px-3 py-2">Jarak</th>
-                  <th className="px-3 py-2">Rentang Optimistis</th>
-                  <th className="px-3 py-2">Rentang Konservatif</th>
-                  <th className="px-3 py-2">Model</th>
+                  <th className="px-3 py-2">Paling Cepat</th>
+                  <th className="px-3 py-2">Target Aman</th>
+                  <th className="px-3 py-2">Dasar Hitungan</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
