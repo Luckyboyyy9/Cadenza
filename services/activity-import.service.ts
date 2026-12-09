@@ -7,6 +7,7 @@ import {
   hashSha256Hex,
 } from "@/lib/auth/token-crypto";
 import { parseSmartwatchActivityFile } from "@/lib/integrations/parsers/activity-parser";
+import { getVapidConfig, sendWebPushToUser } from "@/lib/push/web-push";
 import { calculateTrimp } from "@/lib/training/adapt";
 import { matchSession } from "@/lib/training/match";
 import { fetchActivePlanBundle } from "@/services/plan-view.service";
@@ -36,6 +37,7 @@ export interface NormalizedActivityInput {
 
 export interface UpsertActivityResult {
   activityId: string;
+  isNewActivity: boolean;
   matchedSessionId: string | null;
   matchedSessionTitle: string | null;
   matchConfidence: "exact" | "close" | "none";
@@ -53,22 +55,32 @@ export async function upsertActivityAndMatch(options: {
 }): Promise<UpsertActivityResult> {
   const { supabase, userId, activity } = options;
 
-  const [{ data: fitness }, bundle, { data: existingActivities }] =
-    await Promise.all([
-      supabase
-        .from("fitness_snapshots")
-        .select("hr_max, hr_rest")
-        .eq("user_id", userId)
-        .order("captured_at", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-      fetchActivePlanBundle(supabase, userId),
-      supabase
-        .from("activities")
-        .select("matched_session_id, external_id, provider")
-        .eq("user_id", userId)
-        .not("matched_session_id", "is", null),
-    ]);
+  const [
+    { data: existingSelf },
+    { data: fitness },
+    bundle,
+    { data: existingActivities },
+  ] = await Promise.all([
+    supabase
+      .from("activities")
+      .select("id")
+      .eq("provider", activity.provider)
+      .eq("external_id", activity.externalId)
+      .maybeSingle(),
+    supabase
+      .from("fitness_snapshots")
+      .select("hr_max, hr_rest")
+      .eq("user_id", userId)
+      .order("captured_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    fetchActivePlanBundle(supabase, userId),
+    supabase
+      .from("activities")
+      .select("matched_session_id, external_id, provider")
+      .eq("user_id", userId)
+      .not("matched_session_id", "is", null),
+  ]);
 
   const hrRest = fitness?.hr_rest ?? 55;
   const hrMax = fitness?.hr_max ?? 190;
@@ -182,8 +194,11 @@ export async function upsertActivityAndMatch(options: {
     }
   }
 
+  const isNewActivity = !existingSelf;
+
   return {
     activityId: upserted.id,
+    isNewActivity,
     matchedSessionId,
     matchedSessionTitle,
     matchConfidence,
@@ -193,6 +208,44 @@ export async function upsertActivityAndMatch(options: {
     avgHr: activity.avgHr,
     aerobicDecouplingPct: activity.aerobicDecouplingPct,
   };
+}
+
+/**
+ * Dispatches a Web Push notification when a brand new running activity arrives
+ * in the background (via webhook/auto-ingest or scheduled watch sync).
+ */
+export async function notifyNewActivityReceived(options: {
+  supabase: SupabaseClient<Database>;
+  userId: string;
+  result: UpsertActivityResult;
+}): Promise<number> {
+  const { result } = options;
+  if (!result.isNewActivity || !getVapidConfig().configured) {
+    return 0;
+  }
+
+  const km = (result.distanceM / 1000).toFixed(1).replace(".", ",");
+  const mins = Math.max(1, Math.round(result.movingTimeS / 60));
+  const body = result.matchedSessionTitle
+    ? `Lari ${km} km (${mins} mnt) dicocokkan ke sesi "${result.matchedSessionTitle}".`
+    : `Lari ${km} km (${mins} mnt) sudah masuk dan tercatat di Cadenza.`;
+
+  try {
+    const pushRes = await sendWebPushToUser({
+      supabase: options.supabase,
+      userId: options.userId,
+      payload: {
+        title: "Hasil lari masuk ke Cadenza",
+        body,
+        url: result.matchedSessionId
+          ? `/plan/${result.matchedSessionId}`
+          : "/progress",
+      },
+    });
+    return pushRes.sent;
+  } catch {
+    return 0;
+  }
 }
 
 export async function importUploadedActivityFile(options: {

@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, Compass } from "lucide-react";
+import { ArrowRight, CheckCircle2, Compass } from "lucide-react";
 import { createClient, getAuthenticatedUser } from "@/lib/db/server";
 import { TRAINING_UI_COPY } from "@/lib/i18n/training-ui";
 import { buildTodayDashboard } from "@/lib/training/dashboard";
 import { fetchActivePlanBundle } from "@/services/plan-view.service";
 import { fetchPendingAdaptation } from "@/services/adaptation.service";
+import { maybeAutoSyncIntervalsOnVisit } from "@/services/intervals-sync.service";
 import { AppShell } from "@/components/pwa/app-shell";
 import { InstallPromptCard } from "@/components/pwa/install-prompt-card";
 import { NotificationPermissionCard } from "@/components/pwa/notification-permission-card";
@@ -29,6 +30,10 @@ export default async function TodayPage(props: {
 
   const searchParams = await props.searchParams;
   const supabase = await createClient();
+  const autoSync = await maybeAutoSyncIntervalsOnVisit({
+    supabase,
+    userId: user.id,
+  });
   const bundle = await fetchActivePlanBundle(supabase, user.id);
   const pendingAdaptation = bundle
     ? await fetchPendingAdaptation(supabase, user.id, bundle.plan.id)
@@ -66,6 +71,27 @@ export default async function TodayPage(props: {
             logs={bundle.logs}
           />
           <div className="space-y-4">
+            {autoSync.newlyImportedCount > 0 ? (
+              <div
+                role="status"
+                className="flex items-start gap-2.5 rounded-2xl border border-zone-easy bg-surface px-4 py-3 text-xs text-foreground shadow-sm"
+              >
+                <CheckCircle2
+                  className="mt-0.5 h-4 w-4 shrink-0 text-zone-easy-strong dark:text-zone-easy"
+                  aria-hidden="true"
+                />
+                <span>
+                  Hasil lari baru
+                  {autoSync.latestNewDistanceM
+                    ? ` (${(autoSync.latestNewDistanceM / 1000).toFixed(1).replace(".", ",")} km)`
+                    : ""}{" "}
+                  otomatis disinkronkan dari smartwatch!
+                  {autoSync.latestMatchedTitle
+                    ? ` Cocok ke sesi ${autoSync.latestMatchedTitle}.`
+                    : ""}
+                </span>
+              </div>
+            ) : null}
             {pendingAdaptation ? (
               <AdaptationBanner adaptation={pendingAdaptation} />
             ) : null}

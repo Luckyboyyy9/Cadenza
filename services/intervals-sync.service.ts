@@ -13,15 +13,21 @@ import {
   pushIntervalsWorkoutEvent,
 } from "@/lib/integrations/intervals/client";
 import { evaluateAndApplyAdaptation } from "@/services/adaptation.service";
-import { upsertActivityAndMatch } from "@/services/activity-import.service";
+import {
+  notifyNewActivityReceived,
+  upsertActivityAndMatch,
+} from "@/services/activity-import.service";
 import { parseSessionSteps } from "@/services/plan-view.service";
 
 export interface IntervalsSyncSummary {
   athleteId: string;
   athleteName: string | null;
   importedCount: number;
+  newlyImportedCount: number;
   matchedCount: number;
   adapted: boolean;
+  latestNewDistanceM: number | null;
+  latestMatchedTitle: string | null;
 }
 
 function isoDaysAgo(days: number): string {
@@ -70,6 +76,7 @@ export async function connectIntervalsIcu(options: {
     supabase: options.supabase,
     userId: options.userId,
     daysBack: 56,
+    skipPushNotifications: true,
   });
 
   return {
@@ -82,6 +89,7 @@ export async function syncIntervalsRecentActivities(options: {
   supabase: SupabaseClient<Database>;
   userId: string;
   daysBack?: number;
+  skipPushNotifications?: boolean;
 }): Promise<Omit<IntervalsSyncSummary, "athleteName">> {
   const { data: integration } = await options.supabase
     .from("integrations")
@@ -114,7 +122,10 @@ export async function syncIntervalsRecentActivities(options: {
   });
 
   let importedCount = 0;
+  let newlyImportedCount = 0;
   let matchedCount = 0;
+  let latestNewDistanceM: number | null = null;
+  let latestMatchedTitle: string | null = null;
 
   for (const act of activities) {
     if (!isIntervalsRunType(act.type)) continue;
@@ -163,10 +174,22 @@ export async function syncIntervalsRecentActivities(options: {
     if (result.matchedSessionId) {
       matchedCount += 1;
     }
+    if (result.isNewActivity) {
+      newlyImportedCount += 1;
+      latestNewDistanceM = result.distanceM;
+      latestMatchedTitle = result.matchedSessionTitle;
+      if (!options.skipPushNotifications) {
+        await notifyNewActivityReceived({
+          supabase: options.supabase,
+          userId: options.userId,
+          result,
+        });
+      }
+    }
   }
 
   let adapted = false;
-  if (importedCount > 0) {
+  if (newlyImportedCount > 0 || importedCount > 0) {
     const adaptRes = await evaluateAndApplyAdaptation({
       supabase: options.supabase,
       userId: options.userId,
@@ -177,9 +200,83 @@ export async function syncIntervalsRecentActivities(options: {
   return {
     athleteId,
     importedCount,
+    newlyImportedCount,
     matchedCount,
     adapted,
+    latestNewDistanceM,
+    latestMatchedTitle,
   };
+}
+
+/**
+ * Lightweight background check on /today or /progress visit with cooldown
+ * so newly finished Garmin/COROS runs appear immediately without manual clicks.
+ */
+export async function maybeAutoSyncIntervalsOnVisit(options: {
+  supabase: SupabaseClient<Database>;
+  userId: string;
+  cooldownMinutes?: number;
+}): Promise<{
+  synced: boolean;
+  newlyImportedCount: number;
+  latestNewDistanceM: number | null;
+  latestMatchedTitle: string | null;
+}> {
+  const cooldownMs = (options.cooldownMinutes ?? 15) * 60_000;
+  const { data: integration } = await options.supabase
+    .from("integrations")
+    .select("id, status, updated_at")
+    .eq("user_id", options.userId)
+    .eq("provider", "intervals_icu")
+    .eq("status", "active")
+    .maybeSingle();
+
+  if (!integration) {
+    return {
+      synced: false,
+      newlyImportedCount: 0,
+      latestNewDistanceM: null,
+      latestMatchedTitle: null,
+    };
+  }
+
+  const lastSyncMs = Date.parse(integration.updated_at ?? "");
+  if (Number.isFinite(lastSyncMs) && Date.now() - lastSyncMs < cooldownMs) {
+    return {
+      synced: false,
+      newlyImportedCount: 0,
+      latestNewDistanceM: null,
+      latestMatchedTitle: null,
+    };
+  }
+
+  await options.supabase
+    .from("integrations")
+    .update({ updated_at: new Date().toISOString() })
+    .eq("id", integration.id)
+    .eq("user_id", options.userId);
+
+  try {
+    const res = await syncIntervalsRecentActivities({
+      supabase: options.supabase,
+      userId: options.userId,
+      daysBack: 3,
+      skipPushNotifications: true,
+    });
+    return {
+      synced: true,
+      newlyImportedCount: res.newlyImportedCount,
+      latestNewDistanceM: res.latestNewDistanceM,
+      latestMatchedTitle: res.latestMatchedTitle,
+    };
+  } catch {
+    return {
+      synced: false,
+      newlyImportedCount: 0,
+      latestNewDistanceM: null,
+      latestMatchedTitle: null,
+    };
+  }
 }
 
 export async function disconnectIntervalsIcu(options: {

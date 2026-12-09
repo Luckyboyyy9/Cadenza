@@ -70,6 +70,7 @@ export async function fetchIntervalsAthlete(options: {
       Authorization: buildBasicAuthHeader(options.apiKey),
       Accept: "application/json",
     },
+    signal: AbortSignal.timeout(6000),
     cache: "no-store",
   });
 
@@ -110,6 +111,7 @@ export async function fetchIntervalsActivities(options: {
         Authorization: buildBasicAuthHeader(options.apiKey),
         Accept: "application/json",
       },
+      signal: AbortSignal.timeout(6000),
       cache: "no-store",
     },
   );

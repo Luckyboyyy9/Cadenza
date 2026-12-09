@@ -5,6 +5,7 @@ import { hashSha256Hex } from "@/lib/auth/token-crypto";
 import { MAX_ACTIVITY_FILE_BYTES } from "@/lib/integrations/parsers/activity-parser";
 import {
   importUploadedActivityFile,
+  notifyNewActivityReceived,
   upsertActivityAndMatch,
 } from "@/services/activity-import.service";
 import { evaluateAndApplyAdaptation } from "@/services/adaptation.service";
@@ -83,6 +84,12 @@ export async function POST(request: Request) {
         userId: integration.user_id,
       }).catch(() => {});
 
+      await notifyNewActivityReceived({
+        supabase: admin,
+        userId: integration.user_id,
+        result: res,
+      });
+
       return NextResponse.json({ ok: true, ...res });
     }
 
@@ -118,6 +125,12 @@ export async function POST(request: Request) {
       supabase: admin,
       userId: integration.user_id,
     }).catch(() => {});
+
+    await notifyNewActivityReceived({
+      supabase: admin,
+      userId: integration.user_id,
+      result: res,
+    });
 
     return NextResponse.json({ ok: true, ...res });
   } catch (err: unknown) {

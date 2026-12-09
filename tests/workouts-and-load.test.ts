@@ -17,6 +17,8 @@ import {
 } from "@/lib/training/progress";
 import { adjustPaceForTropicalWeather } from "@/lib/training/zones";
 import { calculateDewPointFromHumidity } from "@/components/training/tropical-pace-calculator";
+import { notifyNewActivityReceived } from "@/services/activity-import.service";
+import { GET as intervalsCronGet } from "@/app/api/cron/intervals-sync/route";
 
 const sampleWorkout: ExportableSessionWorkout = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -238,5 +240,35 @@ describe("Banister CTL/ATL/TSB, GAP & Tropical Humidity", () => {
     const adj = adjustPaceForTropicalWeather(31, dp);
     expect(adj.recommendedMode).not.toBe("pace");
     expect(adj.slowdownPctLow).toBeGreaterThan(0);
+  });
+});
+
+describe("Background Auto-Sync Cron & New Activity Push Guard", () => {
+  it("rejects unauthorized calls to /api/cron/intervals-sync", async () => {
+    const req = new Request("http://localhost:3100/api/cron/intervals-sync", {
+      headers: { Authorization: "Bearer invalid-token" },
+    });
+    const res = await intervalsCronGet(req);
+    expect(res.status).toBe(401);
+  });
+
+  it("skips push dispatch when activity is already synced (isNewActivity = false)", async () => {
+    const sent = await notifyNewActivityReceived({
+      supabase: {} as never,
+      userId: "u-1",
+      result: {
+        activityId: "a-1",
+        isNewActivity: false,
+        matchedSessionId: null,
+        matchedSessionTitle: null,
+        matchConfidence: "none",
+        trimp: 72,
+        distanceM: 8000,
+        movingTimeS: 2700,
+        avgHr: 150,
+        aerobicDecouplingPct: null,
+      },
+    });
+    expect(sent).toBe(0);
   });
 });
