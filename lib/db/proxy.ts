@@ -44,12 +44,14 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  // Validate JWT signature with Supabase public keys on every request
-  const { data } = await supabase.auth.getClaims();
-  const claims = data?.claims;
+  // Verify session authoritatively with Supabase Auth so proxy matches
+  // getAuthenticatedUser() in Server Components and never causes a /login <-> /today 307 loop.
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   const pathname = request.nextUrl.pathname;
 
-  if (!claims && isProtectedPath(pathname)) {
+  if (!user && isProtectedPath(pathname)) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     const intended = `${pathname}${request.nextUrl.search}`;
@@ -59,7 +61,7 @@ export async function updateSession(request: NextRequest) {
     return redirectResponse;
   }
 
-  if (claims && pathname === "/login") {
+  if (user && pathname === "/login") {
     const target = resolveSafeRedirect(
       request.nextUrl.searchParams.get("redirect"),
     );
