@@ -48,3 +48,10 @@ export function diffDaysIso(startIso: string, endIso: string): number {
 export function getDayOfWeekIso(isoDate: string): number {
   return parseIsoDateUtc(isoDate).getUTCDay();
 }
+
+/** Returns Monday (YYYY-MM-DD) of the ISO/Strava Monday–Sunday week containing isoDate */
+export function getMondayOfWeekIso(isoDate: string): string {
+  const dow = getDayOfWeekIso(isoDate);
+  const offsetToMonday = dow === 0 ? -6 : 1 - dow;
+  return addDaysIso(isoDate, offsetToMonday);
+}

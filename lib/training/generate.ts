@@ -9,7 +9,12 @@ import type {
   TrainingPhase,
   TrainingZones,
 } from "@/types/training";
-import { addDaysIso, diffDaysIso, getDayOfWeekIso } from "@/lib/training/date";
+import {
+  addDaysIso,
+  diffDaysIso,
+  getDayOfWeekIso,
+  getMondayOfWeekIso,
+} from "@/lib/training/date";
 import { resolveTrainingZones } from "@/lib/training/zones";
 import { isRunningSession, validatePlan } from "@/lib/training/validate";
 
@@ -218,7 +223,7 @@ function getDateForDayInWeek(weekStartIso: string, targetDow: number): string {
  * Auto-repairs any plan violations deterministically so generated plans always pass validatePlan().
  */
 function repairPlan(plan: GeneratedPlan, input: PlanInput): GeneratedPlan {
-  for (let attempt = 0; attempt < 6; attempt++) {
+  for (let attempt = 0; attempt < 10; attempt++) {
     const check = validatePlan(plan, input);
     if (check.valid) return plan;
 
@@ -338,6 +343,38 @@ function repairPlan(plan: GeneratedPlan, input: PlanInput): GeneratedPlan {
         }
       }
 
+      if (v.ruleId === "RULE_01_WEEKLY_VOLUME_SPIKE" && v.weekIndex) {
+        const w = plan.weeks.find((wk) => wk.weekIndex === v.weekIndex);
+        if (w) {
+          const minRunFloorM = Math.max(
+            1_000,
+            input.prefs.minRunDistanceM ?? 0,
+          );
+          const adjustable = w.sessions
+            .filter(
+              (s) =>
+                isRunningSession(s) &&
+                s.type !== "race" &&
+                s.type !== "long_run" &&
+                s.plannedDistanceM > minRunFloorM,
+            )
+            .sort((a, b) => b.plannedDistanceM - a.plannedDistanceM);
+          let trimmedM = 0;
+          for (const s of adjustable) {
+            if (trimmedM >= 600) break;
+            const reducible = Math.min(300, s.plannedDistanceM - minRunFloorM);
+            if (reducible >= 100) {
+              const prevM = s.plannedDistanceM;
+              s.plannedDistanceM -= reducible;
+              s.plannedDurationS = Math.round(
+                s.plannedDurationS * (s.plannedDistanceM / Math.max(1, prevM)),
+              );
+              trimmedM += reducible;
+            }
+          }
+        }
+      }
+
       if (v.ruleId === "RULE_05_LONG_RUN_CAP" && v.sessionId && v.weekIndex) {
         const w = plan.weeks.find((wk) => wk.weekIndex === v.weekIndex);
         const lr = w?.sessions.find((s) => s.id === v.sessionId);
@@ -410,6 +447,7 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
     );
   }
 
+  const planMondayStart = getMondayOfWeekIso(input.startDate);
   const minRecommended = getMinimumRecommendedWeeks(
     input.goal.distanceM,
     level,
@@ -423,7 +461,11 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
         "Tanggal lomba terlalu dekat (minimal 2 minggu dari tanggal mulai).",
       );
     }
-    totalWeeks = Math.max(4, Math.ceil((daysToRace + 1) / 7));
+    const raceMonday = getMondayOfWeekIso(input.goal.raceDate);
+    totalWeeks = Math.max(
+      4,
+      Math.round(diffDaysIso(planMondayStart, raceMonday) / 7) + 1,
+    );
     if (totalWeeks < minRecommended) {
       warnings.push(
         `Waktu menuju lomba (${totalWeeks} minggu) lebih pendek dari rekomendasi minimum (${minRecommended} minggu). Rencana disusun konservatif agar tetap aman tanpa menjejalkan beban.`,
@@ -541,7 +583,7 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
   let consecutiveNonCutback = 0;
 
   for (let w = 1; w <= totalWeeks; w++) {
-    const weekStart = addDaysIso(input.startDate, (w - 1) * 7);
+    const weekStart = addDaysIso(planMondayStart, (w - 1) * 7);
     const prevTargetKm =
       weeklyPlanMeta[weeklyPlanMeta.length - 1]?.targetKm ??
       currentNonCutbackKm;
@@ -659,8 +701,21 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
     const weekTargetM = Math.round(safeMetaTargetKm * 1000);
     const sessions: PlannedSession[] = [];
 
-    // Determine effective run days for this week
+    // Determine effective run days for this Monday–Sunday week
     let weekRunDays = [...runDays];
+    if (meta.weekIndex === 1 && input.startDate > planMondayStart) {
+      const remainingDows = input.availability.daysAvailable.filter(
+        (dow) => getDateForDayInWeek(meta.startDate, dow) >= input.startDate,
+      );
+      weekRunDays =
+        remainingDows.length > 0
+          ? pickRunDays(
+              remainingDows,
+              effectiveLongRunDay,
+              Math.min(runDays.length, remainingDows.length),
+            )
+          : [];
+    }
     if (isFinalRaceWeek && input.goal.raceDate) {
       const raceDow = getDayOfWeekIso(input.goal.raceDate);
       if (!weekRunDays.includes(raceDow)) {
@@ -683,6 +738,33 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
       }))
       .sort((a, b) => a.date.localeCompare(b.date));
 
+    const effectiveWeekTargetM =
+      meta.weekIndex === 1 &&
+      weekDayDates.length > 0 &&
+      weekDayDates.length < runDays.length
+        ? Math.max(
+            (effectiveMinRunM > 0 ? effectiveMinRunM : 2_000) *
+              weekDayDates.length,
+            Math.round(
+              (weekTargetM * weekDayDates.length) / Math.max(1, runDays.length),
+            ),
+          )
+        : weekDayDates.length === 0
+          ? 0
+          : weekTargetM;
+
+    if (weekDayDates.length === 0) {
+      weeks.push({
+        weekIndex: meta.weekIndex,
+        startDate: meta.startDate,
+        phase: meta.phase,
+        targetKm: 0,
+        isCutback: meta.isCutback,
+        sessions: [],
+      });
+      continue;
+    }
+
     // Anchor session: race day (final week) or long run
     const anchorIdx = isFinalRaceWeek
       ? weekDayDates.findIndex((d) => d.date === input.goal.raceDate)
@@ -699,7 +781,7 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
       return max;
     }, 0);
 
-    const maxByShareM = Math.floor((weekTargetM * 0.34) / 100) * 100;
+    const maxByShareM = Math.floor((effectiveWeekTargetM * 0.34) / 100) * 100;
     const maxByDurM =
       Math.floor(((maxLongRunDurS / easyAvgPace) * 1000) / 100) * 100;
     const maxMinAvail = input.availability.maxMinutesByDay[anchorDay.dow];
@@ -737,7 +819,7 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
     const targetLongCapM = Math.min(maxByShareM, hardLongMaxM);
     const maxSafeShareForFloorM = Math.min(
       hardLongMaxM,
-      Math.floor((weekTargetM * 0.36 + 40) / 100) * 100,
+      Math.floor((effectiveWeekTargetM * 0.36 + 40) / 100) * 100,
     );
     let desiredLongM =
       !isFinalRaceWeek && effectiveMinLongM > 0
@@ -753,7 +835,7 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
       allNonAnchorDays.length > 0
     ) {
       const maxLongKeepingAllSlotsM =
-        weekTargetM - allNonAnchorDays.length * effectiveMinRunM;
+        effectiveWeekTargetM - allNonAnchorDays.length * effectiveMinRunM;
       if (
         maxLongKeepingAllSlotsM >= effectiveMinLongM &&
         desiredLongM > maxLongKeepingAllSlotsM
@@ -777,12 +859,12 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
     let nonAnchorDays = allNonAnchorDays;
     const weekCanSupportRunFloor =
       effectiveMinRunM > 0 &&
-      weekTargetM >=
+      effectiveWeekTargetM >=
         effectiveMinRunM * 2 + (isFinalRaceWeek ? 0 : plannedLongRunM);
     if (weekCanSupportRunFloor && allNonAnchorDays.length > 0) {
       const remainingForRegularM = isFinalRaceWeek
-        ? weekTargetM
-        : Math.max(effectiveMinRunM, weekTargetM - plannedLongRunM);
+        ? effectiveWeekTargetM
+        : Math.max(effectiveMinRunM, effectiveWeekTargetM - plannedLongRunM);
       const maxSlotsForFloor = Math.max(
         1,
         Math.floor(remainingForRegularM / effectiveMinRunM),
@@ -839,8 +921,8 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
     const nonAnchorTotalM = Math.max(
       nonAnchorDays.length * minSlotDistForFloorM,
       isFinalRaceWeek
-        ? Math.round(weekTargetM * 0.6)
-        : weekTargetM - plannedLongRunM,
+        ? Math.round(effectiveWeekTargetM * 0.6)
+        : effectiveWeekTargetM - plannedLongRunM,
     );
     const perDayBaseM =
       nonAnchorDays.length > 0
@@ -859,7 +941,8 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
         : 0;
 
     // Total quality work budget strictly <= 20% of weekly volume (Rule 6 <= 25%)
-    const totalQualityWorkBudgetM = Math.floor((weekTargetM * 0.2) / 100) * 100;
+    const totalQualityWorkBudgetM =
+      Math.floor((effectiveWeekTargetM * 0.2) / 100) * 100;
     const perQualityWorkM =
       qualityDayIndices.length > 0
         ? Math.max(
@@ -1062,7 +1145,9 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
         hasEasyRun,
         isEmptyDay,
       };
-    });
+    }).filter(
+      (slot) => meta.weekIndex > 1 || slot.candidateDate >= input.startDate,
+    );
 
     // Order candidates: Easy Run days first, then empty rest days
     const prioritizedForSupport = [...weekDayPool].sort((a, b) => {
@@ -1217,7 +1302,7 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
   }
 
   const endDate =
-    input.goal.raceDate ?? addDaysIso(input.startDate, totalWeeks * 7 - 1);
+    input.goal.raceDate ?? addDaysIso(planMondayStart, totalWeeks * 7 - 1);
 
   const rawPlan: GeneratedPlan = {
     generatorVersion: GENERATOR_VERSION,

@@ -1,4 +1,9 @@
-import { addDaysIso, diffDaysIso, getDayOfWeekIso } from "@/lib/training/date";
+import {
+  addDaysIso,
+  diffDaysIso,
+  getDayOfWeekIso,
+  getMondayOfWeekIso,
+} from "@/lib/training/date";
 import type {
   SessionStatus,
   SessionStep,
@@ -85,11 +90,7 @@ export function isRunningSessionType(type: SessionType): boolean {
   return RUNNING_TYPES.has(type);
 }
 
-export function getMondayOfWeekIso(isoDate: string): string {
-  const dow = getDayOfWeekIso(isoDate); // 0=Sun..6=Sat
-  const offsetToMonday = dow === 0 ? -6 : 1 - dow;
-  return addDaysIso(isoDate, offsetToMonday);
-}
+export { getMondayOfWeekIso };
 
 /**
  * Computes safe weekly consistency streak.

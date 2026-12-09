@@ -254,4 +254,42 @@ describe("Prompt 1.3 — generatePlan() Matrix & Validation Guarantee", () => {
     const plan = generatePlan(input);
     expect(validatePlan(plan, input).violations).toEqual([]);
   });
+
+  it("anchors all training weeks strictly Monday–Sunday to match Strava weekly mileage even when starting mid-week", () => {
+    const input: PlanInput = {
+      goal: { distanceM: 10_000 },
+      fitness: { weeklyKm4w: 25, longestRunM: 10_000 },
+      availability: {
+        daysAvailable: [0, 2, 3, 4, 5, 6],
+        longRunDay: 0,
+        maxMinutesByDay: { 2: 60, 3: 60, 4: 60, 5: 60, 6: 60 },
+        runsPerWeek: 4,
+      },
+      prefs: {
+        riskTolerance: "normal",
+        strength: true,
+        mobility: true,
+        minRunDistanceM: 5_000,
+        minLongRunDistanceM: 10_000,
+      },
+      startDate: "2026-12-09", // Wednesday
+      blockWeeks: 10,
+    };
+
+    const plan = generatePlan(input);
+    expect(plan.weeks[0]?.startDate).toBe("2026-12-07"); // Monday
+    expect(plan.weeks[1]?.startDate).toBe("2026-12-14"); // Monday
+
+    for (const w of plan.weeks) {
+      const wStart = w.startDate;
+      const wEnd = addDaysIso(wStart, 6);
+      for (const s of w.sessions) {
+        expect(s.date >= wStart && s.date <= wEnd).toBe(true);
+        if (w.weekIndex === 1) {
+          expect(s.date >= input.startDate).toBe(true);
+        }
+      }
+    }
+    expect(validatePlan(plan, input).violations).toEqual([]);
+  });
 });

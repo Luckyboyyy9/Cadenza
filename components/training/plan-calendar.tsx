@@ -25,7 +25,12 @@ import {
   type DbSessionLogSummary,
   type DbSessionRow,
 } from "@/lib/training/dashboard";
-import { addDaysIso, diffDaysIso, getDayOfWeekIso } from "@/lib/training/date";
+import {
+  addDaysIso,
+  diffDaysIso,
+  getDayOfWeekIso,
+  getMondayOfWeekIso,
+} from "@/lib/training/date";
 import { getSessionHeartRateTarget } from "@/lib/training/zones";
 import type { HeartRateRange, TrainingZones } from "@/types/training";
 import { BentoCard } from "@/components/ui/bento-card";
@@ -108,12 +113,13 @@ export function PlanCalendar({
       .sort((a, b) => a.date.localeCompare(b.date));
   }, [activeWeek, sessions]);
 
+  // Always anchor weekly calendar grid to Monday–Sunday to match Strava weekly mileage
   const weekStartIso = React.useMemo(() => {
     if (weekSessions.length > 0) {
-      return weekSessions[0].date;
+      return getMondayOfWeekIso(weekSessions[0].date);
     }
-    const baseStart = sessions[0]?.date ?? todayIso;
-    return addDaysIso(baseStart, ((activeWeek?.weekIndex ?? 1) - 1) * 7);
+    const baseMonday = getMondayOfWeekIso(sessions[0]?.date ?? todayIso);
+    return addDaysIso(baseMonday, ((activeWeek?.weekIndex ?? 1) - 1) * 7);
   }, [weekSessions, sessions, todayIso, activeWeek]);
 
   // Build strict 7-day sequential schedule (no zig-zag gaps)

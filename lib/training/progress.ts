@@ -4,7 +4,12 @@ import type {
   DbSessionRow,
 } from "@/lib/training/dashboard";
 import { isRunningSessionType } from "@/lib/training/dashboard";
-import { addDaysIso, diffDaysIso, getDayOfWeekIso } from "@/lib/training/date";
+import {
+  addDaysIso,
+  diffDaysIso,
+  getDayOfWeekIso,
+  getMondayOfWeekIso,
+} from "@/lib/training/date";
 import {
   adjustPaceForTropicalWeather,
   calculateVdot,
@@ -188,15 +193,19 @@ export function computeWeeklyVolumeSeries(options: {
       };
     }
 
-    // Group synced smartwatch activities into 8 trailing 7-day blocks ending on todayIso
+    // Group synced smartwatch activities into 8 calendar Monday–Sunday weeks (matching Strava)
+    const currentMonday = getMondayOfWeekIso(todayIso);
+    const oldestMonday = addDaysIso(currentMonday, -7 * 7);
     const bucketKm = new Array<number>(8).fill(0);
     for (const act of activities) {
       const actIso = act.startedAt.slice(0, 10);
-      const ageDays = diffDaysIso(actIso, todayIso);
-      if (ageDays < 0 || ageDays >= 56) continue;
-      const bucketFromEnd = Math.floor(ageDays / 7); // 0 = most recent 7 days
-      const idx = 7 - bucketFromEnd;
-      bucketKm[idx] = (bucketKm[idx] ?? 0) + act.distanceM / 1000;
+      if (actIso > todayIso) continue;
+      const daysSinceOldestMonday = diffDaysIso(oldestMonday, actIso);
+      if (daysSinceOldestMonday < 0) continue;
+      const idx = Math.floor(daysSinceOldestMonday / 7);
+      if (idx >= 0 && idx < 8) {
+        bucketKm[idx] = (bucketKm[idx] ?? 0) + act.distanceM / 1000;
+      }
     }
 
     const series: WeeklyVolumePoint[] = bucketKm.map((km, idx) => ({
@@ -225,6 +234,13 @@ export function computeWeeklyVolumeSeries(options: {
     .sort((a, b) => a.weekIndex - b.weekIndex)
     .slice(0, 12);
 
+  const completedSessionIds = new Set(
+    sessions.filter((s) => s.status === "completed").map((s) => s.id),
+  );
+  const basePlanMonday = sessions[0]
+    ? getMondayOfWeekIso(sessions[0].date)
+    : getMondayOfWeekIso(todayIso);
+
   const series: WeeklyVolumePoint[] = [];
   for (const w of orderedWeeks) {
     const weekSessions = sessions.filter((s) => s.planWeekId === w.id);
@@ -233,11 +249,29 @@ export function computeWeeklyVolumeSeries(options: {
       break;
     }
 
+    const weekMonday = weekSessions[0]
+      ? getMondayOfWeekIso(weekSessions[0].date)
+      : addDaysIso(basePlanMonday, (w.weekIndex - 1) * 7);
+    const weekSunday = addDaysIso(weekMonday, 6);
+
     let actualM = 0;
     for (const s of weekSessions) {
       if (!isRunningSessionType(s.type) || s.status !== "completed") continue;
       const log = logBySession.get(s.id);
       actualM += log?.actualDistanceM ?? s.plannedDistanceM ?? 0;
+    }
+    // Include synced watch runs within the same Monday–Sunday week (matching Strava)
+    for (const act of activities) {
+      if (
+        act.matchedSessionId &&
+        completedSessionIds.has(act.matchedSessionId)
+      ) {
+        continue;
+      }
+      const actIso = act.startedAt.slice(0, 10);
+      if (actIso >= weekMonday && actIso <= weekSunday) {
+        actualM += act.distanceM;
+      }
     }
 
     const plannedKm = Math.round(w.targetKm * 10) / 10;

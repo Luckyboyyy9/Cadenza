@@ -7,7 +7,7 @@ import type {
   SessionType,
   ValidationResult,
 } from "@/types/training";
-import { diffDaysIso } from "@/lib/training/date";
+import { diffDaysIso, getMondayOfWeekIso } from "@/lib/training/date";
 
 const RUNNING_TYPES = new Set<SessionType>([
   "easy",
@@ -107,8 +107,17 @@ export function validatePlan(
 
     // RULE 1: Weekly volume spike cap
     if (week.phase !== "taper" && !week.isCutback) {
-      const referenceKm =
-        prevWeek && !prevWeek.isCutback ? prevWeek.targetKm : lastNonCutbackKm;
+      const isPartialFirstWeek =
+        i === 1 && input.startDate > getMondayOfWeekIso(input.startDate);
+      const referenceKm = isPartialFirstWeek
+        ? Math.max(
+            prevWeek?.targetKm ?? 0,
+            lastNonCutbackKm ?? 0,
+            input.fitness.weeklyKm4w,
+          )
+        : prevWeek && !prevWeek.isCutback
+          ? prevWeek.targetKm
+          : lastNonCutbackKm;
 
       if (referenceKm !== null && referenceKm > 0) {
         const pctAllowed = referenceKm * (1 + maxIncreasePct) + 0.2;
@@ -124,7 +133,10 @@ export function validatePlan(
           });
         }
       }
-      lastNonCutbackKm = effectiveWeekKm;
+      lastNonCutbackKm =
+        i === 0 && input.startDate > getMondayOfWeekIso(input.startDate)
+          ? Math.max(effectiveWeekKm, input.fitness.weeklyKm4w)
+          : effectiveWeekKm;
     }
 
     // RULE 2: Cutback week required at least every 4 weeks (excluding taper)
