@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BentoCard } from "@/components/ui/bento-card";
 import { StickerChip } from "@/components/ui/sticker-chip";
@@ -9,25 +10,34 @@ import { BottomNav } from "@/components/ui/bottom-nav";
 import { Sheet } from "@/components/ui/sheet";
 import { Toaster, toast } from "@/components/ui/toast";
 
-export default function StyleguidePage() {
-  const [theme, setTheme] = React.useState<"light" | "dark">("light");
-  const [isSheetOpen, setSheetOpen] = React.useState(false);
+function subscribeTheme(callback: () => void) {
+  const observer = new MutationObserver(callback);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-theme"],
+  });
+  return () => observer.disconnect();
+}
 
-  React.useEffect(() => {
-    // Read current theme on mount
-    const currentTheme = document.documentElement.getAttribute("data-theme") as
-      "light" | "dark";
-    if (currentTheme) {
-      // Use queueMicrotask to defer the state update, avoiding synchronous setState during effect
-      queueMicrotask(() => {
-        setTheme(currentTheme);
-      });
-    }
-  }, []);
+function getThemeSnapshot(): "light" | "dark" {
+  const attr = document.documentElement.getAttribute("data-theme");
+  return attr === "dark" ? "dark" : "light";
+}
+
+function getServerThemeSnapshot(): "light" | "dark" {
+  return "light";
+}
+
+export default function StyleguidePage() {
+  const theme = React.useSyncExternalStore(
+    subscribeTheme,
+    getThemeSnapshot,
+    getServerThemeSnapshot,
+  );
+  const [isSheetOpen, setSheetOpen] = React.useState(false);
 
   const toggleTheme = () => {
     const newTheme = theme === "light" ? "dark" : "light";
-    setTheme(newTheme);
     document.documentElement.setAttribute("data-theme", newTheme);
     localStorage.setItem("theme", newTheme);
   };
@@ -36,41 +46,91 @@ export default function StyleguidePage() {
     <main className="min-h-screen pb-32">
       <Toaster />
 
-      <div className="mx-auto max-w-xl space-y-12 p-6">
-        <header className="flex items-center justify-between">
+      <div className="mx-auto max-w-xl space-y-10 px-4 py-6">
+        <header className="flex items-center justify-between gap-3">
           <div>
-            <h1 className="font-display text-2xl font-bold">Styleguide</h1>
-            <p className="mt-1 text-sm text-muted">Komponen Dasar & Token</p>
+            <div className="flex items-center gap-1.5">
+              <h1 className="font-display text-2xl font-bold">Styleguide</h1>
+              <span className="flex h-3.5 items-end gap-0.5" aria-hidden="true">
+                <span className="h-1.5 w-[3px] rounded-full bg-secondary" />
+                <span className="h-3.5 w-[3px] rounded-full bg-volt" />
+                <span className="h-2.5 w-[3px] rounded-full bg-secondary" />
+              </span>
+            </div>
+            <p className="mt-1 font-mono text-xs text-muted">
+              Palet 1B · Volt × Azure KORA
+            </p>
           </div>
-          <Button variant="ghost" size="sm" onClick={toggleTheme}>
-            Mode {theme === "light" ? "Gelap" : "Terang"}
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={toggleTheme}
+            className="shrink-0 gap-1.5 whitespace-nowrap"
+          >
+            {theme === "light" ? (
+              <Moon className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Sun className="h-4 w-4" aria-hidden="true" />
+            )}
+            <span>Mode {theme === "light" ? "Gelap" : "Terang"}</span>
           </Button>
         </header>
 
-        <section className="space-y-4">
-          <h2 className="border-b border-muted/20 pb-2 font-sans text-lg font-bold">
-            Tipografi (360px Test)
+        <section className="space-y-3">
+          <h2 className="border-b border-border pb-2 font-sans text-sm font-bold tracking-wider text-muted uppercase">
+            Hirarki Permukaan (KORA L0–L3)
           </h2>
-          <div className="max-w-[360px] space-y-4 border border-dashed border-danger/50 p-2">
-            <p className="mb-2 text-xs text-muted">Batas kontainer 360px:</p>
-            <h1 className="font-display text-4xl font-bold">5,00</h1>
-            <h2 className="font-display text-2xl font-bold">Lari Santai 5K</h2>
-            <h2 className="font-display text-2xl font-bold">
-              Pengembangan Mobilitas & Fleksibilitas
-            </h2>
-            <p className="font-sans text-base">
-              Ini adalah teks body dengan Plus Jakarta Sans. Mudah dibaca,
-              ramah, dan cocok untuk layar kecil.
-            </p>
-            <p className="font-mono text-sm text-muted">JETBRAINS MONO 12345</p>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-2xl border border-border bg-background p-4">
+              <span className="font-mono text-xs text-muted">L0 · Canvas</span>
+              <p className="mt-1 text-sm font-semibold">Background</p>
+            </div>
+            <div className="rounded-2xl border border-border bg-surface p-4">
+              <span className="font-mono text-xs text-muted">L1 · Card</span>
+              <p className="mt-1 text-sm font-semibold">Surface</p>
+            </div>
+            <div className="rounded-2xl border border-border bg-surface-2 p-4">
+              <span className="font-mono text-xs text-muted">L2 · Input</span>
+              <p className="mt-1 text-sm font-semibold">Surface-2</p>
+            </div>
+            <div className="rounded-2xl border border-border bg-surface-3 p-4">
+              <span className="font-mono text-xs text-muted">L3 · Active</span>
+              <p className="mt-1 text-sm font-semibold">Surface-3</p>
+            </div>
           </div>
         </section>
 
         <section className="space-y-4">
-          <h2 className="border-b border-muted/20 pb-2 font-sans text-lg font-bold">
-            Warna & Zona
+          <h2 className="border-b border-border pb-2 font-sans text-sm font-bold tracking-wider text-muted uppercase">
+            Tipografi (Uji 360px)
+          </h2>
+          <BentoCard className="max-w-[360px] space-y-3">
+            <p className="font-mono text-xs text-muted">
+              Batas kontainer 360px:
+            </p>
+            <h1 className="font-display text-4xl font-bold tabular-nums">
+              5,00
+            </h1>
+            <h2 className="font-display text-2xl font-bold">Lari Santai 5K</h2>
+            <h2 className="font-display text-2xl font-bold">
+              Pengembangan Mobilitas &amp; Fleksibilitas
+            </h2>
+            <p className="font-sans text-base leading-relaxed">
+              Teks antarmuka memakai Plus Jakarta Sans agar nyaman dibaca di
+              layar ponsel pada cahaya pagi maupun malam.
+            </p>
+            <p className="font-mono text-sm text-muted tabular-nums">
+              5:05–5:15 /km · 48:00 · RPE 7/10
+            </p>
+          </BentoCard>
+        </section>
+
+        <section className="space-y-4">
+          <h2 className="border-b border-border pb-2 font-sans text-sm font-bold tracking-wider text-muted uppercase">
+            Zona Latihan &amp; Chip
           </h2>
           <div className="flex flex-wrap gap-2">
+            <StickerChip variant="volt">Build</StickerChip>
             <StickerChip variant="easy">Easy</StickerChip>
             <StickerChip variant="steady">Steady</StickerChip>
             <StickerChip variant="tempo">Tempo</StickerChip>
@@ -82,15 +142,15 @@ export default function StyleguidePage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="border-b border-muted/20 pb-2 font-sans text-lg font-bold">
-            Button & Interaksi
+          <h2 className="border-b border-border pb-2 font-sans text-sm font-bold tracking-wider text-muted uppercase">
+            Tombol &amp; Interaksi (Radius 12px)
           </h2>
-          <div className="flex flex-wrap gap-4">
+          <div className="flex flex-wrap gap-3">
             <Button variant="primary">Mulai Latihan</Button>
             <Button variant="secondary">Ubah Rencana</Button>
             <Button variant="danger">Akhiri</Button>
             <Button
-              variant="secondary"
+              variant="ghost"
               onClick={() => toast("Latihan berhasil disimpan!")}
             >
               Test Toast
@@ -99,17 +159,20 @@ export default function StyleguidePage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="border-b border-muted/20 pb-2 font-sans text-lg font-bold">
+          <h2 className="border-b border-border pb-2 font-sans text-sm font-bold tracking-wider text-muted uppercase">
             Komponen Info
           </h2>
-          <BentoCard className="flex items-center justify-between">
+          <BentoCard
+            variant="accent"
+            className="flex items-center justify-between gap-4"
+          >
             <StatBlock label="Jarak" value="5,2" unit="km" />
             <StatBlock label="Durasi" value="32:15" />
           </BentoCard>
         </section>
 
         <section className="space-y-4">
-          <h2 className="border-b border-muted/20 pb-2 font-sans text-lg font-bold">
+          <h2 className="border-b border-border pb-2 font-sans text-sm font-bold tracking-wider text-muted uppercase">
             Sheet (Bottom Sheet)
           </h2>
           <Button variant="secondary" onClick={() => setSheetOpen(true)}>
@@ -122,9 +185,9 @@ export default function StyleguidePage() {
           >
             <div className="space-y-4">
               <h3 className="font-display text-xl font-bold">Pengaturan</h3>
-              <p className="text-muted">
-                Konten di dalam bottom sheet yang bisa di-swipe ke bawah untuk
-                menutup.
+              <p className="text-sm text-muted">
+                Konten di dalam bottom sheet yang bisa di-swipe ke bawah atau
+                ditutup dengan tombol Escape.
               </p>
               <Button
                 variant="primary"

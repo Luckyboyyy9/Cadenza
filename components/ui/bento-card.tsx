@@ -1,13 +1,31 @@
 import * as React from "react";
 
+export interface BentoCardProps extends React.HTMLAttributes<HTMLDivElement> {
+  variant?: "default" | "raised" | "accent" | "inset";
+}
+
 export function BentoCard({
+  variant = "default",
   className = "",
   children,
   ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
+}: BentoCardProps) {
+  let variantStyles =
+    "border border-border bg-surface text-foreground shadow-[var(--shadow-card)]";
+
+  if (variant === "raised") {
+    variantStyles =
+      "border border-border bg-surface text-foreground shadow-[var(--shadow-elevated)]";
+  } else if (variant === "accent") {
+    variantStyles =
+      "border border-primary/50 bg-surface text-foreground shadow-[var(--shadow-card)]";
+  } else if (variant === "inset") {
+    variantStyles = "border border-border bg-surface-2 text-foreground";
+  }
+
   return (
     <div
-      className={`overflow-hidden rounded-3xl border border-muted/20 bg-surface p-6 shadow-sm ${className}`}
+      className={`overflow-hidden rounded-[20px] p-5 ${variantStyles} ${className}`}
       {...props}
     >
       {children}

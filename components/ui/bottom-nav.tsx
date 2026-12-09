@@ -12,10 +12,10 @@ export function BottomNav({ activePath = "/today" }: { activePath?: string }) {
 
   return (
     <nav
-      className="fixed right-0 bottom-0 left-0 z-50 border-t border-muted/20 bg-surface/90 pb-[env(safe-area-inset-bottom,24px)] backdrop-blur-xl"
+      className="fixed right-0 bottom-0 left-0 z-50 border-t border-border bg-surface/92 pb-[env(safe-area-inset-bottom,16px)] backdrop-blur-md"
       aria-label="Navigasi Utama"
     >
-      <div className="flex h-16 items-center justify-around px-4">
+      <div className="mx-auto grid h-16 max-w-xl grid-cols-4 items-center gap-1 px-3">
         {items.map((item) => {
           const isActive = activePath === item.path;
           const Icon = item.icon;
@@ -23,20 +23,15 @@ export function BottomNav({ activePath = "/today" }: { activePath?: string }) {
             <Link
               key={item.path}
               href={item.path}
-              className={`flex min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-full px-3 py-1 transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:outline-none ${
+              className={`flex min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:outline-none ${
                 isActive
-                  ? "border border-ink/20 bg-primary text-ink shadow-sm"
-                  : "text-muted hover:text-foreground"
+                  ? "bg-primary text-on-primary shadow-sm"
+                  : "text-muted hover:bg-surface-2 hover:text-foreground"
               }`}
               aria-current={isActive ? "page" : undefined}
             >
-              <Icon
-                className="h-6 w-6"
-                strokeWidth={isActive ? 2.5 : 2}
-                /* Use Ink border for primary filled icon in light mode via specific CSS if it were filled, 
-                   but these are stroke icons. For strict adherence, we just use currentColor. */
-              />
-              <span className="font-sans text-[10px] font-medium">
+              <Icon className="h-5 w-5" strokeWidth={isActive ? 2.25 : 2} />
+              <span className="font-sans text-[10px] font-semibold">
                 {item.label}
               </span>
             </Link>

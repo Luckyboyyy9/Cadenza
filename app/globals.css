@@ -7,23 +7,40 @@
   --font-sans: var(--font-sans), "sans-serif";
   --font-mono: var(--font-mono), "monospace";
 
+  /* Surface hierarchy (KORA Level 0 - Level 3) */
   --color-background: var(--background);
   --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+
+  /* Text */
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-ink: var(--ink);
 
+  /* Brand & Semantic Actions (1B: Volt x Azure KORA) */
   --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
   --color-secondary: var(--secondary);
+  --color-on-secondary: var(--on-secondary);
+  --color-volt: var(--volt);
   --color-highlight: var(--highlight);
   --color-aqua: var(--aqua);
+  --color-aqua-strong: var(--aqua-strong);
   --color-tangerine: var(--tangerine);
 
+  /* Status */
   --color-success: var(--success);
+  --color-success-strong: var(--success-strong);
   --color-warning: var(--warning);
+  --color-warning-strong: var(--warning-strong);
   --color-danger: var(--danger);
+  --color-on-danger: var(--on-danger);
   --color-info: var(--info);
 
+  /* Training Zones */
   --color-zone-easy: var(--zone-easy);
   --color-zone-easy-strong: var(--zone-easy-strong);
   --color-zone-steady: var(--zone-steady);
@@ -34,15 +51,19 @@
   --color-zone-hard-strong: var(--zone-hard-strong);
   --color-zone-strength: var(--zone-strength);
   --color-zone-strength-strong: var(--zone-strength-strong);
+  --color-zone-strength-fg: var(--zone-strength-fg);
   --color-zone-mobility: var(--zone-mobility);
   --color-zone-mobility-strong: var(--zone-mobility-strong);
   --color-zone-rest: var(--zone-rest);
   --color-zone-rest-strong: var(--zone-rest-strong);
 
+  /* KORA Radius Discipline */
   --radius-sm: 0.5rem;
-  --radius-md: 1.5rem;
-  --radius-lg: 2rem;
-  --radius-xl: 3rem;
+  --radius-btn: 0.75rem;
+  --radius-md: 1rem;
+  --radius-card: 1.25rem;
+  --radius-lg: 1.5rem;
+  --radius-xl: 2rem;
   --radius-full: 9999px;
 }
 
@@ -59,75 +80,114 @@
 }
 
 :root {
-  /* Layout */
+  color-scheme: light;
   --safe-area-inset-bottom: env(safe-area-inset-bottom, 24px);
 
-  /* Light Theme Colors */
-  --background: #f7f3ff;
+  /* Light Mode — Crisp KORA Ice-Slate + Deep Ocean + Volt Beat */
+  --background: #f8fafc;
   --surface: #ffffff;
-  --foreground: #14102b;
-  --muted: #5e5a78;
-  --ink: #14102b;
+  --surface-2: #f1f5f9;
+  --surface-3: #e2e8f0;
+  --border: #e2e8f0;
+  --border-strong: #0f172a;
 
-  --primary: #c6ff3d; /* Volt */
-  --secondary: #6a45ff; /* Hyper Violet */
-  --highlight: #ff3d9a; /* Bubblegum */
+  --foreground: #0f172a;
+  --muted: #475569;
+  --ink: #0f172a;
+
+  --primary: #0369a1;
+  --on-primary: #ffffff;
+  --secondary: #0f766e;
+  --on-secondary: #ffffff;
+  --volt: #c6ff3d;
+  --highlight: #ff5caa;
   --aqua: #00b8c4;
+  --aqua-strong: #007a82;
   --tangerine: #f06a1a;
 
-  --success: #16a66b;
-  --warning: #e0a100;
-  --danger: #d1203a; /* Adjusted for better white text contrast */
-  --info: #2f6fde;
+  --success: #10b981;
+  --success-strong: #059669;
+  --warning: #f59e0b;
+  --warning-strong: #b45309;
+  --danger: #dc2626;
+  --on-danger: #ffffff;
+  --info: #0369a1;
 
-  /* Zones */
-  --zone-easy: #3ddc97;
-  --zone-easy-strong: #0e8f58;
-  --zone-steady: #ffd84d;
-  --zone-steady-strong: #a67c00;
-  --zone-tempo: #ff8a3d;
-  --zone-tempo-strong: #c85a0a;
-  --zone-hard: #ff4d6d;
-  --zone-hard-strong: #d9203f;
-  --zone-strength: #7b5cff;
-  --zone-strength-strong: #6a45ff;
-  --zone-mobility: #2de2e6;
-  --zone-mobility-strong: #008c97;
-  --zone-rest: #8b88a6;
-  --zone-rest-strong: #6e6b88;
+  /* Zones (Light: base for chip+Ink, strong for non-text charts >= 3:1) */
+  --zone-easy: #34d399;
+  --zone-easy-strong: #059669;
+  --zone-steady: #fbbf24;
+  --zone-steady-strong: #b45309;
+  --zone-tempo: #fb923c;
+  --zone-tempo-strong: #c2410c;
+  --zone-hard: #fb7185;
+  --zone-hard-strong: #dc2626;
+  --zone-strength: #0369a1;
+  --zone-strength-strong: #0369a1;
+  --zone-strength-fg: #ffffff;
+  --zone-mobility: #22d3ee;
+  --zone-mobility-strong: #0e7490;
+  --zone-rest: #94a3b8;
+  --zone-rest-strong: #475569;
+
+  --shadow-card: 0 10px 28px rgba(15, 23, 42, 0.05);
+  --shadow-elevated: 0 16px 36px rgba(15, 23, 42, 0.08);
 }
 
 [data-theme="dark"] {
-  --background: #0b0b12;
-  --surface: #14141f;
-  --foreground: #f5f3ff;
-  --muted: #a6a3bd;
-  --ink: #10130a;
+  color-scheme: dark;
+
+  /* Dark Mode — KORA True OLED Pitch Black + Electric Volt + Electric Cyan */
+  --background: #000000;
+  --surface: #0d0d11;
+  --surface-2: #141419;
+  --surface-3: #1c1c24;
+  --border: #232530;
+  --border-strong: #3b3e52;
+
+  --foreground: #ededed;
+  --muted: #94a3b8;
+  --ink: #060804;
 
   --primary: #c6ff3d;
-  --secondary: #7654ff; /* Adjusted for better white text contrast */
+  --on-primary: #060804;
+  --secondary: #00d1ff;
+  --on-secondary: #060804;
+  --volt: #c6ff3d;
   --highlight: #ff5caa;
-  --aqua: #2de2e6;
+  --aqua: #00d1ff;
+  --aqua-strong: #00d1ff;
   --tangerine: #ff8a3d;
 
-  --success: #3ddc97;
-  --warning: #ffc940;
-  --danger: #ff5470;
-  --info: #4da3ff;
+  --success: #10b981;
+  --success-strong: #10b981;
+  --warning: #f59e0b;
+  --warning-strong: #f59e0b;
+  --danger: #dc2626;
+  --on-danger: #ffffff;
+  --info: #00d1ff;
 
-  /* Zones (No strong variants needed in dark mode, fallback to base) */
-  --zone-easy: #3ddc97;
-  --zone-easy-strong: #3ddc97;
-  --zone-steady: #ffc940;
-  --zone-steady-strong: #ffc940;
-  --zone-tempo: #ff8a3d;
-  --zone-tempo-strong: #ff8a3d;
-  --zone-hard: #ff5470;
-  --zone-hard-strong: #ff5470;
-  --zone-strength: #7654ff;
-  --zone-strength-strong: #7654ff;
-  --zone-mobility: #2de2e6;
-  --zone-mobility-strong: #2de2e6;
-  --zone-rest: #a6a3bd;
-  --zone-rest-strong: #a6a3bd;
+  /* Zones (Dark: high luminance on OLED black) */
+  --zone-easy: #10b981;
+  --zone-easy-strong: #10b981;
+  --zone-steady: #fbbf24;
+  --zone-steady-strong: #fbbf24;
+  --zone-tempo: #fb923c;
+  --zone-tempo-strong: #fb923c;
+  --zone-hard: #fb7185;
+  --zone-hard-strong: #fb7185;
+  --zone-strength: #00d1ff;
+  --zone-strength-strong: #00d1ff;
+  --zone-strength-fg: #060804;
+  --zone-mobility: #38bdf8;
+  --zone-mobility-strong: #38bdf8;
+  --zone-rest: #94a3b8;
+  --zone-rest-strong: #94a3b8;
+
+  --shadow-card: 0 16px 36px rgba(0, 0, 0, 0.65);
+  --shadow-elevated: 0 20px 48px rgba(0, 0, 0, 0.8);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }

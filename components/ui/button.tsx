@@ -11,23 +11,23 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref,
   ) => {
     const baseStyles =
-      "inline-flex items-center justify-center rounded-full font-sans font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-primary disabled:opacity-50 disabled:pointer-events-none";
+      "inline-flex cursor-pointer items-center justify-center rounded-xl font-sans font-semibold transition-all duration-150 active:translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50";
 
-    // Min touch target 44px achieved by default size (h-12 = 48px)
-    let sizeStyles = "h-12 px-6 py-2 text-md";
-    if (size === "sm") sizeStyles = "h-11 px-4 text-sm"; // 44px min
-    if (size === "lg") sizeStyles = "h-14 px-8 text-lg";
+    // Min touch target >= 44px across all sizes
+    let sizeStyles = "min-h-[48px] px-5 py-2.5 text-sm";
+    if (size === "sm") sizeStyles = "min-h-[44px] px-4 py-2 text-xs";
+    if (size === "lg") sizeStyles = "min-h-[52px] px-6 py-3 text-base";
 
     let variantStyles = "";
     if (variant === "primary") {
-      variantStyles =
-        "bg-primary text-ink hover:bg-primary/90 shadow-sm border border-ink/10";
+      variantStyles = "bg-primary text-on-primary hover:opacity-92 shadow-sm";
     } else if (variant === "secondary") {
-      variantStyles = "bg-secondary text-white hover:bg-secondary/90 shadow-sm";
+      variantStyles =
+        "border border-border-strong/25 bg-surface-2 text-foreground hover:bg-surface-3";
     } else if (variant === "danger") {
-      variantStyles = "bg-danger text-white hover:bg-danger/90 shadow-sm";
+      variantStyles = "bg-danger text-on-danger hover:opacity-92 shadow-sm";
     } else if (variant === "ghost") {
-      variantStyles = "hover:bg-muted/10 text-foreground";
+      variantStyles = "bg-transparent text-foreground hover:bg-surface-2";
     }
 
     return (

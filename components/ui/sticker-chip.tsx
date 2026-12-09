@@ -9,6 +9,7 @@ interface StickerChipProps extends React.HTMLAttributes<HTMLDivElement> {
     | "strength"
     | "mobility"
     | "rest"
+    | "volt"
     | "default";
 }
 
@@ -18,24 +19,23 @@ export function StickerChip({
   children,
   ...props
 }: StickerChipProps) {
-  // Zone labels: background is base zone color, text is ink (except strength = white).
-  // Default variant uses surface with primary border.
-  let colorStyles = "bg-surface text-ink border border-primary";
+  let colorStyles = "border-border bg-surface-2 text-foreground";
 
-  if (variant === "easy") colorStyles = "bg-zone-easy text-ink border-ink/20";
+  if (variant === "easy") colorStyles = "border-ink/15 bg-zone-easy text-ink";
   if (variant === "steady")
-    colorStyles = "bg-zone-steady text-ink border-ink/20";
-  if (variant === "tempo") colorStyles = "bg-zone-tempo text-ink border-ink/20";
-  if (variant === "hard") colorStyles = "bg-zone-hard text-ink border-ink/20";
+    colorStyles = "border-ink/15 bg-zone-steady text-ink";
+  if (variant === "tempo") colorStyles = "border-ink/15 bg-zone-tempo text-ink";
+  if (variant === "hard") colorStyles = "border-ink/15 bg-zone-hard text-ink";
   if (variant === "strength")
-    colorStyles = "bg-zone-strength text-white border-white/20";
+    colorStyles = "border-ink/15 bg-zone-strength text-zone-strength-fg";
   if (variant === "mobility")
-    colorStyles = "bg-zone-mobility text-ink border-ink/20";
-  if (variant === "rest") colorStyles = "bg-zone-rest text-ink border-ink/20";
+    colorStyles = "border-ink/15 bg-zone-mobility text-ink";
+  if (variant === "rest") colorStyles = "border-ink/15 bg-zone-rest text-ink";
+  if (variant === "volt") colorStyles = "border-ink/20 bg-volt text-ink";
 
   return (
     <div
-      className={`inline-flex items-center justify-center rounded-full border px-4 py-1.5 font-mono text-sm font-semibold tracking-wider uppercase shadow-sm ${colorStyles} ${className}`}
+      className={`inline-flex items-center justify-center rounded-md border px-2.5 py-1 font-mono text-xs font-bold tracking-wider uppercase ${colorStyles} ${className}`}
       {...props}
     >
       {children}

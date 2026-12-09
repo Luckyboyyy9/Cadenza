@@ -10,14 +10,16 @@ export function Toaster() {
       offset={{ bottom: 96 }}
       mobileOffset={{ bottom: 96 }}
       toastOptions={{
+        unstyled: true,
         classNames: {
           toast:
-            "group bg-surface border border-muted/20 text-foreground font-sans shadow-lg rounded-2xl flex items-center p-4 min-h-[44px]",
-          title: "font-semibold text-sm",
-          description: "text-muted text-sm",
+            "group flex w-full min-h-[48px] items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-foreground font-sans shadow-[var(--shadow-elevated)]",
+          title: "font-semibold text-sm text-foreground",
+          description: "text-muted text-xs",
           actionButton:
-            "bg-primary text-ink px-4 py-2 rounded-full font-semibold",
-          cancelButton: "bg-muted/10 text-foreground px-4 py-2 rounded-full",
+            "ml-auto rounded-xl bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary",
+          cancelButton:
+            "rounded-xl bg-surface-2 px-3 py-1.5 text-xs font-semibold text-foreground",
         },
       }}
     />

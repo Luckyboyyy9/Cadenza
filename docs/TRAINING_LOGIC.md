@@ -41,12 +41,12 @@ Level menentukan volume awal, volume puncak, dan jenis sesi yang boleh dipakai.
 
 Mundur dari `raceDate`. Contoh pembagian (dapat disesuaikan panjang total):
 
-| Fase  | Porsi                                            | Fokus                                                        |
-| ----- | ------------------------------------------------ | ------------------------------------------------------------ |
-| Base  | ~35–40%                                          | Volume aerobik, long run bertahap, strides, fondasi strength |
-| Build | ~35–40%                                          | Tempo, interval, long run progresif                          |
-| Peak  | ~15%                                             | Spesifik lomba, volume tertinggi                             |
-| Taper | 1–3 minggu (5K/10K: 1–1,5; HM: 2; Marathon: 2–3) | Volume turun bertahap, intensitas dipertahankan, kesegaran   |
+| Fase  | Porsi                                            | Fokus & Distribusi Intensitas (TID)                                                                                     |
+| ----- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| Base  | ~35–40%                                          | Volume aerobik, long run bertahap, strides, fondasi strength — pola **Pyramidal** (~80% Easy Z1, ~15% Z2, ≤5% Z3)       |
+| Build | ~35–40%                                          | Tempo/Threshold, interval, long run progresif — pola **Pyramidal** (tetap ≥75–80% volume Easy)                          |
+| Peak  | ~15%                                             | Spesifik lomba, volume puncak — 5K/10K bergeser ke **Polarized** (~80% Z1, ~5–8% Z2, ~12–15% Z3); HM/FM tetap Pyramidal |
+| Taper | 1–3 minggu (5K/10K: 1–1,5; HM: 2; Marathon: 2–3) | Penurunan volume **eksponensial 41–60%** (Mujika & Padilla), intensitas & frekuensi (maks turun 20%) dipertahankan      |
 
 Panjang rencana minimum: 5K = 6 minggu, 10K = 8 minggu, HM = 10 minggu, Marathon = 14 minggu (pemula: 16–20). Jika waktu ke lomba lebih pendek, beri peringatan dan buat rencana "aman" (bukan menjejalkan beban).
 
@@ -57,9 +57,10 @@ Tanpa `raceDate`: buat blok 8–12 minggu dengan tujuan peningkatan kebugaran at
 - Volume awal = min(rata-rata 4 minggu terakhir, batas level) — jangan mulai di atas kapasitas saat ini.
 - Kenaikan mingguan maksimum: **konservatif 5–7%, normal 8–10%, agresif ≤ 12%** dari minggu sebelumnya. (Untuk volume rendah < 20 km, kenaikan absolut ≤ 3 km/minggu.)
 - **Minggu pemulihan (cutback)** setiap 3–4 minggu: volume turun 20–30%.
-- Long run ≤ 30–35% volume mingguan dan ≤ batas durasi (mis. 2,5 jam) kecuali marathon.
-- Long run terpanjang: 5K ≈ 8–10 km, 10K ≈ 12–16 km, HM ≈ 18–21 km, Marathon ≈ 30–32 km.
-- Sesi kualitas (tempo/interval): total ≤ 20–25% volume mingguan; ≤ 10% waktu di intensitas tinggi.
+- **Single-Session Distance Spike (Frandsen & Nielsen, _BJSM_ 2025):** Tidak ada satu sesi lari pun yang jaraknya melampaui **110% dari lari terpanjang dalam 30 hari terakhir** (lonjakan > 10% pada satu sesi terbukti meningkatkan risiko cedera _overuse_ sebesar +64% pada kohort 5.205 pelari). Untuk pemula bervolume sangat rendah (< 4 km), gunakan progres berbasis durasi run/walk.
+- Long run ≤ 30–35% volume mingguan dan ≤ batas durasi (mis. 2,5 jam untuk non-marathon; maks 3–3,5 jam untuk marathon pelari rekreasional).
+- Long run terpanjang: 5K ≈ 8–10 km, 10K ≈ 12–16 km, HM ≈ 18–21 km, Marathon ≈ 28–32 km.
+- Sesi kualitas (tempo/interval): total ≤ 20–25% volume mingguan; ≤ 10–15% waktu di intensitas tinggi (≥ 75–80% total volume di zona Easy).
 
 ## 5. Distribusi sesi mingguan (contoh)
 
@@ -80,7 +81,10 @@ Strength 1–2x/minggu (di hari lari easy, atau hari terpisah) dan mobility 1–
 2. Bila tidak ada: estimasi dari target waktu (dengan batas kewajaran) atau dari tes 20–30 menit / 1 mil.
 3. Bila tidak ada data sama sekali: gunakan **RPE** dan "talk test" sampai ada data (setelah 2–3 minggu, kalibrasi dari aktivitas Strava).
 
-Prediksi lomba (cadangan): Riegel `T2 = T1 × (D2/D1)^1.06` (beri rentang, bukan angka tunggal).
+Prediksi lomba:
+
+- **≤ Half Marathon (5K/10K/HM):** Gunakan Riegel `T2 = T1 × (D2/D1)^1.06` (tampilkan sebagai rentang ±2–3%, bukan angka tunggal).
+- **Full Marathon (42,2K):** Karena Riegel `1.06` dan tabel VDOT standar cenderung terlalu optimistis 10–20+ menit untuk pelari rekreasional (Vickers & Vertosick, 2016), terapkan **koreksi volume mingguan** (eksponen konservatif `1.08–1.12` saat rata-rata volume < 50 km/minggu) dan tampilkan rentang realistis.
 
 ### 6.2 Zona (ringkas)
 
@@ -94,9 +98,19 @@ Prediksi lomba (cadangan): Riegel `T2 = T1 × (D2/D1)^1.06` (beri rentang, bukan
 
 Zona detak jantung hanya opsional (butuh HRmax/HR ambang yang valid); default memakai pace + RPE.
 
-### 6.3 Koreksi lingkungan (fase v0.3)
+### 6.3 Koreksi iklim tropis (panas & lembap — inti untuk pelari Indonesia)
 
-Panas dan lembap (iklim tropis) memperlambat pace. Sediakan opsi koreksi pace berdasarkan suhu/kelembapan atau "lari berdasarkan RPE" saat cuaca panas. Sarankan lari pagi/sore, hidrasi, dan pelonggaran target di hari sangat panas.
+Panas dan kelembapan tinggi (iklim tropis Indonesia: umumnya suhu 26–32°C, _dew point_ 22–26°C) menghambat penguapan keringat dan memicu _cardiac drift_. Gunakan metrik praktis `Temp (°F) + Dew Point (°F)`:
+
+| `Temp(°F) + DewPoint(°F)` | Perlambatan pace disarankan | Panduan eksekusi                                                  |
+| ------------------------- | --------------------------- | ----------------------------------------------------------------- |
+| ≤ 120                     | 0–2%                        | Ikuti target pace normal                                          |
+| 121–140                   | 2–5%                        | Longgarkan pace Easy & Tempo                                      |
+| 141–150                   | 5–7%                        | Prioritaskan RPE/HR daripada pace                                 |
+| 151–160                   | 7–9,5%                      | Pecah Tempo kontinu jadi _cruise intervals_                       |
+| ≥ 161                     | 10–15%+                     | Peringatan panas; sarankan lari pagi/malam, hidrasi, dan mode RPE |
+
+Pelari yang sudah teraklimatisasi panas (2–3 minggu) memakai batas bawah tabel; paparan matahari langsung (WBGT tinggi) memakai batas atas. Sediakan toggle "Mode Cuaca Panas (utamakan RPE)" di detail sesi.
 
 ## 7. Template sesi (contoh)
 
@@ -106,7 +120,7 @@ Panas dan lembap (iklim tropis) memperlambat pace. Sediakan opsi koreksi pace be
 - **Long run:** easy; opsional akhir progresif atau blok marathon-pace untuk level menengah/lanjut.
 - **Run/walk (pemula):** mis. minggu 1: 8×(1 mnt lari / 2 mnt jalan), naik bertahap hingga lari kontinu 20–30 mnt.
 - **Hill/strides:** 6–8×20–30 dtk tanjakan, jalan turun pemulihan.
-- **Strength (30–40 mnt):** squat/goblet, lunge/split squat, single-leg RDL, step-up, hip thrust/glute bridge, calf raise, plank/dead bug/side plank. 2–3 set × 6–12 reps, progres bertahap.
+- **Strength & Plyometrics (30–40 mnt, 1–2×/minggu):** Terbukti meningkatkan _running economy_ 2–8% (Blagrove 2018; Llanos-Lagos 2024). Kombinasikan beban terkontrol/berat (squat/goblet, split squat, single-leg RDL, step-up, hip thrust, calf raise — efektif untuk kecepatan tinggi) dengan pliometrik ringan sesuai level (pogo hops, skipping, single-leg hops — efektif untuk efisiensi langkah pada kecepatan rendah–sedang) + core (plank/dead bug/side plank). 2–3 set × 6–12 reps, progres bertahap.
 - **Mobility/yoga/pilates (10–30 mnt):** hip flexor, hamstring, calf, thoracic, core pilates, stabilitas panggul.
 
 ## 8. Aturan keselamatan (validator wajib)
@@ -122,14 +136,15 @@ Panas dan lembap (iklim tropis) memperlambat pace. Sediakan opsi koreksi pace be
 7. Pemula mendapat interval berat sebelum minggu ke-5 atau tanpa fondasi.
 8. Lari di hari yang tidak tersedia, atau durasi melebihi `maxMinutesByDay`.
 9. Sesi strength berat di H-1 sebelum sesi kualitas/long run, atau di hari yang sama dengan sesi keras (kecuali gerakan ringan).
-10. Taper kurang dari minimum, atau volume minggu lomba > minggu sebelumnya.
+10. Taper kurang dari minimum, penurunan volume taper tidak progresif, atau volume minggu lomba > minggu sebelumnya.
 11. Pace target di luar rentang kewajaran fisiologis untuk pengguna (mis. > 10% lebih cepat dari estimasi saat ini tanpa progres).
+12. **Lonjakan jarak sesi tunggal (Single-Session Spike):** Jarak satu sesi lari melebihi **110%** dari lari terpanjang dalam 30 hari terakhir (kecuali pemula pada fase run/walk dengan jarak < 4 km yang memakai progres durasi).
 
 Validator mengembalikan daftar pelanggaran; generator memperbaiki otomatis (turunkan volume, geser sesi) dan menjalankan ulang. Semua aturan dicakup unit test.
 
 ## 9. Aturan adaptasi
 
-Evaluasi mingguan (dan setelah tiap sesi) memakai: kepatuhan (% jarak/durasi terlaksana), RPE vs yang diharapkan, tren pace di zona easy, dan kesan pengguna (feeling).
+Evaluasi mingguan (dan setelah tiap sesi) memakai: kepatuhan (% jarak/durasi terlaksana), **sRPE** (`durasi menit × RPE`), **TRIMP** (jika data HR jam tangan tersedia), **Aerobic Decoupling / Cardiac Drift (`Pa:Hr`)** pada lari steady ≥ 45 mnt (`< 5%` = fondasi baik; `> 8–10%` = sinyal kelelahan/dehidrasi/kurang base), deteksi lonjakan sesi tunggal (> 10% vs 30 hari terakhir), tren pace di zona easy, dan kesan pengguna (feeling).
 
 | Kondisi                                              | Tindakan                                                                       |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------ |

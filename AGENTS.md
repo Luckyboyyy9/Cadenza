@@ -38,6 +38,7 @@ Bila ada konflik antar dokumen: PRD > TRAINING_LOGIC > ARCHITECTURE > DESIGN.md 
 - Gunakan **hanya** token dari `DESIGN.md` (CSS variables/Tailwind theme). Jangan menambah warna/font/radius baru.
 - Mobile-first, uji di lebar 360 px dan 430 px, lalu desktop.
 - Aksesibilitas: label, fokus terlihat, target sentuh ≥ 44 px, kontras AA.
+- **Tanpa emoticon/emoji (seperti KORA):** Jangan gunakan emoji di UI, pesan coach, toast, atau placeholder. Selalu gunakan ikon Lucide.
 - Hindari anti-pola di bagian 9 `DESIGN.md`.
 
 ### Aturan Stitch MCP
@@ -55,11 +56,12 @@ Bila ada konflik antar dokumen: PRD > TRAINING_LOGIC > ARCHITECTURE > DESIGN.md 
 - Verifikasi tanda tangan/token webhook.
 - Jangan menyimpan atau mencatat (log) token atau data kesehatan mentah di konsol.
 
-## 6. Aturan khusus mesin latihan
+## 6. Aturan khusus mesin latihan & kepatuhan data
 
 - Semua rencana dan adaptasi **harus** melewati `validatePlan()` sebelum disimpan atau ditampilkan.
 - LLM tidak boleh menentukan jarak, durasi, atau pace. LLM hanya menulis teks penjelasan berdasarkan data terstruktur.
-- Setiap aturan di `TRAINING_LOGIC.md` bagian 8 punya minimal satu unit test (kasus lolos dan gagal).
+- **Compliance Firewall Strava API:** Data aktivitas yang berasal dari Strava (`provider = 'strava'`) **dilarang** dikirim ke prompt LLM/AI (termasuk _inference-only_ atau RAG). Data Strava hanya boleh diproses oleh mesin deterministik (`/lib/training`) dan ditampilkan kepada pemilik akunnya.
+- Setiap aturan di `TRAINING_LOGIC.md` bagian 8 (12 aturan keselamatan) punya minimal satu unit test (kasus lolos dan gagal).
 - Jangan menghapus atau melonggarkan aturan keselamatan demi "membuat tes lolos".
 
 ## 7. Pengujian & definisi selesai
@@ -95,6 +97,16 @@ Untuk fitur PWA: jalankan audit Lighthouse dan laporkan skornya.
 ```
 
 Proyek Stitch: Cadenza, ID 15753568771127320977
+
+## 10. Active Agent Skills (`.agents/skills/`)
+
+Gunakan skill yang relevan di `.agents/skills/` sebelum mengerjakan tugas pada domain terkait:
+
+- **Database, Migrasi & RLS (Prompt 0.3+):** `supabase-postgres-best-practices` (plus skill resmi `supabase`) — wajib `(SELECT auth.uid()) = user_id`, `TO authenticated`, `WITH CHECK`, indeks berawalan `user_id`, dan audit `get_advisors`.
+- **Mesin Latihan & Kontrak TS (Fase 1+):** `typescript-strict-contracts`, `superpowers-systematic-debugging`, `incremental-implementation`, `code-review-and-quality`.
+- **UI, Mobile & Aksesibilitas (Fase 2 & 6):** `vercel-react-best-practices`, `frontend-ui-engineering`, `emil-design-eng`, `taste-design`, `mobile-responsive`, `responsive-craft`, `accessibility-engineering`, `performance-optimization`, `webapp-testing`, serta suite `antislop` (`antislop`, `antislop-ui`, `antislop-copywriting`, `antislop-layoutmobile`, `antislop-code`).
+- **Keamanan, Auth, Webhook & LLM (Prompt 0.3, Fase 4 & 5):** `security-and-hardening`, `sharp-edges` (dan `threat-model` global).
+- **Ilustrasi Gerakan Strength/Mobility (Fase 5.1):** `create-svg-illustrations`.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

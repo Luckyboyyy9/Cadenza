@@ -21,10 +21,11 @@ Catatan: ini rekomendasi. Jika ingin alternatif (mis. SvelteKit, Firebase), perb
 ## 2. Prinsip arsitektur
 
 1. **Mesin latihan deterministik, LLM sebagai penjelas.** Struktur rencana, volume, dan pace dihitung kode (`/lib/training`). LLM hanya menulis penjelasan/saran dari data terstruktur dan tidak boleh mengubah angka tanpa lewat validator.
-2. **Validator wajib.** Setiap rencana (dibuat atau diadaptasi) melewati `validatePlan()` yang menegakkan aturan keselamatan di `TRAINING_LOGIC.md`.
-3. **Offline-first untuk membaca.** Rencana 14 hari ke depan di-cache; penulisan offline masuk antrean dan disinkronkan.
-4. **Integrasi idempoten.** Sync Strava aman diulang; identitas aktivitas memakai `(provider, external_id)` unik.
-5. **Rahasia hanya di server.** Token OAuth, kunci LLM, dan service role tidak pernah sampai ke klien.
+2. **Validator wajib (12 aturan keselamatan).** Setiap rencana (dibuat atau diadaptasi) melewati `validatePlan()` yang menegakkan 12 aturan keselamatan di `TRAINING_LOGIC.md` (termasuk _Single-Session Distance Spike ≤ 10%_).
+3. **Compliance Firewall Strava API.** Sesuai kebijakan Strava API Agreement (Nov 2024–2026), data aktivitas dari `provider = 'strava'` **dilarang** dikirim ke model AI/LLM (termasuk _inference-only prompt_ atau RAG) dan hanya boleh ditampilkan kepada pengguna pemiliknya. Data Strava hanya diolah oleh mesin deterministik (`/lib/training`). Jalur impor file `.fit/.gpx/.tcx` (Garmin, COROS, Polar, Suunto, Apple Watch) diposisikan sebagai jalur kelas satu sejajar Strava.
+4. **Offline-first untuk membaca.** Rencana 14 hari ke depan di-cache; penulisan offline masuk antrean dan disinkronkan.
+5. **Integrasi idempoten.** Sync Strava & impor file aman diulang; identitas aktivitas memakai `(provider, external_id)` unik.
+6. **Rahasia hanya di server.** Token OAuth, kunci LLM, dan service role tidak pernah sampai ke klien.
 
 ## 3. Struktur folder
 
@@ -36,21 +37,31 @@ Catatan: ini rekomendasi. Jika ingin alternatif (mis. SvelteKit, Firebase), perb
   (app)/plan/[sessionId]
   (app)/progress
   (app)/profile
+  auth/callback
+  auth/signout
   onboarding/
   api/
     strava/callback
     strava/webhook
     cron/daily-adapt
     coach/explain
-/components        # UI (mengikuti design.md)
+/components        # ui/, auth/, training/, layout/ (mengikuti DESIGN.md)
+/hooks             # React Query & custom hooks (pola modular KORA)
+/stores            # Zustand stores: tema, preferensi, offline (pola KORA)
+/services          # Klien API & query terstruktur (pola KORA)
+/types             # Kontrak tipe domain (pola KORA)
+/utils             # Format pace/jarak, tanggal WIB, error handler (pola KORA)
 /lib
-  training/        # generator, zones, adapt, validate  (murni, tanpa I/O)
+  training/        # generator, zones, adapt, validate (murni, tanpa I/O)
+  auth/            # sanitasi redirect, masking email, skema auth
   integrations/    # strava, fit-parser
   llm/             # prompt + skema output
-  db/              # query, tipe
+  db/              # klien Supabase browser/server/proxy + database.types.ts
   pwa/             # helper cache/sync
+/scripts           # verify_all.sh (gerbang otomatis ala KORA), verify_rls.sql
 /supabase/migrations
 /tests
+/.agents/skills
 ```
 
 ## 4. Model data (ringkas)
@@ -89,7 +100,7 @@ integrations(id, user_id, provider, external_user_id, access_token_enc,
 adaptations(id, plan_id, created_at, reason, before jsonb, after jsonb, accepted bool null)
 ```
 
-Semua tabel berisi data pengguna memakai **RLS**: `user_id = auth.uid()`. Token disimpan terenkripsi (mis. pgsodium/vault atau enkripsi aplikasi).
+Semua tabel berisi data pengguna wajib memakai **RLS** dengan pola `TO authenticated` dan InitPlan `((SELECT auth.uid()) = user_id)` (baik `USING` maupun `WITH CHECK` untuk `UPDATE`), serta indeks berawalan `user_id`. Katalog bersama (`exercises`) mengizinkan `SELECT TO authenticated` tanpa akses tulis dari klien. Token disimpan terenkripsi (mis. pgsodium/vault atau enkripsi aplikasi). Pengembangan & audit RLS dijalankan pada proyek **Supabase Cloud (dev)** melalui Supabase MCP + file migrasi di `/supabase/migrations` (tanpa kewajiban Docker lokal).
 
 ## 5. Alur utama
 
@@ -103,14 +114,14 @@ Semua tabel berisi data pengguna memakai **RLS**: `user_id = auth.uid()`. Token 
 
 ## 6. Integrasi jam tangan & platform
 
-| Platform                 | Jalur realistis                  | Catatan                                                                                                                                                                     |
-| ------------------------ | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Strava**               | OAuth + webhook (API publik)     | Jalur utama MVP. Garmin, Coros, Apple Watch, dan Fitbit biasanya bisa menyinkronkan ke Strava. Periksa Strava API Agreement terkini (batas penggunaan data, AI, rate limit) |
-| **File .fit/.gpx/.tcx**  | Unggah manual + parser           | Cadangan universal, tanpa persetujuan partner                                                                                                                               |
-| **Garmin**               | Garmin Connect Developer Program | Perlu pendaftaran/persetujuan bisnis; tunda                                                                                                                                 |
-| **Coros**                | Program partner API              | Perlu persetujuan; tunda                                                                                                                                                    |
-| **Fitbit**               | Fitbit Web API                   | Status API bertransisi; verifikasi dokumentasi terbaru sebelum membangun                                                                                                    |
-| **Apple Watch / Health** | HealthKit hanya untuk app native | Tidak bisa dari PWA; butuh app iOS pendamping (fase akhir)                                                                                                                  |
+| Platform                 | Jalur realistis                       | Catatan                                                                                                                                                                                                                 |
+| ------------------------ | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Strava**               | OAuth + webhook (API publik)          | Jalur sinkron otomatis MVP. **Patuhi Strava API Agreement (2024–2026):** dilarang mengirim data Strava ke LLM/AI (termasuk _inference-only_), hanya tampilkan ke pemilik akun, dan gunakan hanya di mesin deterministik |
+| **File .fit/.gpx/.tcx**  | Unggah langsung + parser (kelas satu) | Mendukung semua smartwatch (Garmin, COROS, Polar, Suunto, Apple Watch via HealthFit) dengan stream HR/cadence/elevasi lengkap; 100% milik pengguna dan bebas larangan AI Strava                                         |
+| **Garmin**               | Garmin Connect Developer Program      | Perlu pendaftaran/persetujuan bisnis; tunda                                                                                                                                                                             |
+| **Coros**                | Program partner API                   | Perlu persetujuan; tunda                                                                                                                                                                                                |
+| **Fitbit**               | Fitbit Web API                        | Status API bertransisi; verifikasi dokumentasi terbaru sebelum membangun                                                                                                                                                |
+| **Apple Watch / Health** | HealthKit hanya untuk app native      | Tidak bisa dari PWA; butuh app iOS pendamping (fase akhir)                                                                                                                                                              |
 
 Semua status di atas harus diverifikasi ulang saat fase integrasi karena kebijakan API bisa berubah.
 
@@ -125,7 +136,8 @@ Semua status di atas harus diverifikasi ulang saat fase integrasi karena kebijak
 
 ## 8. Integrasi LLM
 
-- Panggilan hanya dari server; batasi data yang dikirim (tanpa nama, koordinat GPS, atau data identitas).
+- Panggilan hanya dari server; batasi data yang dikirim (tanpa nama, koordinat GPS, data identitas, dan **tanpa data aktivitas yang bersumber dari `provider = 'strava'`**).
+- Payload `/api/coach/explain` hanya menggunakan struktur sesi rencana buatan Cadenza + input manual RPE/feeling pengguna (atau ringkasan agregat non-Strava).
 - Output berbentuk JSON terstruktur (Zod) untuk `purpose`, `coach_note`, `tips`; tolak jika tidak lolos skema.
 - Prompt menyertakan aturan: "Jangan mengubah angka jarak/pace/durasi. Jangan memberi diagnosis medis. Bahasa Indonesia, nada suportif."
 - Cache hasil per sesi agar biaya rendah; fallback teks templat bila LLM gagal.

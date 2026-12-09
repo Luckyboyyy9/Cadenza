@@ -1,13 +1,12 @@
-# Catatan Perubahan: Prompt 0.2
+# Catatan Perubahan: Prompt 0.2 & 0.3 (Palet 1B — Volt × Azure KORA)
 
-- **Tipografi**: Unbounded untuk judul pendek dan angka (bobot 700). Plus Jakarta Sans untuk elemen antarmuka. JetBrains Mono untuk metrik dan data.
-- **Warna & Kontras (Light Mode)**:
-  - Danger diubah dari `#E5344F` menjadi `#D1203A` agar teks putih memadai.
-  - Teks di atas warna Bubblegum, Success, Tangerine, Aqua, dan Warning selalu menggunakan **Ink**.
-  - Volt `#C6FF3D` tidak boleh dipakai sebagai _outline_ atau ikon penanda tunggal (kontras terlalu rendah); selalu pakai sebagai isi/fill yang dibatasi Ink.
-  - Grafik zona _non-teks_ memakai varian `--zone-*-strong`.
-- **Warna & Kontras (Dark Mode)**:
-  - Secondary (Hyper Violet) diubah dari `#7B5CFF` menjadi `#7654FF` agar teks putih lebih mudah dibaca.
+- **Arah Visual v0.3 (1B — Volt × Azure KORA):** Mengadopsi arsitektur permukaan bertingkat KORA Level 0–Level 3 (Dark Mode: OLED Black `#000000` → `#0D0D11` → `#141419` → `#1C1C24`; Light Mode: Crisp Cool Slate `#F8FAFC` → `#FFFFFF` → `#F1F5F9` → `#E2E8F0`) agar tampilan segar, bersih, dan bebas kesan template AI.
+- **Palet Utama & Aksen:**
+  - **Dark Mode:** Primary **Electric Volt (`#C6FF3D`, teks `#060804`)**, Secondary **Electric Cyan KORA (`#00D1FF`, teks `#060804`)**, Danger `#DC2626` (teks putih).
+  - **Light Mode:** Primary **Deep Ocean KORA (`#0369A1`, teks putih)**, Secondary **Deep Teal (`#0F766E`, teks putih)**, Danger `#DC2626` (teks putih), sedangkan **Volt (`#C6FF3D`)** dipakai khusus sebagai ketukan/badge berteks Ink `#0F172A` (tidak pernah dipakai sebagai teks di latar putih).
+- **Disiplin Radius KORA:** Tombol & input `12 px` (`rounded-xl`), kartu `20 px` (`rounded-[20px]`), badge/chip kompak `rounded-md` / `rounded-full`.
+- **Tanpa Emoticon/Emoji:** Seluruh UI dan pesan coach hanya memakai ikon Lucide.
+- **Tipografi:** Unbounded untuk judul pendek dan angka hero (bobot 700), Plus Jakarta Sans untuk antarmuka, JetBrains Mono (`tabular-nums`) untuk pace/jarak/durasi.
 
 # DESIGN.md — Design System Cadenza (Edisi Gen Z)
 
@@ -168,8 +167,7 @@ Judul display: `line-height 1.05`, `letter-spacing -0.02em`. Body: `line-height 
 
 ### 2.8 Ikon & ilustrasi
 
-- Ikon: Lucide, stroke 2, ukuran 20/24, sudut membulat. Jangan memakai emoji sebagai ikon UI.
-- Emoji boleh **hanya** dalam konten hangat (pesan coach, badge, kartu share), maksimum 1–2 per pesan.
+- Ikon: Lucide, stroke 2, ukuran 20/24, sudut membulat. **Dilarang memakai emoticon/emoji** di seluruh antarmuka maupun konten UI (termasuk pesan coach, badge, dan kartu share) — gunakan ikon Lucide saja agar konsisten dan aksesibel.
 - Ilustrasi latihan: bentuk figur sederhana berbidang warna (flat) memakai warna zona; konsisten satu gaya.
 - Maskot opsional: karakter kecil (mis. sepatu/kilat) untuk empty state dan perayaan. Tidak wajib di MVP.
 
@@ -188,7 +186,7 @@ Judul display: `line-height 1.05`, `letter-spacing -0.02em`. Body: `line-height 
 | **IntensityBar**     | Profil sesi horizontal, warna per zona, bentuk batang membulat                                                          |
 | **StepList**         | Langkah sesi dengan garis waktu vertikal berwarna zona                                                                  |
 | **ProgressRing**     | Cincin tebal dengan ujung membulat; gradien Volt→Aqua                                                                   |
-| **CoachBubble**      | Balon obrolan dengan avatar Coach (Violet), maksimum 3 kalimat, boleh 1 emoji                                           |
+| **CoachBubble**      | Balon obrolan dengan avatar/ikon Coach (Violet), maksimum 3 kalimat, tanpa emoji                                        |
 | **RecapCard**        | Kartu 9:16 untuk dibagikan (lihat bagian 5)                                                                             |
 | **BottomNav**        | 4 tab (Hari Ini, Rencana, Progres, Kamu); tab aktif berupa pil Volt dengan label; ikon + label                          |
 | **Sheet**            | Bottom sheet radius `xl`, handle jelas, swipe untuk menutup                                                             |

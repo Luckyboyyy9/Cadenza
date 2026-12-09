@@ -81,7 +81,7 @@ Fase awal: pengguna tunggal (pembuat aplikasi), didesain agar bisa multi-user.
 - FR-9: Menghasilkan rencana berperiode (base → build → peak → taper) mundur dari tanggal lomba, atau rencana N minggu jika tanpa tanggal.
 - FR-10: Tipe sesi: easy, long run, tempo, interval, hill/strides, recovery, race, cross-training, strength, mobility, rest.
 - FR-11: Setiap sesi memiliki: tujuan, durasi/jarak, struktur langkah, target pace/HR/RPE, alasan singkat ("mengapa sesi ini").
-- FR-12: Aturan keselamatan wajib (lihat `TRAINING_LOGIC.md`): batas kenaikan volume, minggu pemulihan, minimal 1 hari libur, tidak ada dua sesi keras berturut-turut.
+- FR-12: Aturan keselamatan wajib (lihat `TRAINING_LOGIC.md`): 12 aturan termasuk batas kenaikan volume mingguan, batas lonjakan jarak sesi tunggal (≤ 10% vs lari terpanjang 30 hari terakhir), minggu pemulihan, minimal 1 hari libur, tidak ada dua sesi keras berturut-turut, dan koreksi cuaca panas/lembap (mode RPE tropis).
 - FR-13: Rencana dapat divalidasi oleh fungsi deterministik; jika melanggar aturan, generator gagal dan memperbaiki, bukan mengirim ke pengguna.
 
 ### 7.4 Kalender & sesi
@@ -99,8 +99,8 @@ Fase awal: pengguna tunggal (pembuat aplikasi), didesain agar bisa multi-user.
 
 ### 7.6 Integrasi
 
-- FR-21: Strava OAuth; sinkronisasi aktivitas lari lewat webhook + backfill; cocokkan otomatis ke sesi terencana berdasarkan tanggal dan tipe.
-- FR-22: Impor manual file .fit / .gpx / .tcx sebagai cadangan untuk jam tangan lain.
+- FR-21: Strava OAuth; sinkronisasi aktivitas lari lewat webhook + backfill; cocokkan otomatis ke sesi terencana secara deterministik (data Strava dilarang dikirim ke LLM dan hanya ditampilkan ke pemilik akun).
+- FR-22: Impor langsung file `.fit` / `.gpx` / `.tcx` sebagai jalur kelas satu untuk semua smartwatch (Garmin, COROS, Polar, Suunto, Apple Watch) dengan ekstraksi jarak, durasi, HR, cadence, dan elevasi.
 - FR-23: (Later) Sambungan langsung Garmin, Coros, Fitbit; Apple Watch/Apple Health lewat aplikasi native.
 
 ### 7.7 Strength & mobility
@@ -139,16 +139,16 @@ Fase awal: pengguna tunggal (pembuat aplikasi), didesain agar bisa multi-user.
 
 ## 10. Risiko & pertanyaan terbuka
 
-| #   | Risiko / pertanyaan                                                                                   | Mitigasi / tindakan                                                                                                                                 |
-| --- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R1  | API Garmin, Coros butuh persetujuan partner; Apple Health tidak bisa diakses dari web                 | Mulai dari Strava + impor file; native/partner di fase akhir                                                                                        |
-| R2  | Syarat API Strava membatasi penggunaan data (termasuk untuk AI dan tampilan ke pengguna lain)         | Baca ulang Strava API Agreement sebelum kirim data ke LLM; proses data milik pengguna sendiri, minimalkan data yang dikirim, dan verifikasi terbaru |
-| R3  | LLM salah memberi saran latihan                                                                       | LLM hanya menjelaskan dan menyarankan; angka beban dibuat mesin aturan + validator                                                                  |
-| R4  | Cedera pengguna                                                                                       | Disclaimer, PAR-Q, aturan konservatif, rekomendasi ke tenaga medis                                                                                  |
-| R5  | Fitbit Web API sedang bertransisi                                                                     | Verifikasi status API terbaru saat masuk fase integrasi                                                                                             |
-| Q1  | Nama produk: Cadenza (dipilih). Ketersediaan domain, app store, sosmed, dan merek dagang sudah dicek? | Cek sebelum branding final                                                                                                                          |
-| Q2  | Apakah akan dipublikasikan atau untuk pribadi?                                                        | Menentukan kebutuhan legal, billing, dan skala                                                                                                      |
-| Q3  | Penyedia LLM (Gemini / Claude) dan anggaran biaya?                                                    | Tentukan sebelum fase v0.2                                                                                                                          |
+| #   | Risiko / pertanyaan                                                                                                                                               | Mitigasi / tindakan                                                                                                                                                                                                                                    |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| R1  | API Garmin, Coros butuh persetujuan partner; Apple Health tidak bisa diakses dari web                                                                             | Mulai dari Strava + impor file; native/partner di fase akhir                                                                                                                                                                                           |
+| R2  | Strava API Agreement (Nov 2024–2026) melarang penggunaan data Strava di model AI/LLM (termasuk _inference-only_/RAG) dan membatasi tampilan hanya ke pemilik data | Terapkan _Compliance Firewall_: data `provider = 'strava'` hanya diolah oleh mesin deterministik (`/lib/training`) & UI pemilik; payload LLM hanya menerima sesi rencana Cadenza + RPE/feeling manual; jadikan impor `.fit/.gpx/.tcx` jalur kelas satu |
+| R3  | LLM salah memberi saran latihan                                                                                                                                   | LLM hanya menjelaskan dan menyarankan; angka beban dibuat mesin aturan + validator                                                                                                                                                                     |
+| R4  | Cedera pengguna                                                                                                                                                   | Disclaimer, PAR-Q, aturan konservatif, rekomendasi ke tenaga medis                                                                                                                                                                                     |
+| R5  | Fitbit Web API sedang bertransisi                                                                                                                                 | Verifikasi status API terbaru saat masuk fase integrasi                                                                                                                                                                                                |
+| Q1  | Nama produk: Cadenza (dipilih). Ketersediaan domain, app store, sosmed, dan merek dagang sudah dicek?                                                             | Cek sebelum branding final                                                                                                                                                                                                                             |
+| Q2  | Apakah akan dipublikasikan atau untuk pribadi?                                                                                                                    | Menentukan kebutuhan legal, billing, dan skala                                                                                                                                                                                                         |
+| Q3  | Penyedia LLM (Gemini / Claude) dan anggaran biaya?                                                                                                                | Tentukan sebelum fase v0.2                                                                                                                                                                                                                             |
 
 ---
 

@@ -32,14 +32,12 @@ function contrast(hex1: string, hex2: string): number {
   return (brightest + 0.05) / (darkest + 0.05);
 }
 
-// Will be populated dynamically from globals.css
-const tokens: Record<string, Record<string, string>> = {
+const tokens: Record<"light" | "dark", Record<string, string>> = {
   light: {},
   dark: {},
 };
 
 function parseCssVariables(cssContent: string) {
-  // Extract :root block
   const rootMatch = cssContent.match(/:root\s*{([^}]+)}/);
   if (rootMatch) {
     const vars = rootMatch[1].matchAll(
@@ -50,7 +48,6 @@ function parseCssVariables(cssContent: string) {
     }
   }
 
-  // Extract [data-theme="dark"] block
   const darkMatch = cssContent.match(/\[data-theme="dark"\]\s*{([^}]+)}/);
   if (darkMatch) {
     const vars = darkMatch[1].matchAll(
@@ -62,7 +59,7 @@ function parseCssVariables(cssContent: string) {
   }
 }
 
-describe("Design System Contrast (WCAG 2.1 AA)", () => {
+describe("Design System Contrast (1B Volt x Azure KORA — WCAG 2.1 AA)", () => {
   beforeAll(() => {
     const cssPath = path.resolve(__dirname, "../app/globals.css");
     const cssContent = fs.readFileSync(cssPath, "utf-8");
@@ -70,24 +67,45 @@ describe("Design System Contrast (WCAG 2.1 AA)", () => {
   });
 
   describe("Light Mode Contrasts", () => {
-    it("Main text passes 4.5:1 on background", () => {
+    it("Foreground text passes 4.5:1 on background, surface, and surface-2", () => {
       expect(
-        contrast(tokens.light.ink, tokens.light.background),
+        contrast(tokens.light.foreground, tokens.light.background),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrast(tokens.light.foreground, tokens.light.surface),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrast(tokens.light.foreground, tokens.light["surface-2"]),
       ).toBeGreaterThanOrEqual(4.5);
     });
 
-    it("Muted text passes 4.5:1 on background and surface", () => {
+    it("Muted text passes 4.5:1 on background, surface, and surface-2", () => {
       expect(
         contrast(tokens.light.muted, tokens.light.background),
       ).toBeGreaterThanOrEqual(4.5);
       expect(
         contrast(tokens.light.muted, tokens.light.surface),
       ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrast(tokens.light.muted, tokens.light["surface-2"]),
+      ).toBeGreaterThanOrEqual(4.5);
     });
 
-    it("Ink text passes 4.5:1 on primary, secondary, and highlight colors", () => {
+    it("Primary, secondary, and danger buttons pass 4.5:1 with semantic foreground tokens", () => {
       expect(
-        contrast(tokens.light.ink, tokens.light.primary),
+        contrast(tokens.light["on-primary"], tokens.light.primary),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrast(tokens.light["on-secondary"], tokens.light.secondary),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrast(tokens.light["on-danger"], tokens.light.danger),
+      ).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it("Ink text passes 4.5:1 on volt, highlight, success, tangerine, aqua, and warning", () => {
+      expect(
+        contrast(tokens.light.ink, tokens.light.volt),
       ).toBeGreaterThanOrEqual(4.5);
       expect(
         contrast(tokens.light.ink, tokens.light.highlight),
@@ -106,17 +124,15 @@ describe("Design System Contrast (WCAG 2.1 AA)", () => {
       ).toBeGreaterThanOrEqual(4.5);
     });
 
-    it("White text passes 4.5:1 on danger and secondary (violet)", () => {
-      expect(contrast("#FFFFFF", tokens.light.danger)).toBeGreaterThanOrEqual(
-        4.5,
-      );
+    it("Zone chips pass 4.5:1 and strong variants pass 3.0:1 on background", () => {
       expect(
-        contrast("#FFFFFF", tokens.light.secondary),
+        contrast(
+          tokens.light["zone-strength-fg"],
+          tokens.light["zone-strength"],
+        ),
       ).toBeGreaterThanOrEqual(4.5);
-    });
 
-    it("Strong variants pass 3.0:1 on background for non-text graphics", () => {
-      const targets = [
+      const nonTextStrong = [
         tokens.light["zone-easy-strong"],
         tokens.light["zone-steady-strong"],
         tokens.light["zone-tempo-strong"],
@@ -124,40 +140,72 @@ describe("Design System Contrast (WCAG 2.1 AA)", () => {
         tokens.light["zone-strength-strong"],
         tokens.light["zone-mobility-strong"],
         tokens.light["zone-rest-strong"],
-        // Custom strong variables for light mode warning/aqua
-        // We added these to CSS if they are needed, wait, did I add aqua-strong to CSS?
-        // I need to check if I added aqua-strong to globals.css. If not, I shouldn't test it.
-        // Actually, the user asked to compute it and add it. I didn't add it to CSS yet! I need to add them!
+        tokens.light["aqua-strong"],
+        tokens.light["warning-strong"],
+        tokens.light["success-strong"],
       ];
 
-      for (const color of targets) {
-        if (color) {
-          // Only test if defined
-          expect(
-            contrast(color, tokens.light.background),
-          ).toBeGreaterThanOrEqual(3.0);
-        }
+      for (const color of nonTextStrong) {
+        expect(color).toBeTruthy();
+        expect(contrast(color, tokens.light.background)).toBeGreaterThanOrEqual(
+          3.0,
+        );
       }
     });
   });
 
   describe("Dark Mode Contrasts", () => {
-    it("Main text passes 4.5:1 on background", () => {
+    it("Foreground and muted text pass 4.5:1 on OLED background, surface, and surface-2", () => {
       expect(
         contrast(tokens.dark.foreground, tokens.dark.background),
       ).toBeGreaterThanOrEqual(4.5);
-    });
-
-    it("Ink text passes 4.5:1 on volt", () => {
       expect(
-        contrast(tokens.dark.ink, tokens.dark.primary),
+        contrast(tokens.dark.foreground, tokens.dark.surface),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrast(tokens.dark.muted, tokens.dark.background),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrast(tokens.dark.muted, tokens.dark.surface),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrast(tokens.dark.muted, tokens.dark["surface-2"]),
       ).toBeGreaterThanOrEqual(4.5);
     });
 
-    it("White text passes 4.5:1 on violet (updated to #7654FF)", () => {
-      expect(contrast("#FFFFFF", tokens.dark.secondary)).toBeGreaterThanOrEqual(
-        4.5,
-      );
+    it("Primary (Volt), secondary (Cyan), and danger buttons pass 4.5:1", () => {
+      expect(
+        contrast(tokens.dark["on-primary"], tokens.dark.primary),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrast(tokens.dark["on-secondary"], tokens.dark.secondary),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrast(tokens.dark["on-danger"], tokens.dark.danger),
+      ).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it("Zone colors pass 3.0:1 on OLED dark background and 4.5:1 with label foreground", () => {
+      expect(
+        contrast(tokens.dark["zone-strength-fg"], tokens.dark["zone-strength"]),
+      ).toBeGreaterThanOrEqual(4.5);
+
+      const darkZones = [
+        tokens.dark["zone-easy"],
+        tokens.dark["zone-steady"],
+        tokens.dark["zone-tempo"],
+        tokens.dark["zone-hard"],
+        tokens.dark["zone-strength"],
+        tokens.dark["zone-mobility"],
+        tokens.dark["zone-rest"],
+      ];
+
+      for (const color of darkZones) {
+        expect(contrast(color, tokens.dark.background)).toBeGreaterThanOrEqual(
+          3.0,
+        );
+        expect(contrast(tokens.dark.ink, color)).toBeGreaterThanOrEqual(4.5);
+      }
     });
   });
 });
