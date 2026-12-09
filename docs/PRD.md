@@ -1,391 +1,203 @@
 # PRD — Cadenza: AI Running Coach PWA
 
-> Versi 0.2 · Dokumen ini adalah sumber kebenaran produk (diperbarui sesuai implementasi aktif v0.1–v0.3). Agent (Antigravity) wajib membaca file ini + `AGENTS.md` sebelum mengerjakan tugas apa pun.
+> Versi 0.3 · Sumber kebenaran produk (diperbarui sesuai kondisi implementasi aktif dan hasil audit produk). Agent wajib membaca file ini + [AGENTS.md](file:///Users/luckyboy/Downloads/Pace/AGENTS.md) + [DESIGN.md](file:///Users/luckyboy/Downloads/Pace/DESIGN.md) sebelum mengerjakan tugas.
 
-## 1. Ringkasan
+---
 
-Cadenza adalah website sekaligus Progressive Web App (PWA) yang berperan sebagai pelatih lari pribadi. Pengguna memasukkan level kebugaran, jadwal mingguan, dan target (mis. 10K sub-55 menit, half marathon), lalu aplikasi menyusun rencana latihan terpersonalisasi, menyesuaikannya berdasarkan aktivitas yang benar-benar dilakukan, dan memberi saran harian.
+## 1. Ringkasan & Keputusan Produk
 
-Referensi produk: Runna (rencana adaptif, integrasi jam tangan, strength & mobility).
+Cadenza adalah website sekaligus Progressive Web App (PWA) yang berperan sebagai **pelatih lari pribadi** berbahasa Indonesia. Pengguna memasukkan level kebugaran, jadwal mingguan, dan target jarak/lomba, lalu mesin latihan deterministik menyusun jadwal terperiode yang aman dari cedera, menyesuaikannya saat kondisi berubah, dan memantau progres dari jam tangan atau catatan manual.
+
+### Keputusan Strategis (Menjawab Pertanyaan Terbuka)
+
+| Keputusan                                | Ketetapan Aktif                                                                                                                       | Dampak Teknis & Prioritas                                                                                                                    |
+| :--------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Q1 · Nama Produk**                     | **Cadenza**                                                                                                                           | Domain/merek dagang resmi dicek terpisah sebelum pembukaan ke publik.                                                                        |
+| **Q2 · Target Awal (Pribadi vs Publik)** | **Pribadi lebih dulu (single-owner production)**, dengan fondasi arsitektur siap multi-user (Supabase Auth + RLS + kepatuhan UU PDP). | Fokus pada keandalan jam tangan Garmin/Intervals.icu, keamanan beban pribadi, dan kejelasan UI daripada fitur sosial/komunitas atau billing. |
+| **Q3 · Penyedia & Anggaran LLM**         | **Google Gemini (`gemini-2.5-flash` opsional via server env)** + **fallback template deterministik lokal (`Rp 0/bulan`)**.            | Penjelasan per sesi di-cache (`coach_notes`) tanpa PII/GPS. Batas biaya maksimal **Rp 15.000/bulan** (~`≤ Rp 5.000/pengguna/bulan`).         |
+
+---
 
 ## 2. Masalah
 
-1. Rencana lari generik (PDF/template) tidak menyesuaikan jadwal dan kondisi nyata pelari.
-2. Pelari pemula–menengah sering cedera atau burnout karena menambah beban terlalu cepat.
-3. Data dari jam tangan dan Strava banyak, tapi tidak diterjemahkan menjadi keputusan latihan.
-4. Latihan kekuatan dan mobilitas sering diabaikan karena tidak terintegrasi dengan rencana lari.
-
-## 3. Target pengguna
-
-| Persona             | Deskripsi                               | Kebutuhan utama                                                |
-| ------------------- | --------------------------------------- | -------------------------------------------------------------- |
-| **Pemula (Rani)**   | Baru mulai lari, ingin finish 5K/10K    | Bimbingan bertahap, run/walk, aman dari cedera                 |
-| **Menengah (Budi)** | Lari rutin 3–4x/minggu, ingin PB 10K/HM | Pace zone akurat, sesi kualitas (tempo, interval), adaptasi    |
-| **Sibuk (Dewi)**    | Pekerja dengan jadwal padat             | Jadwal fleksibel, sesi bisa dipindah, rencana tetap masuk akal |
-
-Fase awal: pengguna tunggal (pembuat aplikasi), didesain agar bisa multi-user.
-
-## 4. Tujuan & non-tujuan
-
-**Tujuan (MVP)**
-
-- G1. Onboarding < 3 menit menghasilkan rencana latihan lengkap sampai hari lomba.
-- G2. Rencana beradaptasi otomatis saat sesi terlewat atau beban aktual berbeda dari rencana.
-- G3. Sinkronisasi aktivitas & zona detak jantung otomatis dari smartwatch (Garmin, COROS, Polar, Suunto, dll.) melalui integrasi gratis Intervals.icu + impor file `.fit`/`.gpx`/`.tcx` (serta Strava OAuth opsional).
-- G4. Dapat di-install sebagai PWA dan berguna secara offline (lihat rencana hari ini).
-
-**Non-tujuan (MVP)**
-
-- Bukan aplikasi pelacak GPS realtime saat lari (pakai jam tangan/aplikasi lain).
-- Bukan pengganti dokter/fisioterapis; tidak memberi diagnosis medis.
-- Belum ada fitur sosial, komunitas, atau pembayaran.
-- Belum ada aplikasi native (iOS/Android).
-
-## 5. Cakupan per fase
-
-| Fase           | Isi                                                                                                                                                                                                                                                                                                                                                    |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **MVP (v0.1)** | Auth, onboarding 5 langkah (target, level, jadwal, ritme & zona detak jantung, ringkasan), generator rencana (5K/10K/HM/Marathon), kalender 7 hari, detail sesi, log manual, zona pace & detak jantung smartwatch, sync Intervals.icu & Strava (opsional) + impor `.fit`/`.gpx`/`.tcx`, PWA install + offline dasar, dark/light mode, Bahasa Indonesia |
-| **v0.2**       | Adaptasi rencana otomatis, pustaka strength & mobility dengan ilustrasi gerak manusia & timer latihan, reminder push & popup aktivitas baru dari jam tangan, ringkasan coach berbahasa manusia awam (LLM)                                                                                                                                              |
-| **v0.3**       | Analitik progres lengkap (kebugaran/kelelahan/kesiapan, rasio beban mingguan, efisiensi detak jantung vs pace, prediksi lomba, VO2max), mode analitik tanpa rencana dari riwayat jam 180 hari, kalibrasi pace Easy dari HR aktual, koreksi cuaca panas/lembap, ekspor workout ke jam tangan via Intervals.icu                                          |
-| **Later**      | Partner API langsung Garmin/Coros/Fitbit, app native Apple Health/Watch, percakapan interaktif penuh dengan coach                                                                                                                                                                                                                                      |
-
-## 6. User stories utama
-
-- Sebagai pelari, saya ingin memilih target (jarak, tanggal lomba, target waktu) agar rencana mundur dari hari lomba.
-- Sebagai pelari, saya ingin menentukan hari yang bisa dipakai dan durasi maksimum agar jadwal cocok dengan pekerjaan saya.
-- Sebagai pelari, saya ingin melihat sesi hari ini beserta tujuan, struktur (warm-up, main set, cool-down), dan pace target.
-- Sebagai pelari, saya ingin memindahkan atau melewati sesi dan rencana menyesuaikan sisa minggu.
-- Sebagai pelari, saya ingin aktivitas dari Strava otomatis dicocokkan dengan sesi terencana.
-- Sebagai pelari, saya ingin ada sesi kekuatan dan mobilitas yang menyatu dengan jadwal lari.
-- Sebagai pelari, saya ingin dapat menginstal aplikasi ke layar utama dan membuka rencana tanpa internet.
-
-## 7. Kebutuhan fungsional
-
-### 7.1 Autentikasi & profil
-
-- FR-1: Login email magic link / Google. Data pengguna terisolasi (row-level security).
-- FR-2: Profil: nama, tanggal lahir (opsional), tinggi/berat (opsional), satuan (km/mi), zona waktu, bahasa, serta batas minimal jarak lari & long run opsional per akun (`min_run_distance_m`, `min_long_run_distance_m`).
-
-### 7.2 Onboarding
-
-- FR-3: Wizard bertahap 5 langkah: (1) target, (2) level saat ini, (3) jadwal, (4) ritme & zona detak jantung (mode Detak Jantung atau Pace, plus sinkronisasi/edit Z2–Z5 sesuai jam tangan), (5) ringkasan & konfirmasi.
-- FR-4: Input target: jarak (5K, 10K, 21K, 42K, custom), tanggal lomba (opsional), target waktu (opsional).
-- FR-5: Input level: volume lari 4 minggu terakhir (km/minggu), frekuensi, lari terpanjang terakhir, hasil lomba/tes terbaru (untuk menghitung pace zone), atau pengambilan otomatis dari riwayat jam tangan yang tersinkron.
-- FR-6: Input jadwal: hari tersedia, hari long run yang diinginkan, durasi maksimum per hari, hari yang wajib libur.
-- FR-7: Preferensi: jumlah hari lari per minggu, sertakan strength (ya/tidak), sertakan mobility/yoga/pilates (ya/tidak), toleransi risiko (konservatif/normal/agresif), dan target zona detak jantung jam tangan.
-- FR-8: Screening kesiapan sederhana (PAR-Q ringkas) dengan disclaimer non-medis; jawaban berisiko memunculkan saran konsultasi ke tenaga kesehatan sebelum melanjutkan.
-
-### 7.3 Generator rencana
-
-- FR-9: Menghasilkan rencana berperiode (base → build → peak → taper) mundur dari tanggal lomba, atau rencana N minggu jika tanpa tanggal; tetap menyertakan sesi kecepatan/kualitas terstruktur (tempo, interval VO2max, hill/strides) secara aman bahkan saat panduan utama berbasis detak jantung, serta menghormati batas minimal jarak lari/long run per akun jika diatur.
-- FR-10: Tipe sesi: easy, long run, tempo, interval, hill/strides, recovery, race, cross-training, strength, mobility, rest.
-- FR-11: Setiap sesi memiliki: tujuan, durasi/jarak, struktur langkah, target detak jantung (Z2–Z5)/pace terkalibrasi/RPE, dan alasan singkat ("mengapa sesi ini").
-- FR-12: Aturan keselamatan wajib (lihat `TRAINING_LOGIC.md`): 12 aturan termasuk batas kenaikan volume mingguan, batas lonjakan jarak sesi tunggal (≤ 10% vs lari terpanjang 30 hari terakhir), minggu pemulihan, minimal 1 hari libur, tidak ada dua sesi keras berturut-turut, dan koreksi cuaca panas/lembap (mode RPE tropis).
-- FR-13: Rencana dapat divalidasi oleh fungsi deterministik; jika melanggar aturan, generator gagal dan memperbaiki, bukan mengirim ke pengguna.
-
-### 7.4 Kalender, sesi & progres
-
-- FR-14: Tampilan minggu (agenda lengkap 7 hari termasuk hari istirahat) dan bulan di `/plan`; badge status (terjadwal, selesai, terlewat, dipindah).
-- FR-15: Detail sesi dengan langkah terstruktur dan kalibrasi zona detak jantung/pace, dapat dibuka offline.
-- FR-16: Pindah/lewati/tukar sesi; sistem menghitung ulang dampak pada minggu berjalan.
-- FR-17: Log manual sesi (jarak, durasi, RPE, catatan, perasaan).
-- FR-17b: Halaman `/progress` menampilkan analitik langsung dari riwayat jam tangan (kebugaran, kelelahan, kesiapan lomba, tren efisiensi detak jantung vs pace, zona detak jantung 180 hari) berbahasa Indonesia sehari-hari tanpa singkatan teknis yang membingungkan, dan tetap aktif meski pengguna belum membuat rencana latihan.
-
-### 7.5 Adaptasi
-
-- FR-18: Setelah tiap sesi/minggu, bandingkan rencana vs aktual (volume, pace, RPE) dan sesuaikan minggu berikutnya (naik, tahan, atau turun).
-- FR-19: Deteksi sinyal risiko (lonjakan volume, RPE tinggi berturut-turut, sesi terlewat banyak) dan sarankan penyesuaian.
-- FR-20: Setiap penyesuaian otomatis ditampilkan ke pengguna dengan alasan dan opsi membatalkan.
-
-### 7.6 Integrasi & notifikasi aktivitas
-
-- FR-21: Integrasi otomatis smartwatch gratis via **Intervals.icu** (Garmin Connect, COROS, Polar, Suunto, Wahoo, Amazfit, Huawei) dengan backfill riwayat 180 hari, pengambilan zona detak jantung aktual jam tangan (Z1–Z5, HR maks, HR istirahat, LTHR), sinkronisasi latar belakang + push notifikasi saat lari baru masuk, serta ekspor workout ke jam tangan.
-- FR-22: Impor langsung file `.fit` / `.gpx` / `.tcx` sebagai jalur kelas satu untuk semua smartwatch dengan ekstraksi jarak, durasi, HR, cadence, dan elevasi; serta Strava OAuth opsional dengan _Compliance Firewall_ (data Strava dilarang dikirim ke LLM dan hanya ditampilkan ke pemilik akun).
-- FR-23: (Later) Sambungan langsung API partner Garmin, COROS, Fitbit; Apple Watch/Apple Health lewat aplikasi native.
-
-### 7.7 Strength & mobility
-
-- FR-24: Pustaka latihan (nama, otot target, level, alat, durasi, instruksi, ilustrasi figur manusia/gerakan jelas + gambar studio, catatan keselamatan) tanpa gaya stickman dan tanpa emoticon.
-- FR-25: Sesi strength 1–2x/minggu berfokus pada lari (single-leg, glute, core, calf); mobility/yoga/pilates 10–30 menit.
-- FR-26: Sesi strength/mobility dipasangkan ke hari **Easy Run** yang aman (tidak bertabrakan dengan sesi keras atau H-1 sebelum sesi keras/long run) agar hari libur tetap menjadi pemulihan penuh.
-
-### 7.8 Coach & saran harian
-
-- FR-27: Kartu "Coach hari ini": ringkasan sesi, tips (hidrasi, warm-up, cuaca), dan bila perlu peringatan.
-- FR-28: Penjelasan bahasa natural dihasilkan LLM dari data terstruktur; LLM tidak boleh mengubah angka beban tanpa melalui validator (lihat `ARCHITECTURE.md`).
-
-### 7.9 PWA
-
-- FR-29: Web app manifest, ikon maskable, splash, `display: standalone`, tema warna.
-- FR-30: Service worker: precache app shell, cache rencana 14 hari ke depan, antrean sinkron untuk log offline.
-- FR-31: Web Push (v0.2) untuk pengingat sesi; prompt izin muncul setelah nilai terlihat, bukan di awal.
-
-## 8. Kebutuhan non-fungsional
-
-- **Performa:** LCP < 2,5 dtk di 4G; JS awal < 200 KB gz untuk halaman utama.
-- **Aksesibilitas:** WCAG 2.2 AA; kontras, fokus terlihat, target sentuh ≥ 44px, dukung reduced motion.
-- **Privasi:** data kesehatan dan lokasi bersifat sensitif; enkripsi in transit/at rest; ekspor dan hapus data atas permintaan; patuhi UU PDP Indonesia.
-- **Keamanan:** token integrasi disimpan terenkripsi di sisi server; tidak ada secret di klien; RLS di database.
-- **Lokalisasi & Bahasa:** Bahasa Indonesia default (ramah pelari awam, bebas singkatan membingungkan, bebas emoticon — gunakan ikon Lucide); format tanggal/angka lokal; satuan km default; single font family **Plus Jakarta Sans**.
-- **Keandalan:** sync idempoten, aman diulang; kegagalan integrasi tidak merusak rencana.
-
-## 9. Metrik keberhasilan
-
-- Aktivasi: % pengguna yang menyelesaikan onboarding dan mendapat rencana.
-- Konsistensi: % sesi terencana yang diselesaikan per minggu (target ≥ 70%).
-- Retensi: pengguna aktif minggu ke-4.
-- Keselamatan: proporsi rencana yang lolos validator tanpa perbaikan manual (target 100% setelah perbaikan otomatis).
-- Untuk fase pribadi: apakah rencana benar-benar dipakai dan dicapai sampai hari lomba.
-
-## 10. Risiko & pertanyaan terbuka
-
-| #   | Risiko / pertanyaan                                                                                                                                               | Mitigasi / tindakan                                                                                                                                                                                                                                    |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| R1  | API Garmin, Coros butuh persetujuan partner; Apple Health tidak bisa diakses dari web                                                                             | Mulai dari Strava + impor file; native/partner di fase akhir                                                                                                                                                                                           |
-| R2  | Strava API Agreement (Nov 2024–2026) melarang penggunaan data Strava di model AI/LLM (termasuk _inference-only_/RAG) dan membatasi tampilan hanya ke pemilik data | Terapkan _Compliance Firewall_: data `provider = 'strava'` hanya diolah oleh mesin deterministik (`/lib/training`) & UI pemilik; payload LLM hanya menerima sesi rencana Cadenza + RPE/feeling manual; jadikan impor `.fit/.gpx/.tcx` jalur kelas satu |
-| R3  | LLM salah memberi saran latihan                                                                                                                                   | LLM hanya menjelaskan dan menyarankan; angka beban dibuat mesin aturan + validator                                                                                                                                                                     |
-| R4  | Cedera pengguna                                                                                                                                                   | Disclaimer, PAR-Q, aturan konservatif, rekomendasi ke tenaga medis                                                                                                                                                                                     |
-| R5  | Fitbit Web API sedang bertransisi                                                                                                                                 | Verifikasi status API terbaru saat masuk fase integrasi                                                                                                                                                                                                |
-| Q1  | Nama produk: Cadenza (dipilih). Ketersediaan domain, app store, sosmed, dan merek dagang sudah dicek?                                                             | Cek sebelum branding final                                                                                                                                                                                                                             |
-| Q2  | Apakah akan dipublikasikan atau untuk pribadi?                                                                                                                    | Menentukan kebutuhan legal, billing, dan skala                                                                                                                                                                                                         |
-| Q3  | Penyedia LLM (Gemini / Claude) dan anggaran biaya?                                                                                                                | Tentukan sebelum fase v0.2                                                                                                                                                                                                                             |
+1. Rencana lari generik (PDF/template) tidak menyesuaikan jadwal harian, cuaca tropis, dan kondisi nyata pelari.
+2. Pelari sering cedera atau kelelahan berlebih karena menaikkan volume terlalu cepat atau lari santai terlalu kencang.
+3. Data smartwatch banyak terkumpul, tetapi jarang diterjemahkan menjadi zona latihan harian dan peringatan beban aman.
+4. Latihan kekuatan dan mobilitas sering terabaikan karena terpisah dari jadwal lari.
 
 ---
 
-name: Neo-Pop Athletic
-colors:
-surface: '#13131a'
-surface-dim: '#13131a'
-surface-bright: '#393841'
-surface-container-lowest: '#0e0e15'
-surface-container-low: '#1b1b22'
-surface-container: '#1f1f26'
-surface-container-high: '#2a2931'
-surface-container-highest: '#34343c'
-on-surface: '#e4e1ec'
-on-surface-variant: '#c3c9ae'
-inverse-surface: '#e4e1ec'
-inverse-on-surface: '#303038'
-outline: '#8d937b'
-outline-variant: '#434934'
-surface-tint: '#a2d801'
-primary: '#ffffff'
-on-primary: '#263500'
-primary-container: '#bdf532'
-on-primary-container: '#516e00'
-inverse-primary: '#4c6700'
-secondary: '#cabeff'
-on-secondary: '#30009a'
-secondary-container: '#4716cb'
-on-secondary-container: '#b8aaff'
-tertiary: '#ffffff'
-on-tertiary: '#64003a'
-tertiary-container: '#ffd9e5'
-on-tertiary-container: '#ba2174'
-error: '#ffb4ab'
-on-error: '#690005'
-error-container: '#93000a'
-on-error-container: '#ffdad6'
-primary-fixed: '#bdf532'
-primary-fixed-dim: '#a2d801'
-on-primary-fixed: '#141f00'
-on-primary-fixed-variant: '#384e00'
-secondary-fixed: '#e6deff'
-secondary-fixed-dim: '#cabeff'
-on-secondary-fixed: '#1c0062'
-on-secondary-fixed-variant: '#4716cb'
-tertiary-fixed: '#ffd9e5'
-tertiary-fixed-dim: '#ffb0ce'
-on-tertiary-fixed: '#3e0022'
-on-tertiary-fixed-variant: '#8c0053'
-background: '#13131a'
-on-background: '#e4e1ec'
-surface-variant: '#34343c'
-volt: '#C6FF3D'
-hyper-violet: '#7B5CFF'
-bubblegum: '#FF5CAA'
-aqua-pop: '#2DE2E6'
-tangerine: '#FF8A3D'
-midnight: '#0B0B12'
-surface-dark: '#14141F'
-surface-dark-2: '#1D1D2B'
-border-dark: '#2E2E42'
-lavender-mist: '#F7F3FF'
-ink: '#14102B'
-typography:
-display-hero:
-fontFamily: Plus Jakarta Sans
-fontSize: 48px
-fontWeight: '800'
-lineHeight: 52px
-letterSpacing: -0.03em
-display-hero-mobile:
-fontFamily: Plus Jakarta Sans
-fontSize: 36px
-fontWeight: '800'
-lineHeight: 40px
-letterSpacing: -0.02em
-headline-lg:
-fontFamily: Plus Jakarta Sans
-fontSize: 32px
-fontWeight: '700'
-lineHeight: 38px
-letterSpacing: -0.02em
-headline-md:
-fontFamily: Plus Jakarta Sans
-fontSize: 24px
-fontWeight: '700'
-lineHeight: 30px
-letterSpacing: -0.01em
-headline-sm:
-fontFamily: Plus Jakarta Sans
-fontSize: 20px
-fontWeight: '600'
-lineHeight: 26px
-title-md:
-fontFamily: Plus Jakarta Sans
-fontSize: 16px
-fontWeight: '600'
-lineHeight: 22px
-body-lg:
-fontFamily: Plus Jakarta Sans
-fontSize: 16px
-fontWeight: '400'
-lineHeight: 24px
-body-md:
-fontFamily: Plus Jakarta Sans
-fontSize: 14px
-fontWeight: '400'
-lineHeight: 20px
-body-sm:
-fontFamily: Plus Jakarta Sans
-fontSize: 12px
-fontWeight: '400'
-lineHeight: 16px
-metric-lg:
-fontFamily: JetBrains Mono
-fontSize: 40px
-fontWeight: '700'
-lineHeight: 44px
-letterSpacing: -0.04em
-metric-md:
-fontFamily: JetBrains Mono
-fontSize: 24px
-fontWeight: '700'
-lineHeight: 28px
-letterSpacing: -0.02em
-label-md:
-fontFamily: JetBrains Mono
-fontSize: 12px
-fontWeight: '500'
-lineHeight: 16px
-letterSpacing: 0.04em
-label-sm:
-fontFamily: JetBrains Mono
-fontSize: 10px
-fontWeight: '600'
-lineHeight: 12px
-letterSpacing: 0.06em
-rounded:
-sm: 0.5rem
-DEFAULT: 1rem
-md: 1.5rem
-lg: 2rem
-xl: 3rem
-full: 9999px
-spacing:
-gutter: 1rem
-gutter-sm: 0.75rem
-margin: 1.25rem
-margin-lg: 2rem
-space-xs: 0.25rem
-space-sm: 0.5rem
-space-md: 1rem
-space-lg: 1.5rem
-space-xl: 2rem
+## 3. Target Pengguna
+
+- **Utama (Fase Pribadi):** Pemilik aplikasi — pelari rutin yang memakai jam tangan Garmin/COROS/Polar atau catatan manual, menginginkan jadwal berbasis zona detak jantung & pace yang aman tanpa antarmuka yang membingungkan.
+- **Sekunder (Siap Multi-User Nanti):**
+  - **Pemula (Rani):** Baru mulai lari 5K/10K (termasuk jalur tanpa jam tangan berbasis Pace/Skala Usaha).
+  - **Menengah (Budi):** Ingin menjaga konsistensi dan memperbaiki waktu 10K/Half Marathon secara aman.
+  - **Sibuk (Dewi):** Jadwal kerja padat, butuh opsi pindah/tukar hari dan mode jeda saat sakit/sibuk.
+
 ---
 
-# design.md — Design System Pace (Edisi Gen Z)
+## 4. Glosarium & Kebijakan Bahasa UI
 
-> Versi 0.2. Menggantikan versi 0.1 (palet krem-oranye yang lebih tenang). Arah baru: **neo-pop athletic** — berani, playful, energik, tapi tetap terbaca dan aman dipakai.
->
-> Agent: token di bawah adalah satu-satunya sumber gaya. Jangan menambah warna, font, atau radius baru tanpa memperbarui file ini.
+Cadenza **dilarang** menampilkan singkatan teknis yang membingungkan tanpa penjelasan untuk pengguna awam, dan **dilarang** memakai emoticon/emoji (semua memakai ikon Lucide).
 
-## 1. Arah visual
+| Istilah di UI                                                                                    | Boleh Tampil / Wajib Diterjemahkan | Aturan Penulisan di UI Cadenza                                                                                           |
+| :----------------------------------------------------------------------------------------------- | :--------------------------------- | :----------------------------------------------------------------------------------------------------------------------- |
+| `Pace`, `Long Run`, `Easy Run` (`Lari Santai`), `Tempo`, `Interval`, `Half Marathon`, `Marathon` | **Boleh tampil langsung**          | Istilah lari standar; untuk sesi utama selalu dilengkapi badge teks Bahasa Indonesia (mis. `Lari Santai`, `Lari Tempo`). |
+| `Zona 1–5`, `denyut/menit`                                                                       | **Boleh tampil langsung**          | Jangan disingkat `bpm` atau `Z2` sendirian pada teks kartu utama; tulis `Zona 2` dan `denyut/menit`.                     |
+| `RPE`                                                                                            | **Terjemahkan**                    | Tulis **"Skala Usaha"** (`1–10`) di tampilan pengguna.                                                                   |
+| `CTL` / `ATL` / `TSB`                                                                            | **Terjemahkan**                    | Tulis **"Daya Tahan (6 minggu)"**, **"Beban Mingguan (7 hari)"**, dan **"Kesiapan Tubuh"** pada grafik & ringkasan.      |
+| `VO2max`                                                                                         | **Jelaskan**                       | Tulis **"Kapasitas Aerobik (VO2max)"** dengan ringkasan satu kalimat yang mudah dipahami.                                |
+| `LTHR`                                                                                           | **Jelaskan**                       | Tulis **"Ambang Detak Jantung Laktat"**.                                                                                 |
 
-**Nama konsep:** _Neo-Pop Athletic_
-**Kata kunci:** volt, glow, sticker, bento, bouncy, hype tapi tetap suportif.
+---
 
-Gen Z menyukai antarmuka yang punya kepribadian, terasa seperti "milikku", dan enak dibagikan ke Story. Prinsipnya:
+## 5. Tujuan & Non-Tujuan
 
-1. **Berani tapi terkendali.** Satu warna dominan (Volt) + dua aksen. Warna lain hanya untuk status dan zona latihan.
-2. **Angka jadi bintang.** Jarak, pace, dan streak tampil besar dengan font display yang tegas.
-3. **Bento grid.** Beranda tersusun dari blok berbeda ukuran, bukan daftar kartu seragam.
-4. **Rasa "sticker".** Chip, badge, dan kartu kunci punya border tegas dan sedikit rotasi/offset shadow, seperti stiker di laptop.
-5. **Gerak yang memberi reward.** Confetti, count-up, dan pegas kecil saat berhasil; nol animasi dekoratif yang mengganggu.
-6. **Shareable by default.** Setiap pencapaian punya kartu visual 9:16 siap dibagikan.
-7. **Mobile-first, dark-first.** Light mode tetap lengkap dan tidak terasa "sisa".
+**Tujuan:**
 
-## 2. Design tokens
+- **G1:** Onboarding 5 langkah (< 3 menit) menghasilkan rencana latihan 100% tervalidasi 12 aturan keselamatan.
+- **G2:** Rencana beradaptasi otomatis saat sesi terlewat, beban berat berturut-turut, maupun saat mode sakit/cedera aktif.
+- **G3:** Impor file **`.fit` / `.gpx` / `.tcx`** sebagai jalur utama bebas-vendor untuk semua jam tangan, ditambah sinkronisasi otomatis gratis via **Intervals.icu** (serta **Strava OAuth** opsional dengan _Compliance Firewall_).
+- **G4:** Aplikasi dapat di-install sebagai **PWA** dan tetap berguna saat offline.
 
-### 2.1 Palet inti
+**Non-Tujuan:**
 
-| Nama              | Hex       | Peran                                           |
-| ----------------- | --------- | ----------------------------------------------- |
-| **Volt**          | `#C6FF3D` | Warna utama: CTA, sesi hari ini, progres        |
-| **Hyper Violet**  | `#7B5CFF` | Aksen sekunder: strength, level, elemen "coach" |
-| **Bubblegum**     | `#FF5CAA` | Aksen highlight: streak, badge, momen perayaan  |
-| **Aqua Pop**      | `#2DE2E6` | Aksen dingin: mobility, info, gradien           |
-| **Tangerine**     | `#FF8A3D` | Intensitas tempo, peringatan ringan             |
-| **Midnight**      | `#0B0B12` | Latar gelap utama                               |
-| **Lavender Mist** | `#F7F3FF` | Latar terang utama                              |
-| **Ink**           | `#14102B` | Teks/border di mode terang, teks di atas Volt   |
+- Bukan aplikasi pelacak GPS realtime saat lari (memakai jam tangan/aplikasi perekam lari yang sudah ada).
+- Bukan pengganti dokter/fisioterapis; tidak pernah memberi diagnosis medis atau janji waktu finis pasti.
+- Tidak ada fitur sosial/feed antar-pengguna, sistem XP/Level, confetti, atau streak harian yang memaksa pengguna lari saat kelelahan.
 
-### 2.2 Token CSS
+---
 
-```css
-:root {
-  --bg: #f7f3ff;
-  --surface: #ffffff;
-  --surface-2: #eee8ff;
-  --border: #14102b;
-  --text: #14102b;
-  --text-muted: #5e5a78;
-  --primary: #c6ff3d;
-  --on-primary: #14102b;
-  --secondary: #6a45ff;
-  --on-secondary: #ffffff;
-  --highlight: #ff3d9a;
-  --aqua: #00b8c4;
-  --tangerine: #f06a1a;
-}
+## 6. Cakupan per Fase
 
-[data-theme="dark"] {
-  --bg: #0b0b12;
-  --surface: #14141f;
-  --surface-2: #1d1d2b;
-  --border: #2e2e42;
-  --text: #f5f3ff;
-  --text-muted: #a6a3bd;
-  --primary: #c6ff3d;
-  --on-primary: #10130a;
-  --secondary: #7b5cff;
-  --on-secondary: #ffffff;
-  --highlight: #ff5caa;
-  --aqua: #2de2e6;
-  --tangerine: #ff8a3d;
-}
-```
+| Fase              | Isi & Fitur Utama                                                                                                                                                                                                                                            | Status Umum |
+| :---------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------- |
+| **MVP (v0.1)**    | Auth RLS, Onboarding 5 langkah, Generator & Validator 12 aturan, `/today`, `/plan` (minggu 7-hari & bulan), `/plan/[sessionId]` (log manual, pindah/lewati/tukar), impor `.fit/.gpx/.tcx` + Intervals.icu, dark/light mode, PWA offline                      | **Selesai** |
+| **v0.2**          | Adaptasi otomatis + undo, pustaka 34 latihan Strength & Mobility (foto gerak atlet manusia, pasangan di hari Easy Run), `/api/coach/explain` (LLM opsional + template fallback), Web Push & popup sync jam tangan                                            | **Selesai** |
+| **v0.3**          | `/progress` ramah awam (Daya Tahan/Beban/Kesiapan, tren Pace vs HR, Prediksi Lomba, Distribusi Zona HR 180 hari, Kapasitas Aerobik), analitik tanpa rencana, penjaga anomali HR jam tangan, mode Sakit/Cedera, pemulihan pasca-lomba, aturan konflik offline | **Selesai** |
+| **Later (v1.0+)** | Chat Coach interaktif, pengiriman jadwal mingguan 2-arah otomatis ke jam, integrasi partner/native Garmin/COROS/Apple Health, kartu bagikan 9:16 (P2 opsional)                                                                                               | **Belum**   |
 
-### 2.4 Tipografi
+---
 
-- Display: Unbounded (600–800)
-- Body / UI: Plus Jakarta Sans (400–700)
-- Data: JetBrains Mono (500–700)
+## 7. Kebutuhan Fungsional, Prioritas & Kriteria Penerimaan
 
-### 2.5 Bentuk
+Legenda Prioritas: **`P0`** = wajib aman/inti produk · **`P1`** = penting untuk pengalaman utama · **`P2`** = lanjutan / opsional.  
+Legenda Status: **`Selesai`** · **`Sedang`** · **`Belum`**.
 
-- Radius: sm 10 · md 16 · lg 24 · xl 32 · full 999.
-- Bento card lg-xl, Button full.
-- Mobile-first, dark-first.
+### 7.1 Autentikasi & Profil
+
+| ID       | Prio | Status  | Kebutuhan                                                                                                                                                                                | Kriteria Penerimaan Terukur                                                                                                   |
+| :------- | :--- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------- |
+| **FR-1** | P0   | Selesai | Login email magic link / Google dengan Supabase Auth + proteksi RLS pada seluruh tabel pengguna.                                                                                         | Tes RLS (`tests/rls.test.ts`) membuktikan Pengguna A mendapat `0` baris saat membaca/mengubah data Pengguna B.                |
+| **FR-2** | P0   | Selesai | Profil: nama, satuan (km/mi), zona waktu (`Asia/Jakarta`), bahasa (`id`), serta batas minimal jarak lari & Long Run opsional per akun (`min_run_distance_m`, `min_long_run_distance_m`). | Batas minimal jarak hanya berlaku pada akun yang diatur, tanpa mengubah perilaku akun lain, dan tetap lolos `validatePlan()`. |
+
+### 7.2 Onboarding & Penjaga Data Awal
+
+| ID        | Prio | Status  | Kebutuhan                                                                                                                                                                                                                         | Kriteria Penerimaan Terukur                                                                                                                                    |
+| :-------- | :--- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **FR-3**  | P0   | Selesai | Wizard bertahap 5 langkah: (1) Target, (2) Level, (3) Jadwal, (4) Ritme & Zona Detak Jantung, (5) Ringkasan & Konfirmasi.                                                                                                         | Alur lengkap Steps 1→5 dapat ditempuh < 3 menit dan menghasilkan rencana aktif tersimpan di DB.                                                                |
+| **FR-4**  | P0   | Selesai | Input target: jarak (5K, 10K, 21K, 42K, Custom), tanggal lomba (opsional) atau blok 8–16 minggu, target waktu finis (opsional).                                                                                                   | Tanggal lomba < 14 hari dari mulai ditolak dengan pesan aman Bahasa Indonesia.                                                                                 |
+| **FR-5**  | P0   | Selesai | Input level: volume 4 minggu, lari terpanjang, hasil lomba/tes, atau otomatis dari riwayat jam tangan tersinkron.                                                                                                                 | Jika riwayat jam tangan ada, `weeklyKm4w`, `longestRunKm`, dan `easyPaceSecPerKm` terisi awal dan tetap lolos Langkah 4→5.                                     |
+| **FR-5b** | P0   | Selesai | **Jalur penuh tanpa smartwatch:** Pengguna tanpa jam tangan/HR monitor dapat memilih panduan berbasis **Pace / Skala Usaha** dengan kalibrasi zona lengkap.                                                                       | Pelari dengan 0 aktivitas tersinkron dan tanpa HR kustom tetap bisa menyelesaikan onboarding dan menerima target pace + Skala Usaha di setiap sesi.            |
+| **FR-6**  | P0   | Selesai | Input jadwal: hari tersedia (2–6 hari, wajib sisakan ≥ 1 hari istirahat), hari Long Run pilihan, batas durasi kerja maksimal per hari.                                                                                            | Validator menolak/memperbaiki bila hari lari dijadwalkan di luar hari tersedia atau melebihi batas menit hari itu.                                             |
+| **FR-7**  | P0   | Selesai | Preferensi: frekuensi lari/minggu, sertakan Kekuatan & Mobilitas, toleransi risiko (Konservatif/Normal/Agresif), serta editor zona detak jantung jam tangan (Z2–Z5).                                                              | Mengubah mode `heart_rate`/`pace` dan BPM zona di Langkah 4 langsung memperbarui ringkasan zona di Langkah 5 tanpa menghilangkan sesi kecepatan mingguan aman. |
+| **FR-8**  | P0   | Selesai | Screening kesiapan ringkas (PAR-Q) dengan disclaimer non-medis; jawaban berisiko memunculkan saran konsultasi tenaga kesehatan.                                                                                                   | Pengguna wajib mencentang persetujuan non-medis sebelum menekan "Mulai rencana".                                                                               |
+| **FR-8b** | P0   | Selesai | **Validasi kewajaran data jam tangan (HR Spike Guard):** Saring lonjakan palsu sensor optik (mis. HR rata-rata aktivitas `< 45` atau `> 220` denyut/menit, serta batas HR maks realistis `130–225`) disertai opsi koreksi manual. | Aktivitas dengan sensor spike ekstrem tidak merusak perhitungan HR maks/zona default saat onboarding dan sinkronisasi.                                         |
+
+### 7.3 Generator Rencana & Validator Keselamatan
+
+| ID        | Prio | Status  | Kebutuhan                                                                                                                                                                                                                                                                                                                             | Kriteria Penerimaan Terukur                                                                                                                     |
+| :-------- | :--- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------- |
+| **FR-9**  | P0   | Selesai | Rencana terperiode (`base → build → peak → taper`), tetap menyertakan sesi kualitas terstruktur (Tempo, Interval, Strides) secara aman meski panduan utama berbasis Detak Jantung, serta patuh batas jarak minimal per akun.                                                                                                          | Rencana 5K/10K/HM/Marathon untuk semua profil (pemula, menengah, lanjut) dan skenario batas minimal `5 km / 10 km` 100% lolos `validatePlan()`. |
+| **FR-10** | P0   | Selesai | Tipe sesi lengkap: `easy`, `long_run`, `tempo`, `interval`, `hill_strides`, `recovery`, `race`, `cross_training`, `strength`, `mobility`, `rest`.                                                                                                                                                                                     | Semua tipe didukung penuh di schema, generator, kalender 7-hari, dan detail sesi.                                                               |
+| **FR-11** | P0   | Selesai | Setiap sesi memuat tujuan, jarak/durasi, struktur langkah, target detak jantung (Z2–Z5) + acuan pace terkalibrasi + Skala Usaha, dan alasan sesi.                                                                                                                                                                                     | `/today`, `/plan`, dan `/plan/[sessionId]` menampilkan target HR, pace, dan Skala Usaha secara konsisten.                                       |
+| **FR-12** | P0   | Selesai | 12 aturan keselamatan deterministik di [TRAINING_LOGIC.md](file:///Users/luckyboy/Downloads/Pace/docs/TRAINING_LOGIC.md) (batas lonjakan mingguan ≤ 10%, lonjakan sesi tunggal ≤ 10% vs rekor 30 hari, minggu cutback tiap 4 minggu, ≥ 1 hari libur penuh, tanpa 2 sesi keras berurutan, batas Long Run ≤ 35%, koreksi cuaca tropis). | Setiap aturan memiliki minimal 1 unit test kasus lolos dan gagal di `tests/training-validate.test.ts`.                                          |
+| **FR-13** | P0   | Selesai | `validatePlan()` wajib dipanggil sebelum rencana/adaptasi disimpan; pelanggaran diperbaiki otomatis oleh `repairPlan()`.                                                                                                                                                                                                              | Tidak ada rencana tidak valid yang tersimpan ke database.                                                                                       |
+
+### 7.4 Kalender, Detail Sesi & Progres
+
+| ID         | Prio | Status  | Kebutuhan                                                                                                                                                               | Kriteria Penerimaan Terukur                                                                                                                      |
+| :--------- | :--- | :------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------- |
+| **FR-14**  | P0   | Selesai | Tampilan minggu (agenda lengkap 7 hari termasuk hari libur) dan bulan di `/plan` dengan badge status & filter intensitas akurat.                                        | Jumlah kategori filter pada minggu berjalan selalu cocok dengan total `Semua (7)`.                                                               |
+| **FR-15**  | P0   | Selesai | Detail sesi di `/plan/[sessionId]` dengan struktur bertahap, target Detak Jantung + Pace + Skala Usaha, kalkulator cuaca tropis, dan pustaka latihan, tersedia offline. | Halaman dapat dibuka dan tetap informatif saat offline setelah ter-cache.                                                                        |
+| **FR-16**  | P0   | Selesai | Pindah/lewati/tukar sesi dengan perhitungan ulang volume minggu dan validasi aturan keselamatan.                                                                        | Aksi jadwal di `/plan/[sessionId]` menolak pemindahan yang membuat 2 sesi keras berdekatan atau melebihi batas hari.                             |
+| **FR-17**  | P0   | Selesai | Log manual sesi (jarak, durasi, Skala Usaha, perasaan, catatan) serta tandai selesai cepat.                                                                             | Log manual langsung memperbarui status sesi, metrik progres mingguan, dan tabel `session_logs`.                                                  |
+| **FR-17b** | P1   | Selesai | Halaman `/progress` memuat analitik ramah awam dan **tetap aktif meski pengguna belum membuat rencana** bila sudah ada data lari dari jam tangan.                       | Pengguna dengan 0 rencana aktif tetapi ≥ 1 aktivitas jam tangan melihat kartu Daya Tahan/Kelelahan/Kesiapan, tren efisiensi, dan Prediksi Lomba. |
+| **FR-34**  | P1   | Selesai | **Distribusi Zona Detak Jantung (180 hari) & Estimasi Kapasitas Aerobik (VO2max)** di `/progress` lengkap dengan ringkasan 1 kalimat dan tabel alternatif aksesibel.    | Kedua blok tampil di `/progress` tanpa singkatan membingungkan dan lulus audit aksesibilitas tabel.                                              |
+
+### 7.5 Adaptasi, Mode Sakit/Cedera & Pasca-Lomba
+
+| ID         | Prio | Status  | Kebutuhan                                                                                                                                                                                              | Kriteria Penerimaan Terukur                                                                                                                                |
+| :--------- | :--- | :------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **FR-18**  | P0   | Selesai | Bandingkan rencana vs aktual mingguan dan sesuaikan beban minggu berikutnya (`adaptPlan()`).                                                                                                           | Skenario uji terlewat/kelelahan menghasilkan perubahan beban aman yang lolos `validatePlan()`.                                                             |
+| **FR-19**  | P1   | Selesai | Deteksi sinyal risiko (Skala Usaha tinggi berturut-turut, nyeri, atau absen > 10 hari) beserta opsi batal (`undo`).                                                                                    | Setiap adaptasi mencatat `before`, `after`, dan `reason` yang bisa dibatalkan pengguna.                                                                    |
+| **FR-20**  | P1   | Selesai | Banner penyesuaian di `/today` dan `/plan` menampilkan alasan yang jelas sebelum diterapkan/diurungkan.                                                                                                | Pengguna melihat alasan penyesuaian dan tombol `Urungkan`.                                                                                                 |
+| **FR-20b** | P0   | Selesai | **Mode "Saya Sakit / Cedera":** Tombol eksplisit pada `/today` & `/plan` untuk menjeda latihan (`3–7` hari mendatang diubah ke istirahat/pemulihan aman) dan menyusun ulang sisa jadwal tanpa penalti. | Mengklik konfirmasi mode sakit/cedera mengubah sesi lari terencana 3–7 hari ke depan menjadi pemulihan/istirahat aman dan menampilkan banner status aktif. |
+| **FR-20c** | P1   | Selesai | **Alur Pemulihan Pasca-Lomba:** Setelah `race_date` rencana aktif terlewati, tampilkan panduan fase pemulihan aman `7–14` hari sebelum pengguna membuat siklus target baru.                            | Pengguna dengan `todayIso > race_date` melihat kartu/panduan fase pemulihan pasca-lomba dengan CTA mulai blok baru secara aman.                            |
+
+### 7.6 Integrasi Jam Tangan & Notifikasi
+
+| ID        | Prio | Status  | Kebutuhan                                                                                                                                                                                                                                                      | Kriteria Penerimaan Terukur                                                                                                                                                  |
+| :-------- | :--- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **FR-21** | P0   | Selesai | **Jalur Utama Universal:** Impor langsung file **`.fit` / `.gpx` / `.tcx`** untuk seluruh smartwatch (Garmin, COROS, Polar, Suunto, Apple Watch) dengan ekstraksi jarak, durasi, detak jantung, cadence, elevasi, serta pencocokan otomatis ke sesi terencana. | Unggah file `.fit`/`.gpx`/`.tcx` mem-parsing metrik utama dan mencocokkan ke sesi di hari terkait secara idempoten.                                                          |
+| **FR-22** | P1   | Selesai | **Sinkronisasi Otomatis Gratis via Intervals.icu** (backfill 180 hari, zona HR jam tangan, push workout terstruktur, notifikasi lari baru) serta **Strava OAuth** opsional dengan _Compliance Firewall_ (data `provider = 'strava'` dilarang dikirim ke LLM).  | Sinkronisasi otomatis tidak pernah menimpa `hr_zones_source = 'custom'` milik pengguna dan tidak pernah mengirim data Strava ke prompt LLM (`tests/coach-firewall.test.ts`). |
+| **FR-23** | P2   | Belum   | Sambungan partner API langsung Garmin, COROS, Fitbit, dan aplikasi native Apple Watch / Apple Health.                                                                                                                                                          | Ditunda ke fase `Later`.                                                                                                                                                     |
+
+### 7.7 Kekuatan & Mobilitas
+
+| ID        | Prio | Status  | Kebutuhan                                                                                                                                                                                                  | Kriteria Penerimaan Terukur                                                                                           |
+| :-------- | :--- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------- |
+| **FR-24** | P1   | Selesai | Pustaka minimal 30 gerakan (saat ini 34 gerakan: kekuatan, mobilitas, yoga, pilates, plyometrics) dengan foto atlet manusia (posisi awal ↔ puncak), otot target, alat, instruksi, dan catatan keselamatan. | Seluruh gambar dimuat eager dengan `HTTP 200` tanpa kotak kosong dan tanpa gaya stickman/emoji.                       |
+| **FR-25** | P1   | Selesai | Sesi kekuatan 1–2×/minggu fokus pelari; mobilitas 10–30 menit.                                                                                                                                             | Terintegrasi dalam detail sesi lari santai dan sesi kekuatan khusus.                                                  |
+| **FR-26** | P0   | Selesai | **Penjadwalan berpasangan aman:** Kekuatan & mobilitas diprioritaskan di hari **Easy Run** yang aman (bukan pada hari lari keras atau H-1 sebelum sesi keras/Long Run), menjaga hari libur tetap bersih.   | Unit test di `tests/training-generate.test.ts` membuktikan Kekuatan/Mobilitas terpasang pada hari Easy Run yang aman. |
+
+### 7.8 Coach & Saran Harian
+
+| ID        | Prio | Status  | Kebutuhan                                                                                                                                                                        | Kriteria Penerimaan Terukur                                                                             |
+| :-------- | :--- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------ |
+| **FR-27** | P1   | Selesai | Kartu saran harian di `/today` dan penjelasan per sesi di `/plan/[sessionId]` (tujuan, tips cuaca/hidrasi, peringatan kelelahan).                                                | Tampil Bahasa Indonesia yang tenang, suportif, dan bebas emoji.                                         |
+| **FR-28** | P0   | Selesai | Endpoint `/api/coach/explain` memakai JSON tervalidasi Zod; LLM dilarang mengubah jarak, durasi, atau pace; fallback template deterministik selalu siap bila API key LLM kosong. | Payload tidak mengandung email/GPS/data Strava; seluruh angka tetap identik dengan rencana tervalidasi. |
+
+### 7.9 PWA, Offline Conflict & Konsistensi Aman
+
+| ID        | Prio | Status  | Kebutuhan                                                                                                                                                                                                                                                                                                                                                                                                                         | Kriteria Penerimaan Terukur                                                                         |
+| :-------- | :--- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------- |
+| **FR-29** | P0   | Selesai | Web app manifest, ikon maskable, splash, `display: standalone`, tema warna `#0A0B0F`.                                                                                                                                                                                                                                                                                                                                             | Manifest dan ikon lolos pemeriksaan PWA Chrome/Lighthouse.                                          |
+| **FR-30** | P0   | Selesai | Service worker (precache shell + cache rencana 14 hari) dan antrean sinkronisasi log offline (IndexedDB). **Aturan konflik offline:** Jika log offline masuk untuk sesi yang sudah memiliki aktivitas sinkronisasi jam tangan, **data objektif jam tangan (`distance_m`, `moving_time_s`, `avg_hr`) tetap dipertahankan** dan hanya Skala Usaha (`rpe`), perasaan (`feeling`), serta catatan (`notes`) pengguna yang digabungkan. | Uji sinkronisasi offline tidak pernah menimpa jarak/durasi/HR hasil jam tangan pada sesi yang sama. |
+| **FR-31** | P1   | Selesai | Web Push pengingat sesi & info lari baru (izin diminta setelah nilai terlihat). **Keterbatasan platform:** Pada perangkat **iOS**, Web Push hanya aktif setelah PWA dipasang ke Layar Utama (_Add to Home Screen_) pada **iOS 16.4+**.                                                                                                                                                                                            | Penjelasan instalasi Layar Utama iOS tampil jelas di kartu izin notifikasi di `/profile`.           |
+| **FR-32** | P0   | Selesai | **Konsistensi Mingguan Aman:** Menghitung persentase kepatuhan mingguan (`target ≥ 70%`) di mana hari istirahat terencana, minggu cutback, dan jeda sakit tetap menjaga status konsistensi tanpa memaksa pengguna lari setiap hari.                                                                                                                                                                                               | Hari istirahat & cutback tidak pernah dianggap kegagalan konsistensi.                               |
+| **FR-33** | P2   | Belum   | Kartu Ringkasan 9:16 untuk dibagikan ke media sosial tanpa menampilkan peta lokasi sensitif.                                                                                                                                                                                                                                                                                                                                      | Ditunda ke fase `Later`; saat ini tidak dibangun di MVP.                                            |
+
+---
+
+## 8. Kebutuhan Non-Fungsional
+
+- **Performa & Anggaran Font:** LCP `< 2,5 detik` di 4G; JS awal `< 200 KB` gzipped untuk rute utama; hanya memuat **1 keluarga font (`Plus Jakarta Sans`)** untuk menekan bobot unduhan font.
+- **Aksesibilitas:** WCAG 2.2 AA; kontras warna terverifikasi otomatis (`tests/contrast.test.ts`), fokus terlihat, target sentuh `≥ 44 px`, menghormati `prefers-reduced-motion`, tanpa warna sebagai satu-satunya penanda zona/status.
+- **Privasi & Keamanan:** Token terenkripsi di sisi server (`TOKEN_ENCRYPTION_KEY`), tanpa secret di klien, RLS ketat di seluruh tabel, ekspor/hapus data siap, patuh UU PDP Indonesia.
+- **Keandalan:** Sinkronisasi idempoten dan aman diulang; kegagalan pihak ketiga tidak merusak rencana aktif.
+
+---
+
+## 9. Metrik Keberhasilan
+
+| Konteks                         | Metrik                           | Target Terukur                                                                                                                  |
+| :------------------------------ | :------------------------------- | :------------------------------------------------------------------------------------------------------------------------------ |
+| **Fase Pribadi (Utama)**        | Konsistensi mingguan             | **`≥ 80%` sesi terencana selesai selama 8 minggu berturut-turut** (termasuk menyelesaikan hari istirahat/cutback sesuai jadwal) |
+| **Fase Pribadi (Keselamatan)**  | Keselamatan beban & bebas cedera | **`100%` rencana/adaptasi lolos 12 aturan validator** dan **`0` insiden kelelahan/nyeri akibat lonjakan volume `> 10%`**        |
+| **Kesiapan Multi-User (Nanti)** | Aktivasi & retensi               | `≥ 70%` pengguna yang mulai onboarding menyelesaikan hingga rencana aktif, aktif hingga minggu ke-4                             |
+
+---
+
+## 10. Risiko Teknis & Mitigasi
+
+| #       | Risiko                                                                                                                            | Mitigasi Terpasang & Ketentuan                                                                                                                                                               |
+| :------ | :-------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **R1**  | API resmi Garmin/COROS butuh kemitraan korporasi; Apple Health butuh app native                                                   | Jadikan **impor file `.fit/.gpx/.tcx` sebagai jalur utama universal**, dibantu **Intervals.icu** untuk sinkronisasi otomatis gratis selama tersedia.                                         |
+| **R1b** | **Ketergantungan pada layanan pihak ketiga gratis (Intervals.icu):** dapat berubah kebijakan, rate-limit, atau gangguan sementara | Jika Intervals.icu bermasalah/berubah kebijakan, aplikasi tidak lumpuh karena pengguna tetap bisa mengunggah file `.fit/.gpx/.tcx` langsung (FR-21) tanpa kehilangan analitik maupun jadwal. |
+| **R2**  | Kebijakan API Strava (Nov 2024–2026) melarang data Strava masuk ke AI/LLM                                                         | _Compliance Firewall_: data `provider = 'strava'` dilarang dikirim ke LLM & hanya ditampilkan ke pemilik akun.                                                                               |
+| **R3**  | **Anomali sensor HR optik jam tangan** (lonjakan cadence-lock `> 220` atau bacaan tidak wajar) merusak zona latihan               | Penjaga kewajaran HR (`FR-8b`) menyaring angka di luar rentang fisiologis dan menyediakan koreksi manual zona di Onboarding & Profil.                                                        |
+| **R4**  | **Web Push di iOS terbatas** hanya untuk PWA yang terpasang di Layar Utama (`iOS 16.4+`)                                          | Kartu izin notifikasi menyertakan instruksi jelas memasang ke Layar Utama sebelum meminta izin push pada iOS.                                                                                |
+| **R5**  | **Konflik sinkronisasi offline** saat pengguna mencatat manual lalu hasil jam tangan masuk belakangan                             | Telemetri objektif jam tangan memenangkan jarak/durasi/HR, sedangkan catatan & Skala Usaha manual tetap digabung (`FR-30`).                                                                  |
+| **R6**  | Anggaran performa vs aset font/gambar                                                                                             | Satu font `Plus Jakarta Sans` + aset gambar gerakan lokal ringkas (`30–140 KB` per frame) agar LCP & bundle JS tetap di bawah target.                                                        |

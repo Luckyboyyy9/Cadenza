@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient, getAuthenticatedUser } from "@/lib/db/server";
 import {
+  mergeOfflineLogWithWatchActivity,
   offlineSyncRequestSchema,
   resolveLastWriteWinsConflict,
 } from "@/lib/pwa/sync-queue";
@@ -72,7 +73,7 @@ export async function POST(request: Request) {
             .maybeSingle(),
           supabase
             .from("activities")
-            .select("created_at")
+            .select("created_at, distance_m, moving_time_s")
             .eq("matched_session_id", mutation.sessionId)
             .eq("user_id", user.id)
             .order("created_at", { ascending: false })
@@ -108,11 +109,20 @@ export async function POST(request: Request) {
           sessionId: mutation.sessionId,
         });
       } else if (mutation.type === "manual_log") {
+        const mergedPayload = mergeOfflineLogWithWatchActivity({
+          manualPayload: mutation.payload,
+          watchActivity: latestActivity
+            ? {
+                distanceM: latestActivity.distance_m,
+                movingTimeS: latestActivity.moving_time_s,
+              }
+            : null,
+        });
         await logSessionManual({
           supabase,
           userId: user.id,
           sessionId: mutation.sessionId,
-          rawInput: mutation.payload,
+          rawInput: mergedPayload,
         });
       } else if (mutation.type === "skip_session") {
         await skipSessionWithRecalculation({

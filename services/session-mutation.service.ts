@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/db/database.types";
 import { calculateSrpe } from "@/lib/training/adapt";
 import { isRunningSessionType } from "@/lib/training/dashboard";
+import { addDaysIso } from "@/lib/training/date";
 import {
   manualLogSchema,
   validateSessionReschedule,
@@ -310,4 +311,115 @@ export async function swapSessionsValidated(options: {
   if (errA || errB) {
     throw new Error("Gagal menukar jadwal kedua sesi.");
   }
+}
+
+export async function activateRecoveryPause(options: {
+  supabase: SupabaseClient<Database>;
+  userId: string;
+  days: 3 | 5 | 7;
+  reason: "sick" | "injured";
+  todayIso: string;
+}): Promise<{
+  pausedCount: number;
+  resumeDateIso: string;
+  reasonLabel: string;
+}> {
+  const { supabase, userId, days, reason, todayIso } = options;
+  const endIso = addDaysIso(todayIso, days - 1);
+  const resumeDateIso = addDaysIso(todayIso, days);
+
+  const { data: plan } = await supabase
+    .from("plans")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("status", "active")
+    .order("version", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (!plan) {
+    throw new Error("Belum ada rencana latihan aktif yang bisa dijeda.");
+  }
+
+  const { data: weeks } = await supabase
+    .from("plan_weeks")
+    .select("id")
+    .eq("plan_id", plan.id)
+    .eq("user_id", userId);
+
+  const weekIds = (weeks ?? []).map((w) => w.id);
+  if (weekIds.length === 0) {
+    return {
+      pausedCount: 0,
+      resumeDateIso,
+      reasonLabel: reason === "sick" ? "Sedang Sakit" : "Pemulihan Cedera",
+    };
+  }
+
+  const { data: toPause, error: fetchErr } = await supabase
+    .from("sessions")
+    .select("id, plan_week_id, type, status")
+    .eq("user_id", userId)
+    .in("plan_week_id", weekIds)
+    .gte("date", todayIso)
+    .lte("date", endIso)
+    .eq("status", "scheduled");
+
+  if (fetchErr) {
+    throw new Error("Gagal memeriksa jadwal latihan untuk dijeda.");
+  }
+
+  const eligible = (toPause ?? []).filter(
+    (s) => s.type !== "rest" && s.type !== "race",
+  );
+
+  if (eligible.length > 0) {
+    const ids = eligible.map((s) => s.id);
+    const { error: pauseErr } = await supabase
+      .from("sessions")
+      .update({ status: "skipped" })
+      .in("id", ids)
+      .eq("user_id", userId);
+
+    if (pauseErr) {
+      throw new Error("Gagal mengaktifkan mode jeda pemulihan.");
+    }
+
+    // Recalculate week target_km cleanly across affected weeks
+    const affectedWeekIds = Array.from(
+      new Set(eligible.map((s) => s.plan_week_id)),
+    );
+    for (const wkId of affectedWeekIds) {
+      const { data: wkSessions } = await supabase
+        .from("sessions")
+        .select("type, planned_distance_m, status")
+        .eq("plan_week_id", wkId)
+        .eq("user_id", userId);
+
+      if (wkSessions) {
+        const activeMeters = wkSessions
+          .filter(
+            (s) =>
+              isRunningSessionType(
+                s.type as Parameters<typeof isRunningSessionType>[0],
+              ) &&
+              s.type !== "race" &&
+              s.status !== "skipped",
+          )
+          .reduce((sum, s) => sum + (s.planned_distance_m ?? 0), 0);
+
+        await supabase
+          .from("plan_weeks")
+          .update({ target_km: Math.round((activeMeters / 1000) * 10) / 10 })
+          .eq("id", wkId)
+          .eq("user_id", userId);
+      }
+    }
+  }
+
+  return {
+    pausedCount: eligible.length,
+    resumeDateIso,
+    reasonLabel: reason === "sick" ? "Sedang Sakit" : "Pemulihan Cedera",
+  };
 }

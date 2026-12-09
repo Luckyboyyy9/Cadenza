@@ -5,6 +5,7 @@ import {
   type ProgressActivityInput,
   type ProgressBundle,
 } from "@/lib/training/progress";
+import { parseCustomHeartRateZones } from "@/lib/training/zones";
 import { getTodayIsoInTimezone } from "@/services/onboarding.service";
 import { fetchActivePlanBundle } from "@/services/plan-view.service";
 
@@ -23,7 +24,7 @@ export async function fetchUserProgressBundle(
       supabase
         .from("fitness_snapshots")
         .select(
-          "weekly_km_4w, recent_race_distance_m, recent_race_time_s, vdot",
+          "weekly_km_4w, recent_race_distance_m, recent_race_time_s, vdot, hr_max, hr_rest, hr_zones",
         )
         .eq("user_id", userId)
         .order("captured_at", { ascending: false })
@@ -86,5 +87,8 @@ export async function fetchUserProgressBundle(
     weeklyKm4w: fitness?.weekly_km_4w
       ? Number(fitness.weekly_km_4w)
       : undefined,
+    hrZones: parseCustomHeartRateZones(fitness?.hr_zones),
+    hrMax: fitness?.hr_max ?? null,
+    hrRest: fitness?.hr_rest ?? null,
   });
 }

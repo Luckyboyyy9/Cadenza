@@ -139,6 +139,31 @@ export function resolveLastWriteWinsConflict(options: {
 }
 
 /**
+ * Conflict resolution for offline manual logs vs already-synced smartwatch telemetry:
+ * objective telemetry (distance/duration) from watch wins while user RPE, feeling, and notes merge in.
+ */
+export function mergeOfflineLogWithWatchActivity(options: {
+  manualPayload: z.infer<typeof manualLogSchema>;
+  watchActivity: {
+    distanceM: number;
+    movingTimeS: number;
+  } | null;
+}): z.infer<typeof manualLogSchema> {
+  if (!options.watchActivity || options.watchActivity.distanceM <= 0) {
+    return options.manualPayload;
+  }
+  return {
+    ...options.manualPayload,
+    actualDistanceKm:
+      Math.round((options.watchActivity.distanceM / 1000) * 100) / 100,
+    actualDurationMin: Math.max(
+      1,
+      Math.round((options.watchActivity.movingTimeS / 60) * 10) / 10,
+    ),
+  };
+}
+
+/**
  * Applies pending offline mutations optimistically onto cached sessions.
  */
 export function applyOfflineQueueToSessions(

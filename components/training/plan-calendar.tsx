@@ -363,7 +363,7 @@ export function PlanCalendar({
                 return (
                   <div
                     key={day.date}
-                    className={`flex flex-col items-center rounded-xl border px-1 py-2 text-center ${
+                    className={`flex flex-col items-center rounded-xl border px-0.5 py-2 text-center sm:px-1 ${
                       day.isToday
                         ? "border-primary bg-primary/10"
                         : "border-border bg-surface-2/70"
@@ -379,7 +379,7 @@ export function PlanCalendar({
                       className={`mt-1.5 h-2 w-2 rounded-full ${DOT_CLASS[variant]}`}
                       aria-hidden="true"
                     />
-                    <span className="mt-1 max-w-full truncate text-[10px] font-semibold text-foreground">
+                    <span className="mt-1 max-w-full truncate text-[9px] font-semibold tracking-tight text-foreground sm:text-[10px]">
                       {shortTag}
                     </span>
                   </div>

@@ -6,10 +6,17 @@ import type {
 import { isRunningSessionType } from "@/lib/training/dashboard";
 import { addDaysIso, diffDaysIso } from "@/lib/training/date";
 import {
+  calculateVdot,
+  computeHeartRateZones,
   predictRaceTimeRange,
   resolveTrainingZones,
+  sanitizeObservedHeartRate,
 } from "@/lib/training/zones";
-import type { RacePrediction, TrainingPhase } from "@/types/training";
+import type {
+  CustomHeartRateZones,
+  RacePrediction,
+  TrainingPhase,
+} from "@/types/training";
 
 export interface ProgressActivityInput {
   id: string;
@@ -71,6 +78,22 @@ export interface ConsistencyWeekPoint {
   tier: "high" | "mid" | "low" | "upcoming";
 }
 
+export interface HrZoneDistributionItem {
+  zoneNumber: 1 | 2 | 3 | 4 | 5;
+  label: string;
+  minBpm: number;
+  maxBpm: number;
+  minutes: number;
+  runsCount: number;
+  pct: number;
+}
+
+export interface EstimatedVo2maxSummary {
+  value: number | null;
+  category: string;
+  summary: string;
+}
+
 export interface ProgressBundle {
   hasActivePlan: boolean;
   weeklyVolume: WeeklyVolumePoint[];
@@ -83,6 +106,9 @@ export interface ProgressBundle {
   consistencySummary: string;
   predictions: Array<RacePrediction & { label: string }>;
   predictionSummary: string;
+  hrZoneDistribution: HrZoneDistributionItem[];
+  hrZoneSummary: string;
+  estimatedVo2max: EstimatedVo2maxSummary;
   totalActivitiesSynced: number;
   totalRunKm: number;
 }
@@ -568,6 +594,183 @@ export function computeConsistencyMatrix(options: {
   return { points, overallPct, summary };
 }
 
+export function computeHrZoneDistribution(options: {
+  activities: ProgressActivityInput[];
+  todayIso: string;
+  hrZones?: CustomHeartRateZones;
+  hrMax?: number | null;
+  hrRest?: number | null;
+}): { items: HrZoneDistributionItem[]; summary: string } {
+  const resolved =
+    options.hrZones ??
+    computeHeartRateZones({
+      hrMax: options.hrMax ?? undefined,
+      hrRest: options.hrRest ?? undefined,
+    }).zones;
+
+  const z1Max = Math.max(95, resolved.easy.minBpm - 1);
+  const buckets = [
+    {
+      zoneNumber: 1 as const,
+      label: "Zona 1 · Pemulihan",
+      minBpm: 85,
+      maxBpm: z1Max,
+      minutes: 0,
+      runsCount: 0,
+    },
+    {
+      zoneNumber: 2 as const,
+      label: "Zona 2 · Lari Santai",
+      minBpm: resolved.easy.minBpm,
+      maxBpm: resolved.easy.maxBpm,
+      minutes: 0,
+      runsCount: 0,
+    },
+    {
+      zoneNumber: 3 as const,
+      label: "Zona 3 · Lari Stabil",
+      minBpm: resolved.marathon.minBpm,
+      maxBpm: resolved.marathon.maxBpm,
+      minutes: 0,
+      runsCount: 0,
+    },
+    {
+      zoneNumber: 4 as const,
+      label: "Zona 4 · Lari Tempo",
+      minBpm: resolved.threshold.minBpm,
+      maxBpm: resolved.threshold.maxBpm,
+      minutes: 0,
+      runsCount: 0,
+    },
+    {
+      zoneNumber: 5 as const,
+      label: "Zona 5 · Lari Cepat",
+      minBpm: resolved.interval.minBpm,
+      maxBpm: resolved.interval.maxBpm,
+      minutes: 0,
+      runsCount: 0,
+    },
+  ];
+
+  let totalMinutes = 0;
+  let countedRuns = 0;
+
+  for (const act of options.activities) {
+    const actDate = act.startedAt.slice(0, 10);
+    const ageDays = diffDaysIso(actDate, options.todayIso);
+    if (ageDays < 0 || ageDays > 180) continue;
+
+    const cleanHr = sanitizeObservedHeartRate(act.avgHr);
+    if (cleanHr === null) continue;
+
+    const mins = Math.max(1, Math.round(act.movingTimeS / 60));
+    countedRuns += 1;
+    totalMinutes += mins;
+
+    const bucket =
+      cleanHr <= z1Max
+        ? buckets[0]!
+        : cleanHr <= resolved.easy.maxBpm
+          ? buckets[1]!
+          : cleanHr <= resolved.marathon.maxBpm
+            ? buckets[2]!
+            : cleanHr <= resolved.threshold.maxBpm
+              ? buckets[3]!
+              : buckets[4]!;
+
+    bucket.minutes += mins;
+    bucket.runsCount += 1;
+  }
+
+  const items: HrZoneDistributionItem[] = buckets.map((b) => ({
+    ...b,
+    pct: totalMinutes > 0 ? Math.round((b.minutes / totalMinutes) * 100) : 0,
+  }));
+
+  if (countedRuns === 0) {
+    return {
+      items,
+      summary:
+        "Belum ada aktivitas lari dengan rekaman detak jantung dalam 180 hari terakhir.",
+    };
+  }
+
+  const easyPct = (items[0]?.pct ?? 0) + (items[1]?.pct ?? 0);
+  const summary =
+    easyPct >= 70
+      ? `Dalam 180 hari terakhir (${countedRuns} lari), ${easyPct}% waktumu berada di Zona 1–2 — fondasi aerobik sangat terjaga.`
+      : `Dalam 180 hari terakhir (${countedRuns} lari), porsi Zona 1–2 baru ${easyPct}% — perbanyak lari santai di Zona 2 agar tidak cepat lelah.`;
+
+  return { items, summary };
+}
+
+export function computeEstimatedVo2max(options: {
+  vdot: number | null;
+  recentRace?: { distanceM: number; timeS: number };
+  activities: ProgressActivityInput[];
+  todayIso: string;
+}): EstimatedVo2maxSummary {
+  let rawScore: number | null =
+    options.vdot && options.vdot >= 20 && options.vdot <= 85
+      ? options.vdot
+      : null;
+  let sourceNote = "dari skor kebugaran rencanamu";
+
+  if (rawScore === null && options.recentRace) {
+    rawScore = calculateVdot(
+      options.recentRace.distanceM,
+      options.recentRace.timeS,
+    );
+    sourceNote = "dari hasil lomba/tes acuan";
+  }
+
+  if (rawScore === null) {
+    const candidates = options.activities
+      .filter((a) => {
+        const ageDays = diffDaysIso(a.startedAt.slice(0, 10), options.todayIso);
+        return (
+          ageDays >= 0 &&
+          ageDays <= 180 &&
+          a.distanceM >= 3_000 &&
+          a.movingTimeS >= 600
+        );
+      })
+      .map((a) => calculateVdot(a.distanceM, a.movingTimeS))
+      .filter((v) => Number.isFinite(v) && v >= 20 && v <= 80)
+      .sort((a, b) => b - a);
+
+    if (candidates.length > 0) {
+      rawScore = candidates[0]!;
+      sourceNote = "estimasi awal dari lari terbaik 180 hari terakhir";
+    }
+  }
+
+  if (rawScore === null) {
+    return {
+      value: null,
+      category: "Belum Tersedia",
+      summary:
+        "Unggah atau sinkronkan lari minimal 3 km untuk menghitung perkiraan Kapasitas Aerobik (VO2max).",
+    };
+  }
+
+  const rounded = Math.round(rawScore * 10) / 10;
+  const category =
+    rounded >= 52
+      ? "Sangat Tinggi"
+      : rounded >= 44
+        ? "Bugar Baik"
+        : rounded >= 35
+          ? "Berkembang Solid"
+          : "Fondasi Awal";
+
+  return {
+    value: rounded,
+    category,
+    summary: `Perkiraan Kapasitas Aerobik (VO2max) saat ini ${rounded.toFixed(1)} (${category}, ${sourceNote}). Angka ini naik bertahap seiring konsistensi lari Zona 2 dan sesi tempo terukur.`,
+  };
+}
+
 export function buildProgressBundle(options: {
   weeks: DbPlanWeekRow[];
   sessions: DbSessionRow[];
@@ -578,6 +781,9 @@ export function buildProgressBundle(options: {
   recentRace?: { distanceM: number; timeS: number };
   goal?: { distanceM: number; targetTimeS?: number };
   weeklyKm4w?: number;
+  hrZones?: CustomHeartRateZones;
+  hrMax?: number | null;
+  hrRest?: number | null;
 }): ProgressBundle {
   const { series: weeklyVolume, summary: volumeSummary } =
     computeWeeklyVolumeSeries({
@@ -657,6 +863,22 @@ export function buildProgressBundle(options: {
     ? `Perkiraan waktu finis dari catatan kebugaran Anda saat ini (skor kebugaran ${options.vdot.toFixed(1)}). Hasil asli saat lomba tetap dipengaruhi cuaca, rute, dan kondisi hari H — bukan jaminan.`
     : "Perkiraan waktu awal dari target kecepatan latihan saat ini. Catat hasil lari atau lomba terbaru agar perkiraannya lebih akurat.";
 
+  const { items: hrZoneDistribution, summary: hrZoneSummary } =
+    computeHrZoneDistribution({
+      activities: options.activities,
+      todayIso: options.todayIso,
+      hrZones: options.hrZones,
+      hrMax: options.hrMax,
+      hrRest: options.hrRest,
+    });
+
+  const estimatedVo2max = computeEstimatedVo2max({
+    vdot: options.vdot,
+    recentRace: options.recentRace,
+    activities: options.activities,
+    todayIso: options.todayIso,
+  });
+
   const totalRunKm =
     Math.round(
       (options.activities.reduce((acc, a) => acc + a.distanceM, 0) / 1000) * 10,
@@ -674,6 +896,9 @@ export function buildProgressBundle(options: {
     consistencySummary,
     predictions,
     predictionSummary,
+    hrZoneDistribution,
+    hrZoneSummary,
+    estimatedVo2max,
     totalActivitiesSynced: options.activities.length,
     totalRunKm,
   };

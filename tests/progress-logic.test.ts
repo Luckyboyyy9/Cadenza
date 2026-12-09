@@ -196,5 +196,10 @@ describe("Progress Analytics Engine (Prompt 6.1)", () => {
     expect(bundle.consistency).toHaveLength(8);
     expect(bundle.consistencyPctOverall).toBeGreaterThan(0);
     expect(bundle.consistencySummary).toContain("minggu terakhir");
+    expect(bundle.hrZoneDistribution).toHaveLength(5);
+    expect(
+      bundle.hrZoneDistribution.reduce((sum, z) => sum + z.runsCount, 0),
+    ).toBe(2);
+    expect(bundle.estimatedVo2max.value).toBeGreaterThan(20);
   });
 });

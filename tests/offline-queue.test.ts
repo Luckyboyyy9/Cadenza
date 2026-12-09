@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyOfflineQueueToSessions,
   enqueueOrDeduplicateMutation,
+  mergeOfflineLogWithWatchActivity,
   resolveLastWriteWinsConflict,
   slicePlanWindow14Days,
   type OfflineMutation,
@@ -170,5 +171,27 @@ describe("PWA offline cache & sync queue", () => {
     expect(updated[0].status).toBe("completed");
     expect(updated[1].status).toBe("skipped");
     expect(updated[2].status).toBe("scheduled");
+  });
+
+  it("preserves watch telemetry when merging conflicting offline manual logs", () => {
+    const merged = mergeOfflineLogWithWatchActivity({
+      manualPayload: {
+        actualDistanceKm: 4.5,
+        actualDurationMin: 28,
+        rpe: 5,
+        feeling: "tired",
+        notes: "Kaki agak berat pas sore",
+      },
+      watchActivity: {
+        distanceM: 5240,
+        movingTimeS: 2760, // 46 min
+      },
+    });
+
+    expect(merged.actualDistanceKm).toBe(5.24);
+    expect(merged.actualDurationMin).toBe(46);
+    expect(merged.rpe).toBe(5);
+    expect(merged.feeling).toBe("tired");
+    expect(merged.notes).toBe("Kaki agak berat pas sore");
   });
 });

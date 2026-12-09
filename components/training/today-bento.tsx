@@ -2,12 +2,15 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   CheckCircle2,
   Coffee,
   Flame,
+  HeartHandshake,
   MessageSquareText,
+  ShieldAlert,
   Sparkles,
   Watch,
 } from "lucide-react";
@@ -22,9 +25,11 @@ import {
   TRAINING_UI_COPY,
 } from "@/lib/i18n/training-ui";
 import type { TodayDashboardData } from "@/lib/training/dashboard";
+import { diffDaysIso } from "@/lib/training/date";
 import type { HeartRateRange, HrZonesSource } from "@/types/training";
 import { BentoCard } from "@/components/ui/bento-card";
 import { Button } from "@/components/ui/button";
+import { Sheet } from "@/components/ui/sheet";
 import { StickerChip } from "@/components/ui/sticker-chip";
 import { Toaster, toast } from "@/components/ui/toast";
 import { IntensityBar } from "./intensity-bar";
@@ -36,6 +41,8 @@ interface TodayBentoProps {
   dashboard: TodayDashboardData;
   todayHrTarget?: HeartRateRange | null;
   hrZonesSource?: HrZonesSource;
+  raceDate?: string | null;
+  todayIso?: string;
   showOnboardingSuccess?: boolean;
 }
 
@@ -43,11 +50,54 @@ export function TodayBento({
   dashboard,
   todayHrTarget = null,
   hrZonesSource,
+  raceDate = null,
+  todayIso,
   showOnboardingSuccess = false,
 }: TodayBentoProps) {
+  const router = useRouter();
   const copy = TRAINING_UI_COPY.today;
   const shownToastRef = React.useRef(false);
   const [importOpen, setImportOpen] = React.useState(false);
+  const [recoveryOpen, setRecoveryOpen] = React.useState(false);
+  const [recoveryDays, setRecoveryDays] = React.useState<3 | 5 | 7>(3);
+  const [recoveryReason, setRecoveryReason] = React.useState<
+    "sick" | "injured"
+  >("sick");
+  const [pausingRecovery, setPausingRecovery] = React.useState(false);
+
+  const daysSinceRace =
+    raceDate && todayIso ? diffDaysIso(raceDate, todayIso) : null;
+  const isPostRaceWindow =
+    daysSinceRace !== null && daysSinceRace >= 1 && daysSinceRace <= 14;
+
+  const handleRecoveryConfirm = async () => {
+    if (pausingRecovery) return;
+    setPausingRecovery(true);
+    try {
+      const res = await fetch("/api/sessions/recovery-mode", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          days: recoveryDays,
+          reason: recoveryReason,
+        }),
+      });
+      const data = (await res.json()) as { message?: string; error?: string };
+      if (!res.ok) {
+        toast.error(data.error ?? "Gagal menjeda jadwal.");
+        return;
+      }
+      setRecoveryOpen(false);
+      toast.success(
+        data.message ?? "Jadwal dijeda aman. Fokus istirahat dulu ya.",
+      );
+      router.refresh();
+    } catch {
+      toast.error("Koneksi bermasalah saat mengaktifkan mode pemulihan.");
+    } finally {
+      setPausingRecovery(false);
+    }
+  };
 
   React.useEffect(() => {
     if (showOnboardingSuccess && !shownToastRef.current) {
@@ -280,9 +330,10 @@ export function TodayBento({
 
             <Link
               href="/progress"
-              className="font-sans text-[11px] font-semibold text-primary hover:underline"
+              className="inline-flex items-center gap-1 font-sans text-[11px] font-semibold whitespace-nowrap text-primary hover:underline"
             >
-              Lihat tren pace &amp; HR →
+              Lihat tren pace &amp; HR
+              <ArrowRight className="h-3 w-3 shrink-0" aria-hidden="true" />
             </Link>
           </BentoCard>
         </div>
@@ -342,7 +393,36 @@ export function TodayBento({
         </BentoCard>
       </div>
 
-      {/* Smartwatch import & sync readiness bar */}
+      {isPostRaceWindow ? (
+        <BentoCard
+          variant="accent"
+          className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center"
+        >
+          <div className="flex items-start gap-2.5">
+            <HeartHandshake
+              className="mt-0.5 h-5 w-5 shrink-0 text-zone-easy-strong dark:text-zone-easy"
+              aria-hidden="true"
+            />
+            <div>
+              <p className="font-sans text-sm font-bold text-foreground">
+                Pemulihan Pasca-Lomba (Hari ke-{daysSinceRace} dari 14)
+              </p>
+              <p className="mt-0.5 text-xs text-muted">
+                Otot dan sendi masih memulihkan diri setelah lomba. Pertahankan
+                lari ringan atau istirahat selama 7–14 hari sebelum menyusun
+                target lomba berikutnya.
+              </p>
+            </div>
+          </div>
+          <Link href="/onboarding" className="shrink-0">
+            <Button type="button" variant="secondary" size="sm">
+              Atur Siklus Baru
+            </Button>
+          </Link>
+        </BentoCard>
+      ) : null}
+
+      {/* Smartwatch import & sync readiness + sick/injury pause bar */}
       <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-start gap-2.5 sm:flex-1">
           <Watch
@@ -352,6 +432,16 @@ export function TodayBento({
           <p className="leading-relaxed">{copy.syncHint}</p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setRecoveryOpen(true)}
+            className="gap-1.5 border border-warning-strong/30 text-warning-strong dark:text-warning"
+          >
+            <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Saya Sakit / Cedera</span>
+          </Button>
           <Button
             type="button"
             variant="secondary"
@@ -370,6 +460,100 @@ export function TodayBento({
       </div>
 
       <ActivityImportSheet open={importOpen} onOpenChange={setImportOpen} />
+
+      <Sheet
+        open={recoveryOpen}
+        onOpenChange={setRecoveryOpen}
+        title="Mode Pemulihan Sakit / Cedera"
+      >
+        <div className="space-y-4 font-sans text-sm">
+          <p className="text-xs leading-relaxed text-muted">
+            Istirahat adalah bagian penting dari progres yang aman. Sesi lari
+            terjadwal selama rentang jeda akan ditandai istirahat aman tanpa
+            merusak target konsistensimu, dan volume tidak akan digandakan
+            setelah kembali lari.
+          </p>
+
+          <div className="space-y-2">
+            <span className="block text-xs font-semibold text-foreground">
+              Kondisi saat ini
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  { id: "sick", label: "Sedang Sakit / Demam" },
+                  { id: "injured", label: "Nyeri / Pemulihan Cedera" },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={recoveryReason === item.id}
+                  onClick={() => setRecoveryReason(item.id)}
+                  className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                    recoveryReason === item.id
+                      ? "border-primary bg-primary text-on-primary"
+                      : "border-border bg-surface-2 text-foreground hover:bg-surface-3"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <span className="block text-xs font-semibold text-foreground">
+              Durasi jeda latihan
+            </span>
+            <div className="grid grid-cols-3 gap-2">
+              {([3, 5, 7] as const).map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  aria-pressed={recoveryDays === d}
+                  onClick={() => setRecoveryDays(d)}
+                  className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-2 font-mono text-xs font-bold tabular-nums transition-colors ${
+                    recoveryDays === d
+                      ? "border-primary bg-primary text-on-primary"
+                      : "border-border bg-surface-2 text-foreground hover:bg-surface-3"
+                  }`}
+                >
+                  {d} hari
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {recoveryReason === "injured" ? (
+            <p className="rounded-xl border border-danger/30 bg-danger/10 p-3 text-xs leading-relaxed text-foreground">
+              Kalau nyeri tajam tidak membaik setelah beberapa hari istirahat,
+              konsultasikan dengan fisioterapis atau tenaga medis sebelum
+              kembali berlari.
+            </p>
+          ) : null}
+
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setRecoveryOpen(false)}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="default"
+              onClick={handleRecoveryConfirm}
+              disabled={pausingRecovery}
+            >
+              {pausingRecovery ? "Menyimpan..." : "Aktifkan Jeda Aman"}
+            </Button>
+          </div>
+        </div>
+      </Sheet>
     </div>
   );
 }

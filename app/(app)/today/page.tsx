@@ -141,6 +141,8 @@ export default async function TodayPage(props: {
               dashboard={dashboard}
               todayHrTarget={todayHrTarget}
               hrZonesSource={bundle.userHr?.hrZonesSource}
+              raceDate={bundle.goal?.raceDate ?? null}
+              todayIso={bundle.todayIso}
               showOnboardingSuccess={searchParams.onboarding === "success"}
             />
             <NotificationPermissionCard compact />

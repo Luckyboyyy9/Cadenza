@@ -37,6 +37,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
   const [showTrendTable, setShowTrendTable] = React.useState(false);
   const [showBanisterTable, setShowBanisterTable] = React.useState(false);
   const [showConsistencyTable, setShowConsistencyTable] = React.useState(false);
+  const [showHrZonesTable, setShowHrZonesTable] = React.useState(false);
   const [showPredictionTable, setShowPredictionTable] = React.useState(false);
 
   const visibleVolume = React.useMemo(() => {
@@ -821,7 +822,137 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
         </BentoCard>
       </div>
 
-      {/* Chart 4: Race Time Predictions */}
+      {/* Chart 4: 180-Day Heart Rate Zone Distribution + Estimated Aerobic Capacity (VO2max) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <BentoCard className="space-y-3.5 lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <HeartPulse
+                className="h-4 w-4 text-zone-hard-strong dark:text-zone-hard"
+                aria-hidden="true"
+              />
+              <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+                Distribusi Zona Detak Jantung (180 Hari)
+              </h2>
+            </div>
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowHrZonesTable((prev) => !prev)}
+              className="gap-1.5 border border-border"
+            >
+              <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {showHrZonesTable ? "Sembunyikan Tabel" : "Tabel Data"}
+              </span>
+            </Button>
+          </div>
+
+          <div className="space-y-2">
+            {progress.hrZoneDistribution.map((zone) => {
+              const barColor =
+                zone.zoneNumber <= 2
+                  ? "bg-zone-easy-strong dark:bg-zone-easy"
+                  : zone.zoneNumber === 3
+                    ? "bg-zone-steady-strong dark:bg-zone-steady"
+                    : zone.zoneNumber === 4
+                      ? "bg-zone-tempo-strong dark:bg-zone-tempo"
+                      : "bg-zone-hard-strong dark:bg-zone-hard";
+              return (
+                <div key={zone.zoneNumber} className="space-y-1">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-foreground">
+                      {zone.label}
+                    </span>
+                    <span className="font-mono text-[11px] text-muted tabular-nums">
+                      {zone.minBpm}–{zone.maxBpm} denyut/menit · {zone.pct}% (
+                      {zone.minutes} mnt)
+                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-surface-3">
+                    <div
+                      style={{ width: `${zone.pct}%` }}
+                      className={`h-full rounded-full ${barColor}`}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <p className="text-sm leading-relaxed text-foreground">
+            {progress.hrZoneSummary}
+          </p>
+
+          {showHrZonesTable ? (
+            <div className="overflow-x-auto rounded-xl border border-border">
+              <table className="w-full text-left font-mono text-xs">
+                <thead className="bg-surface-2 text-muted">
+                  <tr>
+                    <th className="px-3 py-2">Zona</th>
+                    <th className="px-3 py-2">Rentang</th>
+                    <th className="px-3 py-2">Sesi</th>
+                    <th className="px-3 py-2">Durasi</th>
+                    <th className="px-3 py-2">Porsi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {progress.hrZoneDistribution.map((z) => (
+                    <tr key={z.zoneNumber}>
+                      <td className="px-3 py-2 font-bold">{z.label}</td>
+                      <td className="px-3 py-2 tabular-nums">
+                        {z.minBpm}–{z.maxBpm} denyut/menit
+                      </td>
+                      <td className="px-3 py-2 tabular-nums">
+                        {z.runsCount} kali
+                      </td>
+                      <td className="px-3 py-2 tabular-nums">
+                        {z.minutes} menit
+                      </td>
+                      <td className="px-3 py-2 tabular-nums">{z.pct}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+        </BentoCard>
+
+        <BentoCard className="flex flex-col justify-between gap-3.5 lg:col-span-5">
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <Activity className="h-4 w-4 text-primary" aria-hidden="true" />
+              <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+                Kapasitas Aerobik (VO2max)
+              </h2>
+            </div>
+
+            <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl border border-border bg-surface-2 p-3.5">
+              <div>
+                <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                  Estimasi Saat Ini
+                </p>
+                <p className="mt-1 font-display text-4xl font-bold text-foreground tabular-nums">
+                  {progress.estimatedVo2max.value !== null
+                    ? progress.estimatedVo2max.value.toFixed(1)
+                    : "—"}
+                </p>
+              </div>
+              <StickerChip variant="volt">
+                {progress.estimatedVo2max.category}
+              </StickerChip>
+            </div>
+          </div>
+
+          <p className="text-sm leading-relaxed text-foreground">
+            {progress.estimatedVo2max.summary}
+          </p>
+        </BentoCard>
+      </div>
+
+      {/* Chart 5: Race Time Predictions */}
       <BentoCard className="space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -852,10 +983,16 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
               className="rounded-xl border border-border bg-surface-2 p-3"
             >
               <div className="flex items-center justify-between gap-1">
-                <StickerChip variant="volt" className="px-2 py-0.5 text-[10px]">
+                <StickerChip
+                  variant="volt"
+                  className="px-1.5 py-0.5 text-[9px] whitespace-nowrap sm:px-2 sm:text-[10px]"
+                >
                   {pred.label}
                 </StickerChip>
-                <Timer className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                <Timer
+                  className="h-3.5 w-3.5 shrink-0 text-muted"
+                  aria-hidden="true"
+                />
               </div>
               <p className="mt-2 font-mono text-sm font-bold text-foreground tabular-nums">
                 {formatTimeHmsId(pred.optimisticTimeS)} –{" "}

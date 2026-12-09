@@ -1,7 +1,10 @@
 import { redirect } from "next/navigation";
 import { createClient, getAuthenticatedUser } from "@/lib/db/server";
 import { addDaysIso } from "@/lib/training/date";
-import { parseCustomHeartRateZones } from "@/lib/training/zones";
+import {
+  estimateRealisticHrMax,
+  parseCustomHeartRateZones,
+} from "@/lib/training/zones";
 import { ensureIntervalsHrZonesSynced } from "@/services/intervals-sync.service";
 import { getTodayIsoInTimezone } from "@/services/onboarding.service";
 import type { HrZonesSource } from "@/types/training";
@@ -130,16 +133,9 @@ export default async function OnboardingPage() {
         ? Math.min(660, Math.max(300, Math.round(easyPaceRaw / 15) * 15))
         : undefined;
 
-    const observedHrs = runs
-      .map((r) => r.avg_hr)
-      .filter(
-        (hr): hr is number => typeof hr === "number" && hr >= 110 && hr <= 215,
-      );
     const estimatedHrMax =
       latestFitness?.hr_max ??
-      (observedHrs.length > 0
-        ? Math.min(210, Math.max(178, Math.max(...observedHrs) + 18))
-        : undefined);
+      estimateRealisticHrMax(runs.map((r) => r.avg_hr));
 
     watchDefaults = {
       syncedRunCount: runs.length,

@@ -5,12 +5,14 @@ import {
   calculateVdot,
   computeHeartRateZones,
   deriveTrainingZonesFromVdot,
+  estimateRealisticHrMax,
   formatPaceSecPerKm,
   getRpeFallbackZones,
   getSessionHeartRateTarget,
   mapWatchHrZonesToTrainingZones,
   predictRaceTimeRange,
   resolveTrainingZones,
+  sanitizeObservedHeartRate,
 } from "@/lib/training/zones";
 
 describe("Prompt 1.1 — /lib/training/zones.ts", () => {
@@ -233,6 +235,15 @@ describe("Prompt 1.1 — /lib/training/zones.ts", () => {
       expect(getSessionHeartRateTarget("tempo", resolved)).toEqual(
         garmin5.zones.threshold,
       );
+    });
+
+    it("ignores optical HR sensor spikes when estimating realistic HR max", () => {
+      expect(sanitizeObservedHeartRate(245)).toBeNull();
+      expect(sanitizeObservedHeartRate(40)).toBeNull();
+      expect(sanitizeObservedHeartRate(165)).toBe(165);
+
+      // Single outlier 212 bpm above 160-170 norm should fall back to p85 (170 + 18 = 188)
+      expect(estimateRealisticHrMax([160, 164, 168, 170, 212, 248])).toBe(188);
     });
   });
 });

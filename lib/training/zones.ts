@@ -657,3 +657,41 @@ export function formatPaceSecPerKm(
   const secs = String(rounded % 60).padStart(2, "0");
   return options.includeUnit ? `${mins}:${secs} /km` : `${mins}:${secs}`;
 }
+
+/**
+ * Filters optical HR sensor artifacts outside plausible average running bounds (85..218 bpm).
+ */
+export function sanitizeObservedHeartRate(
+  hr: number | null | undefined,
+): number | null {
+  if (typeof hr !== "number" || !Number.isFinite(hr)) return null;
+  const rounded = Math.round(hr);
+  if (rounded < 85 || rounded > 218) return null;
+  return rounded;
+}
+
+/**
+ * Estimates realistic HR max from observed average run heart rates while ignoring
+ * single optical cadence-lock spikes (> 20 bpm above 85th percentile).
+ */
+export function estimateRealisticHrMax(
+  observedHrs: Array<number | null | undefined>,
+): number | undefined {
+  const clean = observedHrs
+    .map((hr) => sanitizeObservedHeartRate(hr))
+    .filter((hr): hr is number => hr !== null && hr >= 110)
+    .sort((a, b) => a - b);
+
+  if (clean.length === 0) return undefined;
+
+  let peakObserved = clean[clean.length - 1]!;
+  if (clean.length >= 4) {
+    const p85Idx = Math.min(clean.length - 2, Math.floor(clean.length * 0.85));
+    const p85 = clean[p85Idx]!;
+    if (peakObserved - p85 > 20) {
+      peakObserved = p85;
+    }
+  }
+
+  return Math.min(220, Math.max(178, peakObserved + 18));
+}
