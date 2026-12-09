@@ -1,0 +1,248 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  coachExplanationSchema,
+  type CoachExplanation,
+} from "@/lib/coach/explain-schema";
+import {
+  buildSanitizedCoachContext,
+  generateFallbackCoachExplanation,
+  type RawCoachCandidateLog,
+  type SanitizedCoachContext,
+} from "@/lib/coach/prompt-firewall";
+import type { Database, Json } from "@/lib/db/database.types";
+import type { SessionType, TrainingPhase } from "@/types/training";
+
+function parseTipsJson(raw: Json): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((item): item is string => typeof item === "string");
+}
+
+function buildSystemPrompt(): string {
+  return [
+    "Anda adalah pelatih lari Cadenza berbahasa Indonesia yang hangat, akurat secara fisiologi, dan bebas emotikon/emoji.",
+    "Tugas Anda: tulis ulang penjelasan kualitatif sesi latihan dalam JSON ketat.",
+    "ATURAN KETAT:",
+    "1. JANGAN PERNAH mengubah, menambah, atau mengarang angka jarak, durasi, pace, atau RPE baru.",
+    "2. Kembalikan HANYA JSON valid berbentuk:",
+    '{"purpose":"1-2 kalimat tujuan fisiologis","coachNote":"1-2 kalimat panduan taktis untuk sesi ini","tips":["tip 1","tip 2","tip 3"]}',
+    "3. Dilarang memakai emoji atau janji hasil medis/waktu lomba pasti.",
+  ].join("\n");
+}
+
+async function callGeminiProvider(
+  apiKey: string,
+  context: SanitizedCoachContext,
+): Promise<CoachExplanation | null> {
+  const model = process.env.LLM_MODEL || "gemini-2.5-flash";
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey,
+    },
+    signal: AbortSignal.timeout(8_000),
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: buildSystemPrompt() }] },
+      contents: [
+        {
+          role: "user",
+          parts: [
+            {
+              text: `Ringkasan sesi terstruktur (tanpa identitas & tanpa GPS):\n${JSON.stringify(context)}`,
+            },
+          ],
+        },
+      ],
+      generationConfig: {
+        responseMimeType: "application/json",
+        temperature: 0.3,
+      },
+    }),
+  });
+
+  if (!response.ok) return null;
+  const payload = (await response.json()) as {
+    candidates?: Array<{
+      content?: { parts?: Array<{ text?: string }> };
+    }>;
+  };
+  const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!rawText) return null;
+
+  const parsedJson = JSON.parse(rawText) as unknown;
+  const validated = coachExplanationSchema.safeParse(parsedJson);
+  return validated.success ? validated.data : null;
+}
+
+async function callOpenAiCompatibleProvider(
+  apiKey: string,
+  context: SanitizedCoachContext,
+): Promise<CoachExplanation | null> {
+  const baseUrl =
+    process.env.LLM_BASE_URL || "https://api.openai.com/v1/chat/completions";
+  const model = process.env.LLM_MODEL || "gpt-4o-mini";
+
+  const response = await fetch(baseUrl, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    signal: AbortSignal.timeout(8_000),
+    body: JSON.stringify({
+      model,
+      temperature: 0.3,
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: buildSystemPrompt() },
+        {
+          role: "user",
+          content: `Ringkasan sesi terstruktur (tanpa identitas & tanpa GPS):\n${JSON.stringify(context)}`,
+        },
+      ],
+    }),
+  });
+
+  if (!response.ok) return null;
+  const payload = (await response.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  const rawText = payload.choices?.[0]?.message?.content;
+  if (!rawText) return null;
+
+  const parsedJson = JSON.parse(rawText) as unknown;
+  const validated = coachExplanationSchema.safeParse(parsedJson);
+  return validated.success ? validated.data : null;
+}
+
+export async function generateAndCacheSessionExplanation(options: {
+  supabase: SupabaseClient<Database>;
+  userId: string;
+  sessionId: string;
+  forceRefresh?: boolean;
+}): Promise<{
+  cached: boolean;
+  source: "llm" | "template";
+  explanation: CoachExplanation;
+}> {
+  const { supabase, userId, sessionId, forceRefresh = false } = options;
+
+  const { data: sessionRow, error: sErr } = await supabase
+    .from("sessions")
+    .select(
+      "id, plan_week_id, type, title, purpose, coach_note, tips, planned_distance_m, planned_duration_s, target_pace_low_s, target_pace_high_s, target_rpe",
+    )
+    .eq("id", sessionId)
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (sErr || !sessionRow) {
+    throw new Error("Sesi latihan tidak ditemukan.");
+  }
+
+  const existingTips = parseTipsJson(sessionRow.tips);
+  if (
+    !forceRefresh &&
+    sessionRow.purpose &&
+    sessionRow.coach_note &&
+    existingTips.length >= 2
+  ) {
+    const cachedCheck = coachExplanationSchema.safeParse({
+      purpose: sessionRow.purpose,
+      coachNote: sessionRow.coach_note,
+      tips: existingTips,
+    });
+    if (cachedCheck.success) {
+      return {
+        cached: true,
+        source: "template",
+        explanation: cachedCheck.data,
+      };
+    }
+  }
+
+  const [{ data: weekRow }, { data: goalRow }, { data: logRows }] =
+    await Promise.all([
+      supabase
+        .from("plan_weeks")
+        .select("week_index, phase, is_cutback")
+        .eq("id", sessionRow.plan_week_id)
+        .eq("user_id", userId)
+        .maybeSingle(),
+      supabase
+        .from("goals")
+        .select("distance_m")
+        .eq("user_id", userId)
+        .eq("status", "active")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      // Compliance Firewall SQL guard: explicitly exclude Strava-sourced logs at query level
+      supabase
+        .from("session_logs")
+        .select("source, rpe, feeling, created_at")
+        .eq("user_id", userId)
+        .neq("source", "strava")
+        .order("created_at", { ascending: false })
+        .limit(5),
+    ]);
+
+  const candidateLogs: RawCoachCandidateLog[] = (logRows ?? []).map((row) => ({
+    sessionDate: row.created_at.slice(0, 10),
+    source: row.source,
+    rpe: row.rpe,
+    feeling: row.feeling,
+  }));
+
+  const context = buildSanitizedCoachContext({
+    sessionType: sessionRow.type as SessionType,
+    sessionTitle: sessionRow.title,
+    weekIndex: weekRow?.week_index ?? 1,
+    phase: (weekRow?.phase ?? "base") as TrainingPhase,
+    isCutback: weekRow?.is_cutback ?? false,
+    plannedDistanceM: sessionRow.planned_distance_m,
+    plannedDurationS: sessionRow.planned_duration_s,
+    targetPaceLowS: sessionRow.target_pace_low_s,
+    targetPaceHighS: sessionRow.target_pace_high_s,
+    targetRpe: sessionRow.target_rpe,
+    goalDistanceM: goalRow?.distance_m ?? null,
+    recentLogs: candidateLogs,
+  });
+
+  const apiKey = (process.env.LLM_API_KEY ?? "").trim();
+  let llmResult: CoachExplanation | null = null;
+  let source: "llm" | "template" = "template";
+
+  if (apiKey.length > 0) {
+    try {
+      llmResult = apiKey.startsWith("AIza")
+        ? await callGeminiProvider(apiKey, context)
+        : await callOpenAiCompatibleProvider(apiKey, context);
+      if (llmResult) source = "llm";
+    } catch {
+      llmResult = null;
+    }
+  }
+
+  const finalExplanation =
+    llmResult ?? generateFallbackCoachExplanation(context);
+
+  // Cache explanation ONLY into qualitative columns — numeric load columns remain untouched
+  await supabase
+    .from("sessions")
+    .update({
+      purpose: finalExplanation.purpose,
+      coach_note: finalExplanation.coachNote,
+      tips: finalExplanation.tips,
+    })
+    .eq("id", sessionId)
+    .eq("user_id", userId);
+
+  return {
+    cached: false,
+    source,
+    explanation: finalExplanation,
+  };
+}

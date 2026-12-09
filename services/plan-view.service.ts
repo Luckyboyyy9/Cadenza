@@ -12,6 +12,10 @@ import type {
   DbSessionRow,
 } from "@/lib/training/dashboard";
 import { getTodayIsoInTimezone } from "@/services/onboarding.service";
+import {
+  fetchSessionExercises,
+  type SessionExercisesBundle,
+} from "@/services/exercises.service";
 import type {
   PlanInput,
   RiskTolerance,
@@ -68,6 +72,10 @@ function mapDbSessionRow(
     targetRpe: row.target_rpe,
     status: row.status as SessionStatus,
     movedFrom: row.moved_from,
+    coachNote: row.coach_note ?? null,
+    tips: Array.isArray(row.tips)
+      ? row.tips.filter((item): item is string => typeof item === "string")
+      : [],
   };
 }
 
@@ -222,6 +230,7 @@ export interface SessionDetailBundle {
     elevationM: number | null;
     startedAt: string;
   } | null;
+  exercisesBundle: SessionExercisesBundle;
 }
 
 export async function fetchSessionDetailBundle(
@@ -252,25 +261,27 @@ export async function fetchSessionDetailBundle(
       nearbyWeekIds.has(s.planWeekId),
   );
 
-  const [{ data: detailLogs }, { data: matchedActivity }] = await Promise.all([
-    supabase
-      .from("session_logs")
-      .select(
-        "id, actual_distance_m, actual_duration_s, rpe, feeling, notes, source, created_at",
-      )
-      .eq("session_id", session.id)
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("activities")
-      .select(
-        "id, provider, distance_m, moving_time_s, avg_hr, elevation_m, started_at",
-      )
-      .eq("matched_session_id", session.id)
-      .eq("user_id", userId)
-      .limit(1)
-      .maybeSingle(),
-  ]);
+  const [{ data: detailLogs }, { data: matchedActivity }, exercisesBundle] =
+    await Promise.all([
+      supabase
+        .from("session_logs")
+        .select(
+          "id, actual_distance_m, actual_duration_s, rpe, feeling, notes, source, created_at",
+        )
+        .eq("session_id", session.id)
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("activities")
+        .select(
+          "id, provider, distance_m, moving_time_s, avg_hr, elevation_m, started_at",
+        )
+        .eq("matched_session_id", session.id)
+        .eq("user_id", userId)
+        .limit(1)
+        .maybeSingle(),
+      fetchSessionExercises(supabase, session.type),
+    ]);
 
   return {
     todayIso: bundle.todayIso,
@@ -299,6 +310,7 @@ export async function fetchSessionDetailBundle(
           startedAt: matchedActivity.started_at,
         }
       : null,
+    exercisesBundle,
   };
 }
 

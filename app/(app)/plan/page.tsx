@@ -4,12 +4,15 @@ import { ArrowRight, Calendar } from "lucide-react";
 import { createClient, getAuthenticatedUser } from "@/lib/db/server";
 import { TRAINING_UI_COPY } from "@/lib/i18n/training-ui";
 import { fetchActivePlanBundle } from "@/services/plan-view.service";
+import { fetchPendingAdaptation } from "@/services/adaptation.service";
 import { AppShell } from "@/components/pwa/app-shell";
 import { PlanOfflineSync } from "@/components/pwa/plan-offline-sync";
 import { AppHeader } from "@/components/ui/app-header";
 import { BentoCard } from "@/components/ui/bento-card";
 import { BottomNav } from "@/components/ui/bottom-nav";
 import { Button } from "@/components/ui/button";
+import { Toaster } from "@/components/ui/toast";
+import { AdaptationBanner } from "@/components/training/adaptation-banner";
 import { PlanCalendar } from "@/components/training/plan-calendar";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +25,9 @@ export default async function PlanPage() {
 
   const supabase = await createClient();
   const bundle = await fetchActivePlanBundle(supabase, user.id);
+  const pendingAdaptation = bundle
+    ? await fetchPendingAdaptation(supabase, user.id, bundle.plan.id)
+    : null;
 
   return (
     <AppShell>
@@ -44,13 +50,19 @@ export default async function PlanPage() {
             sessions={bundle.sessions}
             logs={bundle.logs}
           />
-          <PlanCalendar
-            todayIso={bundle.todayIso}
-            weeks={bundle.weeks}
-            sessions={bundle.sessions}
-            logs={bundle.logs}
-            raceDate={bundle.goal?.raceDate ?? null}
-          />
+          <div className="space-y-4">
+            <Toaster />
+            {pendingAdaptation ? (
+              <AdaptationBanner adaptation={pendingAdaptation} />
+            ) : null}
+            <PlanCalendar
+              todayIso={bundle.todayIso}
+              weeks={bundle.weeks}
+              sessions={bundle.sessions}
+              logs={bundle.logs}
+              raceDate={bundle.goal?.raceDate ?? null}
+            />
+          </div>
         </>
       ) : (
         <BentoCard variant="accent" className="space-y-4">

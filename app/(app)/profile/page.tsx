@@ -9,6 +9,7 @@ import { SignOutButton } from "@/components/auth/sign-out-button";
 import { IntegrationsHub } from "@/components/integrations/integrations-hub";
 import { AppShell } from "@/components/pwa/app-shell";
 import { InstallPromptCard } from "@/components/pwa/install-prompt-card";
+import { NotificationPermissionCard } from "@/components/pwa/notification-permission-card";
 import { ShellModeToggle } from "@/components/pwa/shell-mode-toggle";
 import { AppHeader } from "@/components/ui/app-header";
 import { BentoCard } from "@/components/ui/bento-card";
@@ -67,6 +68,8 @@ export default async function ProfilePage(props: {
           stravaImportedCount={Number(searchParams.imported ?? 0)}
           stravaMatchedCount={Number(searchParams.matched ?? 0)}
         />
+
+        <NotificationPermissionCard />
 
         <BentoCard className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">

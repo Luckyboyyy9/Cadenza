@@ -5,13 +5,16 @@ import { createClient, getAuthenticatedUser } from "@/lib/db/server";
 import { TRAINING_UI_COPY } from "@/lib/i18n/training-ui";
 import { buildTodayDashboard } from "@/lib/training/dashboard";
 import { fetchActivePlanBundle } from "@/services/plan-view.service";
+import { fetchPendingAdaptation } from "@/services/adaptation.service";
 import { AppShell } from "@/components/pwa/app-shell";
 import { InstallPromptCard } from "@/components/pwa/install-prompt-card";
+import { NotificationPermissionCard } from "@/components/pwa/notification-permission-card";
 import { PlanOfflineSync } from "@/components/pwa/plan-offline-sync";
 import { AppHeader } from "@/components/ui/app-header";
 import { BentoCard } from "@/components/ui/bento-card";
 import { BottomNav } from "@/components/ui/bottom-nav";
 import { Button } from "@/components/ui/button";
+import { AdaptationBanner } from "@/components/training/adaptation-banner";
 import { TodayBento } from "@/components/training/today-bento";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +30,9 @@ export default async function TodayPage(props: {
   const searchParams = await props.searchParams;
   const supabase = await createClient();
   const bundle = await fetchActivePlanBundle(supabase, user.id);
+  const pendingAdaptation = bundle
+    ? await fetchPendingAdaptation(supabase, user.id, bundle.plan.id)
+    : null;
   const copy = TRAINING_UI_COPY.today;
   const dashboard = bundle
     ? buildTodayDashboard({
@@ -60,10 +66,14 @@ export default async function TodayPage(props: {
             logs={bundle.logs}
           />
           <div className="space-y-4">
+            {pendingAdaptation ? (
+              <AdaptationBanner adaptation={pendingAdaptation} />
+            ) : null}
             <TodayBento
               dashboard={dashboard}
               showOnboardingSuccess={searchParams.onboarding === "success"}
             />
+            <NotificationPermissionCard compact />
             <InstallPromptCard />
           </div>
         </>

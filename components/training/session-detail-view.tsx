@@ -51,6 +51,8 @@ import { Toaster, toast } from "@/components/ui/toast";
 import { IntensityBar } from "./intensity-bar";
 import { StepList } from "./step-list";
 import { ActivityImportSheet } from "@/components/integrations/activity-import-sheet";
+import { CoachExplainCard } from "@/components/coach/coach-explain-card";
+import { SessionExercisesSection } from "@/components/exercises/session-exercises-section";
 
 interface SessionDetailViewProps {
   userId: string;
@@ -429,6 +431,17 @@ export function SessionDetailView({ userId, bundle }: SessionDetailViewProps) {
           <StepList steps={session.structure} />
         </BentoCard>
       ) : null}
+
+      {/* Phase 5.2 Coach Explanation (Firewall-protected LLM / Template + DB cache) */}
+      <CoachExplainCard
+        sessionId={session.id}
+        initialPurpose={session.purpose}
+        initialCoachNote={session.coachNote ?? null}
+        initialTips={session.tips ?? []}
+      />
+
+      {/* Phase 5.1 Runner Strength & Mobility Exercise Library */}
+      <SessionExercisesSection bundle={bundle.exercisesBundle} />
 
       {/* Matched Watch / Strava Activity OR Phase 4 Watch Sync notice */}
       {matchedActivity ? (

@@ -29,6 +29,8 @@ export interface DbSessionRow {
   targetRpe: number | null;
   status: SessionStatus;
   movedFrom: string | null;
+  coachNote?: string | null;
+  tips?: string[];
 }
 
 export interface DbSessionLogSummary {

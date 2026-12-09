@@ -42,4 +42,61 @@ self.addEventListener("message", (event) => {
   }
 });
 
+self.addEventListener("push", (event) => {
+  const fallback = {
+    title: "Pengingat Latihan Cadenza",
+    body: "Waktunya cek sesi lari terjadwal Anda hari ini.",
+    url: "/today",
+  };
+
+  let payload = fallback;
+  if (event.data) {
+    try {
+      const parsed = event.data.json() as Partial<typeof fallback>;
+      payload = {
+        title: typeof parsed.title === "string" ? parsed.title : fallback.title,
+        body: typeof parsed.body === "string" ? parsed.body : fallback.body,
+        url: typeof parsed.url === "string" ? parsed.url : fallback.url,
+      };
+    } catch {
+      const text = event.data.text();
+      if (text) payload.body = text;
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag: "cadenza-session-reminder",
+      data: { url: payload.url },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const targetUrl =
+    typeof event.notification.data?.url === "string"
+      ? event.notification.data.url
+      : "/today";
+
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((windowClients) => {
+        for (const client of windowClients) {
+          if ("focus" in client && client.url.includes(targetUrl)) {
+            return client.focus();
+          }
+        }
+        if (self.clients.openWindow) {
+          return self.clients.openWindow(targetUrl);
+        }
+        return undefined;
+      }),
+  );
+});
+
 serwist.addEventListeners();
