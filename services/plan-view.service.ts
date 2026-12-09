@@ -1,0 +1,405 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
+import type { Database, Json } from "@/lib/db/database.types";
+import {
+  classifyRunnerLevel,
+  deriveTrainingZonesFromVdot,
+  resolveTrainingZones,
+} from "@/lib/training";
+import type {
+  DbPlanWeekRow,
+  DbSessionLogSummary,
+  DbSessionRow,
+} from "@/lib/training/dashboard";
+import { getTodayIsoInTimezone } from "@/services/onboarding.service";
+import type {
+  PlanInput,
+  RiskTolerance,
+  SessionStatus,
+  SessionStep,
+  SessionType,
+  TrainingPhase,
+  TrainingZones,
+} from "@/types/training";
+
+const sessionStepSchema = z.object({
+  label: z.string(),
+  durationSec: z.number().optional(),
+  distanceM: z.number().optional(),
+  zone: z.enum([
+    "easy",
+    "marathon",
+    "threshold",
+    "interval",
+    "repetition",
+    "recovery",
+    "strength",
+    "mobility",
+  ]),
+  targetPaceLowS: z.number().optional(),
+  targetPaceHighS: z.number().optional(),
+  targetRpe: z.number().optional(),
+  repeats: z.number().optional(),
+  recoverySec: z.number().optional(),
+});
+
+const sessionStepsArraySchema = z.array(sessionStepSchema);
+
+export function parseSessionSteps(raw: Json): SessionStep[] {
+  const parsed = sessionStepsArraySchema.safeParse(raw);
+  return parsed.success ? parsed.data : [];
+}
+
+function mapDbSessionRow(
+  row: Database["public"]["Tables"]["sessions"]["Row"],
+): DbSessionRow {
+  return {
+    id: row.id,
+    planWeekId: row.plan_week_id,
+    date: row.date,
+    type: row.type as SessionType,
+    title: row.title,
+    purpose: row.purpose,
+    plannedDistanceM: row.planned_distance_m,
+    plannedDurationS: row.planned_duration_s,
+    structure: parseSessionSteps(row.structure),
+    targetPaceLowS: row.target_pace_low_s,
+    targetPaceHighS: row.target_pace_high_s,
+    targetRpe: row.target_rpe,
+    status: row.status as SessionStatus,
+    movedFrom: row.moved_from,
+  };
+}
+
+export interface ActivePlanBundle {
+  todayIso: string;
+  timezone: string;
+  plan: {
+    id: string;
+    startDate: string;
+    endDate: string;
+    generatorVersion: string;
+    version: number;
+  };
+  goal: {
+    id: string;
+    distanceM: number;
+    raceDate: string | null;
+    targetTimeS: number | null;
+  } | null;
+  weeks: DbPlanWeekRow[];
+  sessions: DbSessionRow[];
+  logs: DbSessionLogSummary[];
+}
+
+export async function fetchActivePlanBundle(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+): Promise<ActivePlanBundle | null> {
+  const [{ data: profile }, { data: planRow }] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("timezone")
+      .eq("user_id", userId)
+      .maybeSingle(),
+    supabase
+      .from("plans")
+      .select("id, goal_id, start_date, end_date, version, generator_version")
+      .eq("user_id", userId)
+      .eq("status", "active")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+
+  const timezone = profile?.timezone ?? "Asia/Jakarta";
+  const todayIso = getTodayIsoInTimezone(timezone);
+
+  if (!planRow) {
+    return null;
+  }
+
+  const [{ data: goalRow }, { data: weekRows }, { data: logRows }] =
+    await Promise.all([
+      supabase
+        .from("goals")
+        .select("id, distance_m, race_date, target_time_s")
+        .eq("id", planRow.goal_id)
+        .eq("user_id", userId)
+        .maybeSingle(),
+      supabase
+        .from("plan_weeks")
+        .select("id, week_index, phase, target_km, is_cutback")
+        .eq("plan_id", planRow.id)
+        .eq("user_id", userId)
+        .order("week_index", { ascending: true }),
+      supabase
+        .from("session_logs")
+        .select(
+          "session_id, actual_distance_m, actual_duration_s, rpe, feeling, created_at",
+        )
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(120),
+    ]);
+
+  const weeks: DbPlanWeekRow[] = (weekRows ?? []).map((w) => ({
+    id: w.id,
+    weekIndex: w.week_index,
+    phase: w.phase as TrainingPhase,
+    targetKm: Number(w.target_km),
+    isCutback: w.is_cutback,
+  }));
+
+  const weekIds = weeks.map((w) => w.id);
+  let sessions: DbSessionRow[] = [];
+
+  if (weekIds.length > 0) {
+    const { data: sessionRows } = await supabase
+      .from("sessions")
+      .select("*")
+      .in("plan_week_id", weekIds)
+      .eq("user_id", userId)
+      .order("date", { ascending: true });
+
+    sessions = (sessionRows ?? []).map(mapDbSessionRow);
+  }
+
+  const logs: DbSessionLogSummary[] = (logRows ?? []).map((l) => ({
+    sessionId: l.session_id,
+    actualDistanceM: l.actual_distance_m,
+    actualDurationS: l.actual_duration_s,
+    rpe: l.rpe,
+    feeling: l.feeling,
+  }));
+
+  return {
+    todayIso,
+    timezone,
+    plan: {
+      id: planRow.id,
+      startDate: planRow.start_date,
+      endDate: planRow.end_date,
+      generatorVersion: planRow.generator_version,
+      version: planRow.version,
+    },
+    goal: goalRow
+      ? {
+          id: goalRow.id,
+          distanceM: goalRow.distance_m,
+          raceDate: goalRow.race_date,
+          targetTimeS: goalRow.target_time_s,
+        }
+      : null,
+    weeks,
+    sessions,
+    logs,
+  };
+}
+
+export interface SessionDetailBundle {
+  todayIso: string;
+  session: DbSessionRow;
+  week: DbPlanWeekRow | null;
+  plan: ActivePlanBundle["plan"];
+  swapCandidates: DbSessionRow[];
+  logs: Array<{
+    id: string;
+    actualDistanceM: number | null;
+    actualDurationS: number | null;
+    rpe: number | null;
+    feeling: string | null;
+    notes: string | null;
+    source: string;
+    createdAt: string;
+  }>;
+  matchedActivity: {
+    id: string;
+    provider: string;
+    distanceM: number;
+    movingTimeS: number;
+    avgHr: number | null;
+    elevationM: number | null;
+    startedAt: string;
+  } | null;
+}
+
+export async function fetchSessionDetailBundle(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  sessionId: string,
+): Promise<SessionDetailBundle | null> {
+  const bundle = await fetchActivePlanBundle(supabase, userId);
+  if (!bundle) return null;
+
+  const session = bundle.sessions.find((s) => s.id === sessionId);
+  if (!session) return null;
+
+  const week = bundle.weeks.find((w) => w.id === session.planWeekId) ?? null;
+
+  // Candidate sessions within +/- 1 week for safe schedule swapping
+  const currentWeekIdx = week?.weekIndex ?? 1;
+  const nearbyWeekIds = new Set(
+    bundle.weeks
+      .filter((w) => Math.abs(w.weekIndex - currentWeekIdx) <= 1)
+      .map((w) => w.id),
+  );
+  const swapCandidates = bundle.sessions.filter(
+    (s) =>
+      s.id !== session.id &&
+      s.type !== "race" &&
+      s.status !== "completed" &&
+      nearbyWeekIds.has(s.planWeekId),
+  );
+
+  const [{ data: detailLogs }, { data: matchedActivity }] = await Promise.all([
+    supabase
+      .from("session_logs")
+      .select(
+        "id, actual_distance_m, actual_duration_s, rpe, feeling, notes, source, created_at",
+      )
+      .eq("session_id", session.id)
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("activities")
+      .select(
+        "id, provider, distance_m, moving_time_s, avg_hr, elevation_m, started_at",
+      )
+      .eq("matched_session_id", session.id)
+      .eq("user_id", userId)
+      .limit(1)
+      .maybeSingle(),
+  ]);
+
+  return {
+    todayIso: bundle.todayIso,
+    session,
+    week,
+    plan: bundle.plan,
+    swapCandidates,
+    logs: (detailLogs ?? []).map((row) => ({
+      id: row.id,
+      actualDistanceM: row.actual_distance_m,
+      actualDurationS: row.actual_duration_s,
+      rpe: row.rpe,
+      feeling: row.feeling,
+      notes: row.notes,
+      source: row.source,
+      createdAt: row.created_at,
+    })),
+    matchedActivity: matchedActivity
+      ? {
+          id: matchedActivity.id,
+          provider: matchedActivity.provider,
+          distanceM: matchedActivity.distance_m,
+          movingTimeS: matchedActivity.moving_time_s,
+          avgHr: matchedActivity.avg_hr,
+          elevationM: matchedActivity.elevation_m,
+          startedAt: matchedActivity.started_at,
+        }
+      : null,
+  };
+}
+
+/**
+ * Loads reconstructed PlanInput & TrainingZones for validatePlan() during schedule edits.
+ */
+export async function fetchPlanValidationContext(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+): Promise<{
+  bundle: ActivePlanBundle;
+  input: PlanInput;
+  zones: TrainingZones;
+  level: "beginner" | "intermediate" | "advanced";
+} | null> {
+  const bundle = await fetchActivePlanBundle(supabase, userId);
+  if (!bundle || !bundle.goal) return null;
+
+  const [{ data: fitness }, { data: availability }] = await Promise.all([
+    supabase
+      .from("fitness_snapshots")
+      .select(
+        "weekly_km_4w, longest_run_m, recent_race_distance_m, recent_race_time_s, vdot",
+      )
+      .eq("user_id", userId)
+      .order("captured_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from("availability")
+      .select("*")
+      .eq("user_id", userId)
+      .maybeSingle(),
+  ]);
+
+  const rawMaxMap =
+    availability?.max_minutes_by_day &&
+    typeof availability.max_minutes_by_day === "object" &&
+    !Array.isArray(availability.max_minutes_by_day)
+      ? (availability.max_minutes_by_day as Record<string, unknown>)
+      : {};
+
+  const maxMinutesByDay: Partial<Record<number, number>> = {};
+  for (const [k, v] of Object.entries(rawMaxMap)) {
+    const dow = Number(k);
+    if (
+      Number.isInteger(dow) &&
+      dow >= 0 &&
+      dow <= 6 &&
+      typeof v === "number"
+    ) {
+      maxMinutesByDay[dow] = v;
+    }
+  }
+
+  const fitnessInput: PlanInput["fitness"] = {
+    weeklyKm4w: Number(fitness?.weekly_km_4w ?? 15),
+    longestRunM: fitness?.longest_run_m ?? 5_000,
+    recentRace:
+      fitness?.recent_race_distance_m && fitness?.recent_race_time_s
+        ? {
+            distanceM: fitness.recent_race_distance_m,
+            timeS: fitness.recent_race_time_s,
+          }
+        : undefined,
+  };
+
+  const daysAvailable = availability?.days_available ?? [1, 3, 5, 0];
+  const input: PlanInput = {
+    goal: {
+      distanceM: bundle.goal.distanceM,
+      raceDate: bundle.goal.raceDate ?? undefined,
+      targetTimeS: bundle.goal.targetTimeS ?? undefined,
+    },
+    fitness: fitnessInput,
+    availability: {
+      daysAvailable,
+      longRunDay: availability?.long_run_day ?? 0,
+      maxMinutesByDay,
+      runsPerWeek: Math.min(4, daysAvailable.length),
+    },
+    prefs: {
+      riskTolerance: (availability?.risk_tolerance ??
+        "normal") as RiskTolerance,
+      strength: availability?.include_strength ?? true,
+      mobility: availability?.include_mobility ?? true,
+    },
+    startDate: bundle.plan.startDate,
+  };
+
+  const zones = fitness?.vdot
+    ? deriveTrainingZonesFromVdot(Number(fitness.vdot), "vdot")
+    : resolveTrainingZones({
+        recentRace: fitnessInput.recentRace,
+        goal: input.goal,
+      });
+
+  return {
+    bundle,
+    input,
+    zones,
+    level: classifyRunnerLevel(fitnessInput),
+  };
+}

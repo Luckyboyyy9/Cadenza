@@ -1,0 +1,766 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRightLeft,
+  CalendarClock,
+  CheckCircle2,
+  ClipboardEdit,
+  Loader2,
+  SkipForward,
+  Watch,
+} from "lucide-react";
+import {
+  FEELING_OPTIONS,
+  formatDurationMinutesId,
+  formatIsoDateShortId,
+  formatKmId,
+  formatMetersAsKmId,
+  formatPaceWindowId,
+  getShortDayLabelId,
+  PHASE_LABELS,
+  SESSION_STATUS_LABELS,
+  SESSION_TYPE_LABELS,
+  SESSION_TYPE_ZONE_VARIANT,
+  TRAINING_UI_COPY,
+} from "@/lib/i18n/training-ui";
+import { getDayOfWeekIso } from "@/lib/training/date";
+import type { SessionDetailBundle } from "@/services/plan-view.service";
+import type { FeelingRating } from "@/types/training";
+import {
+  logSessionManualAction,
+  quickCompleteAction,
+  rescheduleSessionAction,
+  skipSessionAction,
+  swapSessionsAction,
+} from "@/app/(app)/plan/[sessionId]/actions";
+import { BentoCard } from "@/components/ui/bento-card";
+import { Button } from "@/components/ui/button";
+import { Sheet } from "@/components/ui/sheet";
+import { StickerChip } from "@/components/ui/sticker-chip";
+import { Toaster, toast } from "@/components/ui/toast";
+import { IntensityBar } from "./intensity-bar";
+import { StepList } from "./step-list";
+
+interface SessionDetailViewProps {
+  bundle: SessionDetailBundle;
+}
+
+export function SessionDetailView({ bundle }: SessionDetailViewProps) {
+  const router = useRouter();
+  const copy = TRAINING_UI_COPY.detail;
+  const { session, week, plan, swapCandidates, logs, matchedActivity } = bundle;
+
+  const [isBusy, setIsBusy] = React.useState(false);
+  const [errorBanner, setErrorBanner] = React.useState("");
+
+  // Drawer states
+  const [logOpen, setLogOpen] = React.useState(false);
+  const [moveOpen, setMoveOpen] = React.useState(false);
+  const [swapOpen, setSwapOpen] = React.useState(false);
+  const [skipOpen, setSkipOpen] = React.useState(false);
+
+  // Manual log form state
+  const defaultDistKm =
+    session.plannedDistanceM && session.plannedDistanceM > 0
+      ? Math.round((session.plannedDistanceM / 1000) * 10) / 10
+      : 5;
+  const defaultDurMin =
+    session.plannedDurationS && session.plannedDurationS > 0
+      ? Math.max(1, Math.round(session.plannedDurationS / 60))
+      : 30;
+
+  const [actualDistanceKm, setActualDistanceKm] = React.useState(defaultDistKm);
+  const [actualDurationMin, setActualDurationMin] =
+    React.useState(defaultDurMin);
+  const [rpe, setRpe] = React.useState<number>(session.targetRpe ?? 5);
+  const [feeling, setFeeling] = React.useState<FeelingRating>("good");
+  const [notes, setNotes] = React.useState("");
+
+  // Reschedule / swap state
+  const [targetDate, setTargetDate] = React.useState(session.date);
+  const [swapTargetId, setSwapTargetId] = React.useState(
+    swapCandidates[0]?.id ?? "",
+  );
+
+  const dow = getDayOfWeekIso(session.date);
+  const dateLabel = `${getShortDayLabelId(dow)}, ${formatIsoDateShortId(session.date)}`;
+  const isCompleted = session.status === "completed";
+  const isRace = session.type === "race";
+
+  const handleQuickComplete = async () => {
+    if (isBusy) return;
+    setErrorBanner("");
+    setIsBusy(true);
+    try {
+      const res = await quickCompleteAction(session.id);
+      if (!res.ok) {
+        setErrorBanner(res.error);
+        return;
+      }
+      toast.success(res.message);
+      router.refresh();
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleManualLogSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isBusy) return;
+    setErrorBanner("");
+    setIsBusy(true);
+    try {
+      const res = await logSessionManualAction(session.id, {
+        actualDistanceKm,
+        actualDurationMin,
+        rpe,
+        feeling,
+        notes,
+      });
+      if (!res.ok) {
+        setErrorBanner(res.error);
+        return;
+      }
+      setLogOpen(false);
+      toast.success(res.message);
+      router.refresh();
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleMoveSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isBusy) return;
+    setErrorBanner("");
+    setIsBusy(true);
+    try {
+      const res = await rescheduleSessionAction(session.id, targetDate);
+      if (!res.ok) {
+        setErrorBanner(res.error);
+        setMoveOpen(false);
+        return;
+      }
+      setMoveOpen(false);
+      toast.success(res.message);
+      router.refresh();
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleSwapSubmit = async () => {
+    if (isBusy || !swapTargetId) return;
+    setErrorBanner("");
+    setIsBusy(true);
+    try {
+      const res = await swapSessionsAction(session.id, swapTargetId);
+      if (!res.ok) {
+        setErrorBanner(res.error);
+        setSwapOpen(false);
+        return;
+      }
+      setSwapOpen(false);
+      toast.success(res.message);
+      router.refresh();
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleSkipConfirm = async () => {
+    if (isBusy) return;
+    setErrorBanner("");
+    setIsBusy(true);
+    try {
+      const res = await skipSessionAction(session.id);
+      if (!res.ok) {
+        setErrorBanner(res.error);
+        setSkipOpen(false);
+        return;
+      }
+      setSkipOpen(false);
+      toast.success(res.message);
+      router.refresh();
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <Toaster />
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link
+          href="/plan"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-sans text-xs font-semibold text-foreground hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <span>{copy.backToPlan}</span>
+        </Link>
+
+        <div className="flex items-center gap-2">
+          {week ? (
+            <span className="font-mono text-xs font-semibold text-muted">
+              {PHASE_LABELS[week.phase]} · Minggu {week.weekIndex}
+            </span>
+          ) : null}
+          <span
+            className={`rounded-lg px-2.5 py-1 font-mono text-xs font-bold ${
+              isCompleted
+                ? "bg-zone-easy text-ink"
+                : session.status === "skipped"
+                  ? "bg-surface-3 text-muted"
+                  : "bg-surface-2 text-foreground"
+            }`}
+          >
+            {SESSION_STATUS_LABELS[session.status]}
+          </span>
+        </div>
+      </div>
+
+      {errorBanner ? (
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-2xl border border-danger/35 bg-surface p-4 text-xs font-medium text-foreground shadow-sm"
+        >
+          <AlertCircle
+            className="mt-0.5 h-4 w-4 shrink-0 text-danger"
+            aria-hidden="true"
+          />
+          <span>{errorBanner}</span>
+        </div>
+      ) : null}
+
+      {/* Main Session Hero Card */}
+      <BentoCard variant="accent" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <StickerChip variant={SESSION_TYPE_ZONE_VARIANT[session.type]}>
+            {SESSION_TYPE_LABELS[session.type]}
+          </StickerChip>
+          <span className="font-mono text-xs font-semibold text-muted tabular-nums">
+            {dateLabel}
+            {session.movedFrom
+              ? ` (dari ${formatIsoDateShortId(session.movedFrom)})`
+              : ""}
+          </span>
+        </div>
+
+        <div>
+          <h2 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            {session.title}
+          </h2>
+          <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 font-mono tabular-nums">
+            {session.plannedDistanceM && session.plannedDistanceM > 0 ? (
+              <span className="font-display text-3xl font-bold text-foreground">
+                {formatMetersAsKmId(session.plannedDistanceM)}
+              </span>
+            ) : null}
+            {session.plannedDurationS && session.plannedDurationS > 0 ? (
+              <span className="text-sm font-semibold text-muted">
+                {formatDurationMinutesId(session.plannedDurationS)}
+              </span>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-border bg-surface-2 p-3">
+          <div>
+            <span className="block font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+              {copy.paceTargetLabel}
+            </span>
+            <span className="mt-0.5 block font-mono text-sm font-bold text-foreground tabular-nums">
+              {formatPaceWindowId(
+                session.targetPaceLowS,
+                session.targetPaceHighS,
+              )}
+            </span>
+          </div>
+          <div>
+            <span className="block font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+              {copy.rpeTargetLabel}
+            </span>
+            <span className="mt-0.5 block font-mono text-sm font-bold text-foreground tabular-nums">
+              {session.targetRpe ? `${session.targetRpe}/10` : "Fleksibel"}
+            </span>
+          </div>
+        </div>
+
+        {session.type !== "rest" ? (
+          <div className="space-y-1.5">
+            <span className="block font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+              {copy.intensityTitle}
+            </span>
+            <IntensityBar
+              sessionType={session.type}
+              structure={session.structure}
+            />
+          </div>
+        ) : null}
+
+        {session.purpose ? (
+          <div className="rounded-xl border border-border bg-surface-2 p-3.5">
+            <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+              {copy.whyTitle}
+            </p>
+            <p className="mt-1 text-sm leading-relaxed text-foreground">
+              {session.purpose}
+            </p>
+          </div>
+        ) : null}
+      </BentoCard>
+
+      {/* Structured workout steps */}
+      {session.structure.length > 0 ? (
+        <BentoCard className="space-y-3">
+          <h3 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+            {copy.stepsTitle}
+          </h3>
+          <StepList steps={session.structure} />
+        </BentoCard>
+      ) : null}
+
+      {/* Matched Watch / Strava Activity OR Phase 4 Watch Sync notice */}
+      {matchedActivity ? (
+        <BentoCard variant="inset" className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-foreground uppercase">
+              <Watch className="h-4 w-4 text-secondary" aria-hidden="true" />
+              Sinkronisasi {matchedActivity.provider}
+            </span>
+            <span className="font-mono text-xs text-muted tabular-nums">
+              {formatMetersAsKmId(matchedActivity.distanceM)} ·{" "}
+              {formatDurationMinutesId(matchedActivity.movingTimeS)}
+            </span>
+          </div>
+          {matchedActivity.avgHr ? (
+            <p className="font-mono text-xs text-muted tabular-nums">
+              HR rata-rata {matchedActivity.avgHr} bpm
+            </p>
+          ) : null}
+        </BentoCard>
+      ) : (
+        <div className="flex items-start gap-2.5 rounded-2xl border border-border bg-surface px-4 py-3 text-xs text-muted">
+          <Watch
+            className="mt-0.5 h-4 w-4 shrink-0 text-secondary"
+            aria-hidden="true"
+          />
+          <p className="leading-relaxed">{copy.watchSyncNote}</p>
+        </div>
+      )}
+
+      {/* Recorded logs */}
+      {logs.length > 0 ? (
+        <BentoCard className="space-y-2.5">
+          <h3 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+            Catatan Tersimpan
+          </h3>
+          <ul className="space-y-2">
+            {logs.map((log) => (
+              <li
+                key={log.id}
+                className="rounded-xl border border-border bg-surface-2 p-3 text-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 font-mono font-semibold text-foreground tabular-nums">
+                  <span>
+                    {log.actualDistanceM !== null
+                      ? formatMetersAsKmId(log.actualDistanceM)
+                      : "0 km"}{" "}
+                    ·{" "}
+                    {log.actualDurationS !== null
+                      ? formatDurationMinutesId(log.actualDurationS)
+                      : "0 mnt"}
+                  </span>
+                  <span>
+                    {log.rpe ? `RPE ${log.rpe}/10` : ""}
+                    {log.feeling
+                      ? ` · ${
+                          FEELING_OPTIONS.find((f) => f.value === log.feeling)
+                            ?.label ?? log.feeling
+                        }`
+                      : ""}
+                  </span>
+                </div>
+                {log.notes ? (
+                  <p className="mt-1.5 text-muted">{log.notes}</p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </BentoCard>
+      ) : null}
+
+      {/* Primary completion & manual log CTAs */}
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <Button
+          type="button"
+          variant={isCompleted ? "secondary" : "primary"}
+          size="lg"
+          disabled={isBusy || isCompleted}
+          onClick={handleQuickComplete}
+          className="gap-2"
+        >
+          {isBusy ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+          )}
+          <span>{isCompleted ? copy.alreadyCompleted : copy.markComplete}</span>
+        </Button>
+
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          disabled={isBusy}
+          onClick={() => setLogOpen(true)}
+          className="gap-2"
+        >
+          <ClipboardEdit className="h-4 w-4" aria-hidden="true" />
+          <span>{copy.manualLogBtn}</span>
+        </Button>
+      </div>
+
+      {/* Reschedule / Swap / Skip controls */}
+      {!isRace ? (
+        <div className="grid grid-cols-3 gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={isBusy}
+            onClick={() => setMoveOpen(true)}
+            className="gap-1 border border-border bg-surface"
+          >
+            <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{copy.moveBtn}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={isBusy || swapCandidates.length === 0}
+            onClick={() => setSwapOpen(true)}
+            className="gap-1 border border-border bg-surface"
+          >
+            <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{copy.swapBtn}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={isBusy || session.status === "skipped"}
+            onClick={() => setSkipOpen(true)}
+            className="gap-1 border border-border bg-surface"
+          >
+            <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{copy.skipBtn}</span>
+          </Button>
+        </div>
+      ) : null}
+
+      {/* Sheet 1: Manual Log */}
+      <Sheet
+        open={logOpen}
+        onOpenChange={setLogOpen}
+        title={copy.logSheetTitle}
+      >
+        <form onSubmit={handleManualLogSubmit} className="space-y-4">
+          <h3 className="font-display text-lg font-bold text-foreground">
+            {copy.logSheetTitle}
+          </h3>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label
+                htmlFor="log-distance-km"
+                className="mb-1 block font-mono text-xs font-semibold text-muted"
+              >
+                Jarak (km)
+              </label>
+              <input
+                id="log-distance-km"
+                type="number"
+                step="0.1"
+                min={0}
+                max={120}
+                value={actualDistanceKm}
+                onChange={(e) => setActualDistanceKm(Number(e.target.value))}
+                className="min-h-[44px] w-full rounded-xl border border-border bg-surface-2 px-3 py-2 font-mono text-base font-bold text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="log-duration-min"
+                className="mb-1 block font-mono text-xs font-semibold text-muted"
+              >
+                Durasi (menit)
+              </label>
+              <input
+                id="log-duration-min"
+                type="number"
+                min={1}
+                max={720}
+                value={actualDurationMin}
+                onChange={(e) => setActualDurationMin(Number(e.target.value))}
+                className="min-h-[44px] w-full rounded-xl border border-border bg-surface-2 px-3 py-2 font-mono text-base font-bold text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <span className="block font-mono text-xs font-semibold text-muted">
+              Tingkat Usaha / RPE (1 = Sangat Ringan, 10 = Maksimal)
+            </span>
+            <div className="grid grid-cols-5 gap-1.5">
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((val) => (
+                <button
+                  key={val}
+                  type="button"
+                  aria-pressed={rpe === val}
+                  onClick={() => setRpe(val)}
+                  className={`min-h-[44px] cursor-pointer rounded-xl border font-mono text-sm font-bold tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
+                    rpe === val
+                      ? "border-primary bg-primary text-on-primary"
+                      : "border-border bg-surface-2 text-foreground hover:bg-surface-3"
+                  }`}
+                >
+                  {val}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <span className="block font-mono text-xs font-semibold text-muted">
+              Perasaan tubuh setelah sesi
+            </span>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {FEELING_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={feeling === opt.value}
+                  onClick={() => setFeeling(opt.value)}
+                  className={`min-h-[48px] cursor-pointer rounded-xl border px-3 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
+                    feeling === opt.value
+                      ? "border-primary bg-surface-2 shadow-sm"
+                      : "border-border bg-surface hover:bg-surface-2"
+                  }`}
+                >
+                  <span className="block text-xs font-bold text-foreground">
+                    {opt.label}
+                  </span>
+                  <span className="block text-[11px] text-muted">
+                    {opt.hint}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {feeling === "pain" ? (
+            <div
+              role="status"
+              className="flex items-start gap-3 rounded-xl border border-border-strong/30 bg-surface-2 p-3 text-xs"
+            >
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-warning text-ink">
+                <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <p className="leading-relaxed text-foreground">
+                {copy.painWarning}
+              </p>
+            </div>
+          ) : null}
+
+          <div>
+            <label
+              htmlFor="log-notes"
+              className="mb-1 block font-mono text-xs font-semibold text-muted"
+            >
+              Catatan singkat (opsional)
+            </label>
+            <textarea
+              id="log-notes"
+              rows={2}
+              maxLength={500}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Mis. cuaca lembap, kaki terasa ringan di 3 km akhir"
+              className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+            />
+          </div>
+
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            disabled={isBusy}
+            className="w-full"
+          >
+            {isBusy ? "Menyimpan..." : copy.logConfirm}
+          </Button>
+        </form>
+      </Sheet>
+
+      {/* Sheet 2: Move / Reschedule */}
+      <Sheet
+        open={moveOpen}
+        onOpenChange={setMoveOpen}
+        title={copy.moveSheetTitle}
+      >
+        <form onSubmit={handleMoveSubmit} className="space-y-4">
+          <div>
+            <h3 className="font-display text-lg font-bold text-foreground">
+              {copy.moveSheetTitle}
+            </h3>
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              {copy.moveSheetDesc}
+            </p>
+          </div>
+
+          <div>
+            <label
+              htmlFor="move-target-date"
+              className="mb-1 block font-mono text-xs font-semibold text-muted"
+            >
+              Tanggal tujuan
+            </label>
+            <input
+              id="move-target-date"
+              type="date"
+              min={plan.startDate}
+              max={plan.endDate}
+              value={targetDate}
+              onChange={(e) => setTargetDate(e.target.value)}
+              className="min-h-[48px] w-full rounded-xl border border-border bg-surface-2 px-3.5 py-2 font-mono text-base font-semibold text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+            />
+          </div>
+
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            disabled={isBusy}
+            className="w-full"
+          >
+            {isBusy ? "Memeriksa aturan..." : copy.moveConfirm}
+          </Button>
+        </form>
+      </Sheet>
+
+      {/* Sheet 3: Swap */}
+      <Sheet
+        open={swapOpen}
+        onOpenChange={setSwapOpen}
+        title={copy.swapSheetTitle}
+      >
+        <div className="space-y-4">
+          <div>
+            <h3 className="font-display text-lg font-bold text-foreground">
+              {copy.swapSheetTitle}
+            </h3>
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              {copy.swapSheetDesc}
+            </p>
+          </div>
+
+          {swapCandidates.length === 0 ? (
+            <p className="text-sm text-muted">{copy.swapEmpty}</p>
+          ) : (
+            <div className="space-y-2">
+              {swapCandidates.map((cand) => {
+                const selected = cand.id === swapTargetId;
+                const candDow = getDayOfWeekIso(cand.date);
+                return (
+                  <button
+                    key={cand.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setSwapTargetId(cand.id)}
+                    className={`flex min-h-[52px] w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
+                      selected
+                        ? "border-primary bg-surface-2 shadow-sm"
+                        : "border-border bg-surface hover:bg-surface-2"
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-foreground">
+                        {cand.title}
+                      </p>
+                      <p className="font-mono text-xs text-muted">
+                        {getShortDayLabelId(candDow)},{" "}
+                        {formatIsoDateShortId(cand.date)}
+                      </p>
+                    </div>
+                    <StickerChip variant={SESSION_TYPE_ZONE_VARIANT[cand.type]}>
+                      {cand.plannedDistanceM && cand.plannedDistanceM > 0
+                        ? `${formatKmId(cand.plannedDistanceM / 1000)} km`
+                        : SESSION_TYPE_LABELS[cand.type]}
+                    </StickerChip>
+                  </button>
+                );
+              })}
+
+              <Button
+                type="button"
+                variant="primary"
+                size="lg"
+                disabled={isBusy || !swapTargetId}
+                onClick={handleSwapSubmit}
+                className="mt-2 w-full"
+              >
+                {isBusy ? "Memvalidasi..." : "Tukar sekarang"}
+              </Button>
+            </div>
+          )}
+        </div>
+      </Sheet>
+
+      {/* Sheet 4: Skip confirmation */}
+      <Sheet
+        open={skipOpen}
+        onOpenChange={setSkipOpen}
+        title={copy.skipSheetTitle}
+      >
+        <div className="space-y-4">
+          <div>
+            <h3 className="font-display text-lg font-bold text-foreground">
+              {copy.skipSheetTitle}
+            </h3>
+            <p className="mt-1.5 text-sm leading-relaxed text-muted">
+              {copy.skipSheetDesc}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setSkipOpen(false)}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              disabled={isBusy}
+              onClick={handleSkipConfirm}
+            >
+              {isBusy ? "Menyimpan..." : copy.skipConfirm}
+            </Button>
+          </div>
+        </div>
+      </Sheet>
+    </div>
+  );
+}

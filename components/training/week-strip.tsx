@@ -1,0 +1,112 @@
+import Link from "next/link";
+import { Check, ArrowRightLeft, Minus } from "lucide-react";
+import {
+  formatIsoDateShortId,
+  getShortDayLabelId,
+  SESSION_STATUS_LABELS,
+  SESSION_TYPE_LABELS,
+} from "@/lib/i18n/training-ui";
+import type { WeekStripDay } from "@/lib/training/dashboard";
+
+interface WeekStripProps {
+  days: WeekStripDay[];
+}
+
+export function WeekStrip({ days }: WeekStripProps) {
+  return (
+    <ul
+      className="grid grid-cols-7 gap-1.5"
+      aria-label="Ringkasan jadwal 7 hari"
+    >
+      {days.map((day) => {
+        const dayName = getShortDayLabelId(day.dayOfWeek);
+        const dateLabel = formatIsoDateShortId(day.date);
+        const sessionLabel = day.sessionType
+          ? SESSION_TYPE_LABELS[day.sessionType]
+          : "Rest Day";
+        const statusText =
+          day.status === "rest"
+            ? "Istirahat"
+            : day.status === "completed"
+              ? SESSION_STATUS_LABELS.completed
+              : day.status === "missed"
+                ? SESSION_STATUS_LABELS.skipped
+                : day.status === "moved"
+                  ? SESSION_STATUS_LABELS.moved
+                  : SESSION_STATUS_LABELS.scheduled;
+
+        const ariaLabel = `${dayName} ${dateLabel}: ${sessionLabel} (${statusText})`;
+
+        const circleClasses = day.isToday
+          ? "border-ink/25 bg-volt text-ink ring-2 ring-primary/40"
+          : day.status === "completed"
+            ? "border-zone-easy-strong/40 bg-zone-easy text-ink"
+            : day.status === "missed"
+              ? "border-border bg-surface-3 text-muted"
+              : day.status === "rest"
+                ? "border-border bg-surface-2 text-muted"
+                : "border-border-strong/30 bg-surface-2 text-foreground";
+
+        const content = (
+          <div className="flex flex-col items-center gap-1.5 py-1">
+            <span
+              className={`font-mono text-[10px] font-bold uppercase ${
+                day.isToday ? "text-foreground" : "text-muted"
+              }`}
+            >
+              {dayName}
+            </span>
+            <span
+              className={`flex h-9 w-9 items-center justify-center rounded-full border font-mono text-xs font-bold tabular-nums transition-transform ${circleClasses}`}
+            >
+              {day.status === "completed" ? (
+                <Check
+                  className="h-4 w-4"
+                  strokeWidth={2.75}
+                  aria-hidden="true"
+                />
+              ) : day.status === "moved" ? (
+                <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : day.status === "rest" ? (
+                <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                day.date.slice(8, 10).replace(/^0/, "")
+              )}
+            </span>
+            <span
+              aria-hidden="true"
+              className={`h-1.5 w-1.5 rounded-full ${
+                day.status === "missed"
+                  ? "bg-muted/50"
+                  : day.isToday
+                    ? "bg-primary"
+                    : "bg-transparent"
+              }`}
+            />
+          </div>
+        );
+
+        return (
+          <li key={day.date} className="min-w-0">
+            {day.sessionId ? (
+              <Link
+                href={`/plan/${day.sessionId}`}
+                aria-label={ariaLabel}
+                className="flex min-h-[44px] flex-col items-center justify-center rounded-xl hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              >
+                {content}
+              </Link>
+            ) : (
+              <div
+                aria-label={ariaLabel}
+                className="flex min-h-[44px] flex-col items-center justify-center rounded-xl"
+              >
+                {content}
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
