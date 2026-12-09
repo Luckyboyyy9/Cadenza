@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import * as React from "react";
 import {
   Activity,
@@ -11,6 +12,7 @@ import {
   CheckCircle2,
   Flame,
   HeartPulse,
+  PlusCircle,
   Table2,
   Timer,
 } from "lucide-react";
@@ -22,14 +24,17 @@ import {
 import { BentoCard } from "@/components/ui/bento-card";
 import { Button } from "@/components/ui/button";
 import { CustomDropdown } from "@/components/ui/custom-dropdown";
+import { Sheet } from "@/components/ui/sheet";
 import { StatBlock } from "@/components/ui/stat-block";
 import { StickerChip } from "@/components/ui/sticker-chip";
+import { Toaster, toast } from "@/components/ui/toast";
 
 interface ProgressDashboardProps {
   progress: ProgressBundle;
 }
 
 export function ProgressDashboard({ progress }: ProgressDashboardProps) {
+  const router = useRouter();
   const [windowWeeks, setWindowWeeks] = React.useState<"all" | "4" | "8">(
     "all",
   );
@@ -39,6 +44,40 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
   const [showConsistencyTable, setShowConsistencyTable] = React.useState(false);
   const [showHrZonesTable, setShowHrZonesTable] = React.useState(false);
   const [showPredictionTable, setShowPredictionTable] = React.useState(false);
+
+  // FR-40 Race Result Updater Sheet
+  const [raceOpen, setRaceOpen] = React.useState(false);
+  const [raceDistanceM, setRaceDistanceM] = React.useState<number>(10_000);
+  const [raceMinutes, setRaceMinutes] = React.useState<number>(60);
+  const [savingRace, setSavingRace] = React.useState(false);
+
+  const handleSaveRaceResult = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (savingRace) return;
+    setSavingRace(true);
+    try {
+      const res = await fetch("/api/progress/race-result", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          distanceM: raceDistanceM,
+          timeS: Math.round(raceMinutes * 60),
+        }),
+      });
+      const data = (await res.json()) as { message?: string; error?: string };
+      if (!res.ok) {
+        toast.error(data.error ?? "Gagal menyimpan hasil lomba.");
+        return;
+      }
+      setRaceOpen(false);
+      toast.success(data.message ?? "Prediksi lomba berhasil diperbarui.");
+      router.refresh();
+    } catch {
+      toast.error("Koneksi bermasalah saat menyimpan hasil lomba.");
+    } finally {
+      setSavingRace(false);
+    }
+  };
 
   const visibleVolume = React.useMemo(() => {
     if (windowWeeks === "4") return progress.weeklyVolume.slice(-4);
@@ -67,6 +106,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
 
   return (
     <div className="space-y-4">
+      <Toaster />
       {!progress.hasActivePlan ? (
         <BentoCard
           variant="accent"
@@ -822,6 +862,52 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
         </BentoCard>
       </div>
 
+      {/* Weekly Coach Digest (FR-36) */}
+      <BentoCard variant="inset" className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <CalendarCheck2
+              className="h-4 w-4 text-secondary"
+              aria-hidden="true"
+            />
+            <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+              Ringkasan Mingguan (Minggu {progress.weeklyDigest.weekIndex})
+            </h2>
+          </div>
+          {progress.weeklyDigest.isSunday ? (
+            <StickerChip variant="volt" className="px-2 py-0.5 text-[10px]">
+              Evaluasi Minggu
+            </StickerChip>
+          ) : null}
+        </div>
+        <div className="grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-3">
+          <div className="rounded-xl border border-border bg-surface p-3">
+            <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+              Capaian Minggu Ini
+            </p>
+            <p className="mt-1 leading-relaxed text-foreground">
+              {progress.weeklyDigest.achievement}
+            </p>
+          </div>
+          <div className="rounded-xl border border-border bg-surface p-3">
+            <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+              Satu Fokus Perbaikan
+            </p>
+            <p className="mt-1 leading-relaxed text-foreground">
+              {progress.weeklyDigest.focusImprovement}
+            </p>
+          </div>
+          <div className="rounded-xl border border-border bg-surface p-3">
+            <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+              Pratinjau Minggu Depan
+            </p>
+            <p className="mt-1 leading-relaxed text-foreground">
+              {progress.weeklyDigest.nextWeekPreview}
+            </p>
+          </div>
+        </div>
+      </BentoCard>
+
       {/* Chart 4: 180-Day Heart Rate Zone Distribution + Estimated Aerobic Capacity (VO2max) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <BentoCard className="space-y-3.5 lg:col-span-7">
@@ -962,18 +1048,31 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
             </h2>
           </div>
 
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => setShowPredictionTable((prev) => !prev)}
-            className="gap-1.5 border border-border"
-          >
-            <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>
-              {showPredictionTable ? "Sembunyikan Tabel" : "Tabel Data"}
-            </span>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setRaceOpen(true)}
+              className="gap-1.5"
+            >
+              <PlusCircle className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Catat Hasil Lomba</span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowPredictionTable((prev) => !prev)}
+              className="gap-1.5 border border-border"
+            >
+              <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {showPredictionTable ? "Sembunyikan Tabel" : "Tabel Data"}
+              </span>
+            </Button>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -1038,6 +1137,88 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
           </div>
         ) : null}
       </BentoCard>
+
+      <Sheet
+        open={raceOpen}
+        onOpenChange={setRaceOpen}
+        title="Catat Hasil Lomba / Tes Terbaru"
+      >
+        <form onSubmit={handleSaveRaceResult} className="space-y-4 font-sans">
+          <h3 className="font-display text-lg font-bold text-foreground">
+            Perbarui Prediksi dari Hasil Lomba
+          </h3>
+          <p className="text-xs leading-relaxed text-muted">
+            Masukkan jarak dan catatan waktu lomba atau tes maksimal terbaru
+            (mis. tes 30 menit atau 5K/10K). Prediksi lomba &amp; Kapasitas
+            Aerobik akan diperbarui tanpa mengubah zona detak jantung kustom jam
+            tanganmu.
+          </p>
+
+          <div className="space-y-2">
+            <span className="block text-xs font-semibold text-foreground">
+              Jarak Lomba / Tes
+            </span>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {[
+                { label: "5K", meters: 5_000, defaultMin: 30 },
+                { label: "10K", meters: 10_000, defaultMin: 60 },
+                { label: "Half Marathon", meters: 21_097, defaultMin: 135 },
+                { label: "Marathon", meters: 42_195, defaultMin: 285 },
+              ].map((opt) => (
+                <button
+                  key={opt.label}
+                  type="button"
+                  aria-pressed={raceDistanceM === opt.meters}
+                  onClick={() => {
+                    setRaceDistanceM(opt.meters);
+                    setRaceMinutes(opt.defaultMin);
+                  }}
+                  className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                    raceDistanceM === opt.meters
+                      ? "border-primary bg-primary text-on-primary"
+                      : "border-border bg-surface-2 text-foreground hover:bg-surface-3"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="race-result-minutes"
+              className="block text-xs font-semibold text-foreground"
+            >
+              Waktu Finis (menit)
+            </label>
+            <input
+              id="race-result-minutes"
+              type="number"
+              min={10}
+              max={600}
+              step={1}
+              value={raceMinutes}
+              onChange={(e) => setRaceMinutes(Number(e.target.value))}
+              className="min-h-[44px] w-full rounded-xl border border-border bg-surface-2 px-3 py-2 font-mono text-sm font-bold text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setRaceOpen(false)}
+            >
+              Batal
+            </Button>
+            <Button type="submit" variant="primary" disabled={savingRace}>
+              {savingRace ? "Menyimpan..." : "Simpan & Hitung Ulang"}
+            </Button>
+          </div>
+        </form>
+      </Sheet>
     </div>
   );
 }

@@ -4,7 +4,7 @@ import type {
   DbSessionRow,
 } from "@/lib/training/dashboard";
 import { isRunningSessionType } from "@/lib/training/dashboard";
-import { addDaysIso, diffDaysIso } from "@/lib/training/date";
+import { addDaysIso, diffDaysIso, getDayOfWeekIso } from "@/lib/training/date";
 import {
   calculateVdot,
   computeHeartRateZones,
@@ -14,7 +14,9 @@ import {
 } from "@/lib/training/zones";
 import type {
   CustomHeartRateZones,
+  HeartRateRange,
   RacePrediction,
+  SessionType,
   TrainingPhase,
 } from "@/types/training";
 
@@ -94,6 +96,23 @@ export interface EstimatedVo2maxSummary {
   summary: string;
 }
 
+export interface SessionAutoReview {
+  mainQuestion: string;
+  verdict: "on_target" | "easy_drift" | "zone_exceeded" | "incomplete";
+  verdictBadge: string;
+  plannedVsActualText: string;
+  driftNote: string | null;
+  recommendation: string;
+}
+
+export interface WeeklyCoachDigest {
+  weekIndex: number;
+  achievement: string;
+  focusImprovement: string;
+  nextWeekPreview: string;
+  isSunday: boolean;
+}
+
 export interface ProgressBundle {
   hasActivePlan: boolean;
   weeklyVolume: WeeklyVolumePoint[];
@@ -109,6 +128,7 @@ export interface ProgressBundle {
   hrZoneDistribution: HrZoneDistributionItem[];
   hrZoneSummary: string;
   estimatedVo2max: EstimatedVo2maxSummary;
+  weeklyDigest: WeeklyCoachDigest;
   totalActivitiesSynced: number;
   totalRunKm: number;
 }
@@ -771,6 +791,215 @@ export function computeEstimatedVo2max(options: {
   };
 }
 
+export function buildSessionAutoReview(options: {
+  sessionType: SessionType;
+  plannedDistanceM: number | null;
+  targetPaceLowS: number | null;
+  targetPaceHighS: number | null;
+  targetHr?: HeartRateRange | null;
+  activity: {
+    distanceM: number;
+    movingTimeS: number;
+    avgHr: number | null;
+    aerobicDecouplingPct?: number | null;
+  };
+}): SessionAutoReview {
+  const { sessionType, activity, targetHr } = options;
+  const plannedKm = (options.plannedDistanceM ?? 0) / 1000;
+  const actualKm = Math.round((activity.distanceM / 1000) * 10) / 10;
+  const actualPaceSec =
+    activity.distanceM >= 300 && activity.movingTimeS > 0
+      ? Math.round(activity.movingTimeS / (activity.distanceM / 1000))
+      : null;
+
+  const cleanHr = sanitizeObservedHeartRate(activity.avgHr);
+  const decoupling =
+    typeof options.activity.aerobicDecouplingPct === "number" &&
+    Number.isFinite(options.activity.aerobicDecouplingPct)
+      ? Math.round(options.activity.aerobicDecouplingPct * 10) / 10
+      : null;
+
+  const isEasyLike =
+    sessionType === "easy" ||
+    sessionType === "long_run" ||
+    sessionType === "recovery";
+
+  const paceStr = actualPaceSec ? formatPaceSecPerKmId(actualPaceSec) : "—";
+  const plannedVsActualText = `${actualKm.toFixed(1).replace(".", ",")} km aktual${
+    plannedKm > 0
+      ? ` (rencana ${plannedKm.toFixed(1).replace(".", ",")} km)`
+      : ""
+  } · rata-rata pace ${paceStr}${
+    cleanHr ? ` · detak jantung ${cleanHr} denyut/menit` : ""
+  }`;
+
+  const driftHigh = decoupling !== null && decoupling > 5.0;
+  const zoneHigh =
+    targetHr != null && cleanHr !== null && cleanHr > targetHr.maxBpm;
+
+  if (isEasyLike) {
+    const mainQuestion =
+      sessionType === "long_run"
+        ? "Apakah Long Run-mu tetap santai dan terkendali?"
+        : "Apakah Easy Run-mu benar-benar santai?";
+
+    if (zoneHigh && driftHigh) {
+      return {
+        mainQuestion,
+        verdict: "zone_exceeded",
+        verdictBadge: "Zona & Drift Terlewati",
+        plannedVsActualText,
+        driftNote: `Detak jantung paruh kedua naik ${decoupling}% dan rata-rata melewati batas atas Zona ${targetHr!.zoneNumber} (${targetHr!.maxBpm} denyut/menit).`,
+        recommendation:
+          "Pada Lari Santai berikutnya, perlambat 15–25 detik/km sejak kilometer awal atau sisipkan jalan kaki 1 menit di tengah sesi panas.",
+      };
+    }
+
+    if (zoneHigh) {
+      return {
+        mainQuestion,
+        verdict: "zone_exceeded",
+        verdictBadge: "Terlalu Cepat",
+        plannedVsActualText,
+        driftNote: `Rata-rata ${cleanHr} denyut/menit melewati batas atas santai (${targetHr!.maxBpm} denyut/menit).`,
+        recommendation:
+          "Turunkan ritme agar tetap di Zona 2 supaya sesi cepat minggu ini tidak terasa berat.",
+      };
+    }
+
+    if (driftHigh) {
+      return {
+        mainQuestion,
+        verdict: "easy_drift",
+        verdictBadge: "HR Naik di Akhir",
+        plannedVsActualText,
+        driftNote: `Terdeteksi pergeseran detak jantung paruh kedua (+${decoupling}% cardiac drift) meski rata-rata masih cukup aman.`,
+        recommendation:
+          "Jaga hidrasi dan pilih jam lari lebih sejuk bila melakukan durasi serupa.",
+      };
+    }
+
+    return {
+      mainQuestion,
+      verdict: "on_target",
+      verdictBadge: "Benar-Benar Santai",
+      plannedVsActualText,
+      driftNote:
+        decoupling !== null
+          ? `Stabilitas detak jantung baik (pergeseran paruh kedua hanya ${decoupling}%).`
+          : null,
+      recommendation:
+        "Fondasi aerobik bekerja optimal. Pertahankan usaha ringan seperti ini di hari santai berikutnya.",
+    };
+  }
+
+  // Quality sessions (Tempo / Interval / Strides / Race)
+  const mainQuestion = "Apakah intensitas sesi kualitas sudah tepat sasaran?";
+  if (plannedKm > 0 && actualKm < plannedKm * 0.75) {
+    return {
+      mainQuestion,
+      verdict: "incomplete",
+      verdictBadge: "Lebih Pendek dari Rencana",
+      plannedVsActualText,
+      driftNote: null,
+      recommendation:
+        "Jika berhenti lebih awal karena lelah atau tidak nyaman, catat Skala Usaha jujur agar rencana otomatis menjaga pemulihan.",
+    };
+  }
+
+  return {
+    mainQuestion,
+    verdict: "on_target",
+    verdictBadge: "Tepat Sasaran",
+    plannedVsActualText,
+    driftNote:
+      cleanHr && targetHr
+        ? `Rata-rata ${cleanHr} denyut/menit vs sasaran Zona ${targetHr.zoneNumber} (${targetHr.minBpm}–${targetHr.maxBpm} denyut/menit).`
+        : null,
+    recommendation:
+      "Pastikan sesi berikutnya berupa Lari Santai atau Istirahat penuh agar otot menyerap rangsangan latihan.",
+  };
+}
+
+export function buildWeeklyCoachDigest(options: {
+  todayIso: string;
+  weeklyVolume: WeeklyVolumePoint[];
+  consistency: ConsistencyWeekPoint[];
+  hrZoneDistribution: HrZoneDistributionItem[];
+  banister: BanisterFitnessSnapshot;
+  weeks: DbPlanWeekRow[];
+  sessions: DbSessionRow[];
+}): WeeklyCoachDigest {
+  const isSunday = getDayOfWeekIso(options.todayIso) === 0;
+  const activeWeekIdx =
+    options.weeks.find((w) =>
+      options.sessions.some(
+        (s) => s.planWeekId === w.id && s.date === options.todayIso,
+      ),
+    )?.weekIndex ??
+    options.weeklyVolume[options.weeklyVolume.length - 1]?.weekIndex ??
+    1;
+
+  const volPoint =
+    options.weeklyVolume.find((w) => w.weekIndex === activeWeekIdx) ??
+    options.weeklyVolume[options.weeklyVolume.length - 1];
+  const consPoint = options.consistency.find(
+    (c) => c.weekIndex === activeWeekIdx,
+  );
+
+  const achievement = volPoint
+    ? `Minggu ke-${activeWeekIdx}: tercatat ${volPoint.actualKm.toFixed(1).replace(".", ",")} km${
+        volPoint.plannedKm > 0
+          ? ` dari target ${volPoint.plannedKm.toFixed(1).replace(".", ",")} km`
+          : ""
+      }${
+        consPoint && consPoint.totalActiveCount > 0
+          ? ` (${consPoint.completedCount}/${consPoint.totalActiveCount} sesi selesai)`
+          : ""
+      }.`
+    : "Belum ada volume mingguan yang tercatat minggu ini.";
+
+  const z12Pct =
+    (options.hrZoneDistribution[0]?.pct ?? 0) +
+    (options.hrZoneDistribution[1]?.pct ?? 0);
+
+  let focusImprovement =
+    "Pertahankan ritme saat ini dan pastikan minimal 1 hari istirahat penuh tetap bersih sebelum Long Run.";
+  if (options.banister.formState === "fatigued") {
+    focusImprovement =
+      "Fokus utama minggu depan: jaga semua Lari Santai benar-benar pelan di Zona 2 karena Kesiapan Tubuh sedang butuh pemulihan ekstra.";
+  } else if (
+    options.hrZoneDistribution.some((z) => z.runsCount > 0) &&
+    z12Pct < 70
+  ) {
+    focusImprovement = `Fokus perbaikan: porsi Zona 1–2 baru ${z12Pct}% — turunkan sedikit pace pada hari Lari Santai agar detak jantung tetap di Zona 2.`;
+  }
+
+  const nextWeek = options.weeks.find((w) => w.weekIndex === activeWeekIdx + 1);
+  let nextWeekPreview =
+    "Minggu berikutnya menyesuaikan progres bertahap sesuai target rencanamu.";
+  if (nextWeek) {
+    const nextRuns = options.sessions.filter(
+      (s) => s.planWeekId === nextWeek.id && isRunningSessionType(s.type),
+    );
+    const keySession = nextRuns.find(
+      (s) =>
+        s.type === "long_run" || s.type === "tempo" || s.type === "interval",
+    );
+    nextWeekPreview = `Pratinjau Minggu ke-${nextWeek.weekIndex}: target ${nextWeek.targetKm.toFixed(1).replace(".", ",")} km dalam ${nextRuns.length} sesi lari${
+      nextWeek.isCutback ? " (Minggu Ringan untuk pemulihan)" : ""
+    }${keySession ? `, dengan sesi utama ${keySession.title}` : ""}.`;
+  }
+
+  return {
+    weekIndex: activeWeekIdx,
+    achievement,
+    focusImprovement,
+    nextWeekPreview,
+    isSunday,
+  };
+}
+
 export function buildProgressBundle(options: {
   weeks: DbPlanWeekRow[];
   sessions: DbSessionRow[];
@@ -879,6 +1108,16 @@ export function buildProgressBundle(options: {
     todayIso: options.todayIso,
   });
 
+  const weeklyDigest = buildWeeklyCoachDigest({
+    todayIso: options.todayIso,
+    weeklyVolume,
+    consistency,
+    hrZoneDistribution,
+    banister,
+    weeks: options.weeks,
+    sessions: options.sessions,
+  });
+
   const totalRunKm =
     Math.round(
       (options.activities.reduce((acc, a) => acc + a.distanceM, 0) / 1000) * 10,
@@ -899,6 +1138,7 @@ export function buildProgressBundle(options: {
     hrZoneDistribution,
     hrZoneSummary,
     estimatedVo2max,
+    weeklyDigest,
     totalActivitiesSynced: options.activities.length,
     totalRunKm,
   };

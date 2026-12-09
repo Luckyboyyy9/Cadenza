@@ -1,6 +1,6 @@
 # DESIGN.md — Design System Cadenza (v0.4 · Penyelarasan KORA: Cyan × Violet)
 
-> Versi 0.4 (Sumber kebenaran tunggal UI & token desain). Selaras dengan [app/globals.css](file:///Users/luckyboy/Downloads/Pace/app/globals.css), [app/layout.tsx](file:///Users/luckyboy/Downloads/Pace/app/layout.tsx), dan [docs/design-notes.md](file:///Users/luckyboy/Downloads/Pace/docs/design-notes.md).
+> Versi 0.4 (Sumber kebenaran tunggal UI & token desain). Selaras dengan [app/globals.css](./app/globals.css), [app/layout.tsx](./app/layout.tsx), dan [docs/design-notes.md](./docs/design-notes.md).
 >
 > Agent: token CSS di bawah adalah satu-satunya sumber gaya. Dilarang menulis hex langsung di komponen TSX atau menambah keluarga font di luar dokumen ini.
 
@@ -67,7 +67,7 @@ Untuk menjaga anggaran performa (JS awal `< 200 KB` & unduhan font minimal), **s
 
 ### 2.4 Aturan Kontras, Aksesibilitas Warna & Pembedaan Status
 
-1. **Verifikasi Otomatis WCAG 2.1 AA:** Seluruh pasangan utama di kedua tema diverifikasi oleh [tests/contrast.test.ts](file:///Users/luckyboy/Downloads/Pace/tests/contrast.test.ts) dan dicatat di [docs/design-notes.md](file:///Users/luckyboy/Downloads/Pace/docs/design-notes.md) (`≥ 4.5:1` teks normal, `≥ 3.0:1` elemen grafis/zona non-teks).
+1. **Verifikasi Otomatis WCAG 2.1 AA:** Seluruh pasangan utama di kedua tema diverifikasi oleh [tests/contrast.test.ts](./tests/contrast.test.ts) dan dicatat di [docs/design-notes.md](./docs/design-notes.md) (`≥ 4.5:1` teks normal, `≥ 3.0:1` elemen grafis/zona non-teks).
 2. **Aturan `--volt` & Fill Terang pada Mode Terang:** Token `--volt` (`#38bdf8`) maupun chip zona terang (`--zone-easy`, `--zone-steady`, `--zone-tempo`, `--warning`) **dilarang** digunakan sebagai teks di atas latar terang (`#f8fafc` / `#ffffff`). Teks di atasnya wajib `--ink` (`#0f172a`), sedangkan ikon/garis non-teks di latar terang wajib memakai varian `-strong` (`--zone-*-strong`, `--warning-strong`, `--success-strong`).
 3. **Larangan Warna sebagai Satu-satunya Penanda (Aman Buta Warna):** Setiap zona latihan dan status peringatan **wajib** disertai ikon Lucide atau label teks eksplisit (`Lari Santai`, `Lari Tempo`, `Long Run`, `Kekuatan`, `Perhatian`, `Perlu Istirahat`), sehingga aksen oranye/amber untuk **Tempo** tidak pernah tertukar dengan status **Peringatan**.
 
@@ -80,7 +80,7 @@ Untuk menjaga anggaran performa (JS awal `< 200 KB` & unduhan font minimal), **s
 ### 2.6 Ikon & Aset Gerakan Latihan
 
 - **Ikon:** `lucide-react` saja; **dilarang keras** menggunakan emoji atau emoticon di komponen, toast, copy Coach, atau placeholder.
-- **Demonstrasi Gerakan:** Foto/visual atlet manusia berurutan posisi awal ↔ posisi puncak di `public/exercises/*` (bukan gambar stickman). Dimuat eager (`unoptimized`, `loading="eager"`) pada [exercise-illustration.tsx](file:///Users/luckyboy/Downloads/Pace/components/exercises/exercise-illustration.tsx) agar langsung terlihat di dalam drawer maupun kartu sesi.
+- **Demonstrasi Gerakan:** Foto/visual atlet manusia berurutan posisi awal ↔ posisi puncak di `public/exercises/*` (bukan gambar stickman). Dimuat eager (`unoptimized`, `loading="eager"`) pada [exercise-illustration.tsx](./components/exercises/exercise-illustration.tsx) agar langsung terlihat di dalam drawer maupun kartu sesi.
 
 ---
 

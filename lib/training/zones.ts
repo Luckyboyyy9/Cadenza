@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { diffDaysIso } from "@/lib/training/date";
 import type {
   CustomHeartRateZones,
   HeartRateRange,
@@ -694,4 +695,48 @@ export function estimateRealisticHrMax(
   }
 
   return Math.min(220, Math.max(178, peakObserved + 18));
+}
+
+export interface ZoneRecheckAdvice {
+  shouldRecheck: boolean;
+  daysSinceUpdate: number;
+  message: string;
+}
+
+/**
+ * Recommends a periodic 8-12 week pace/zone calibration check (e.g. 30-min trial or recent race)
+ * while explicitly respecting user-saved custom smartwatch HR zones.
+ */
+export function shouldSuggestZoneRecheck(options: {
+  latestCapturedAtIso: string | null | undefined;
+  todayIso: string;
+  hrZonesSource?: HrZonesSource;
+}): ZoneRecheckAdvice {
+  if (!options.latestCapturedAtIso) {
+    return {
+      shouldRecheck: false,
+      daysSinceUpdate: 0,
+      message: "",
+    };
+  }
+  const capturedDate = options.latestCapturedAtIso.slice(0, 10);
+  const days = Math.max(0, diffDaysIso(capturedDate, options.todayIso));
+  if (days < 56) {
+    return {
+      shouldRecheck: false,
+      daysSinceUpdate: days,
+      message: "",
+    };
+  }
+
+  const customNote =
+    options.hrZonesSource === "custom"
+      ? " Zona detak jantung kustom jam tanganmu tetap dijaga kecuali kamu ubah sendiri."
+      : "";
+
+  return {
+    shouldRecheck: true,
+    daysSinceUpdate: days,
+    message: `Sudah ${Math.floor(days / 7)} minggu sejak kalibrasi terakhir. Jadwalkan tes ringan 30 menit atau catat hasil lomba terbaru untuk menyegarkan target pace dan prediksi.${customNote}`,
+  };
 }

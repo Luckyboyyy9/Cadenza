@@ -10,6 +10,8 @@ import {
 import { fetchActivePlanBundle } from "@/services/plan-view.service";
 import { fetchPendingAdaptation } from "@/services/adaptation.service";
 import { maybeAutoSyncIntervalsOnVisit } from "@/services/intervals-sync.service";
+import { fetchOptimalRunningWindow } from "@/services/weather.service";
+import { shouldSuggestZoneRecheck } from "@/lib/training/zones";
 import { AppShell } from "@/components/pwa/app-shell";
 import { InstallPromptCard } from "@/components/pwa/install-prompt-card";
 import { NotificationPermissionCard } from "@/components/pwa/notification-permission-card";
@@ -37,6 +39,23 @@ export default async function TodayPage(props: {
     userId: user.id,
   });
   const bundle = await fetchActivePlanBundle(supabase, user.id);
+  const [{ data: profileRow }, { data: latestFitnessRow }] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("timezone")
+      .eq("user_id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("fitness_snapshots")
+      .select("captured_at")
+      .eq("user_id", user.id)
+      .order("captured_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  const optimalRunWindow = await fetchOptimalRunningWindow(
+    profileRow?.timezone ?? "Asia/Jakarta",
+  );
   let syncedActivitiesCount = 0;
   let syncedTotalKm = 0;
   let watchConnected = false;
@@ -143,6 +162,16 @@ export default async function TodayPage(props: {
               hrZonesSource={bundle.userHr?.hrZonesSource}
               raceDate={bundle.goal?.raceDate ?? null}
               todayIso={bundle.todayIso}
+              optimalRunWindow={optimalRunWindow}
+              zoneRecheck={
+                bundle
+                  ? shouldSuggestZoneRecheck({
+                      latestCapturedAtIso: latestFitnessRow?.captured_at,
+                      todayIso: bundle.todayIso,
+                      hrZonesSource: bundle.userHr?.hrZonesSource,
+                    })
+                  : undefined
+              }
               showOnboardingSuccess={searchParams.onboarding === "success"}
             />
             <NotificationPermissionCard compact />

@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
+  CalendarClock,
   CheckCircle2,
+  CloudSun,
   Coffee,
   Flame,
   HeartHandshake,
@@ -26,6 +28,8 @@ import {
 } from "@/lib/i18n/training-ui";
 import type { TodayDashboardData } from "@/lib/training/dashboard";
 import { diffDaysIso } from "@/lib/training/date";
+import type { ZoneRecheckAdvice } from "@/lib/training/zones";
+import type { OptimalRunningWindow } from "@/services/weather.service";
 import type { HeartRateRange, HrZonesSource } from "@/types/training";
 import { BentoCard } from "@/components/ui/bento-card";
 import { Button } from "@/components/ui/button";
@@ -43,6 +47,8 @@ interface TodayBentoProps {
   hrZonesSource?: HrZonesSource;
   raceDate?: string | null;
   todayIso?: string;
+  optimalRunWindow?: OptimalRunningWindow | null;
+  zoneRecheck?: ZoneRecheckAdvice;
   showOnboardingSuccess?: boolean;
 }
 
@@ -52,6 +58,8 @@ export function TodayBento({
   hrZonesSource,
   raceDate = null,
   todayIso,
+  optimalRunWindow = null,
+  zoneRecheck,
   showOnboardingSuccess = false,
 }: TodayBentoProps) {
   const router = useRouter();
@@ -353,6 +361,53 @@ export function TodayBento({
           {dashboard.coachMessages.join(" ")}
         </p>
       </BentoCard>
+
+      {/* FR-38: Best tropical running weather window (Open-Meteo city forecast) */}
+      {optimalRunWindow ? (
+        <div className="flex flex-col gap-2 rounded-2xl border border-border bg-surface px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-2.5">
+            <CloudSun
+              className="mt-0.5 h-4 w-4 shrink-0 text-zone-steady-strong dark:text-zone-steady"
+              aria-hidden="true"
+            />
+            <div>
+              <p className="font-semibold text-foreground">
+                Jam Lari Terbaik Hari Ini ({optimalRunWindow.cityLabel}):{" "}
+                <span className="font-mono text-primary">
+                  {optimalRunWindow.windowLabel}
+                </span>
+              </p>
+              <p className="mt-0.5 text-muted">
+                Perkiraan {optimalRunWindow.tempC}°C · kelembapan{" "}
+                {optimalRunWindow.humidityPct}% · peluang hujan{" "}
+                {optimalRunWindow.precipProb}%. {optimalRunWindow.tip}
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* FR-39: Periodic 8-12 week zone recheck prompt */}
+      {zoneRecheck?.shouldRecheck ? (
+        <div className="flex flex-col gap-2 rounded-2xl border border-secondary/35 bg-surface px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-2.5">
+            <CalendarClock
+              className="mt-0.5 h-4 w-4 shrink-0 text-secondary"
+              aria-hidden="true"
+            />
+            <p className="leading-relaxed text-foreground">
+              <strong className="font-semibold">Cek Ulang Zona: </strong>
+              {zoneRecheck.message}
+            </p>
+          </div>
+          <Link
+            href="/progress"
+            className="shrink-0 font-semibold text-primary hover:underline"
+          >
+            Catat Hasil Tes / Lomba →
+          </Link>
+        </div>
+      ) : null}
 
       {/* Bottom Bento: WeekStrip (8 cols) + Weekly ProgressRing (4 cols) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">

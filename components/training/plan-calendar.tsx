@@ -261,37 +261,51 @@ export function PlanCalendar({
             ) : null}
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Mode tampilan kalender"
-            className="inline-flex rounded-xl border border-border bg-surface-2 p-1"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === "week"}
-              onClick={() => setViewMode("week")}
-              className={`min-h-[36px] cursor-pointer rounded-lg px-3 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
-                viewMode === "week"
-                  ? "bg-primary text-on-primary shadow-sm"
-                  : "text-muted hover:text-foreground"
-              }`}
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href="/api/plan/calendar.ics"
+              download="cadenza-jadwal-lari.ics"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 py-1.5 font-sans text-xs font-semibold text-foreground transition-colors hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
             >
-              {copy.viewWeek}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === "month"}
-              onClick={() => setViewMode("month")}
-              className={`min-h-[36px] cursor-pointer rounded-lg px-3 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
-                viewMode === "month"
-                  ? "bg-primary text-on-primary shadow-sm"
-                  : "text-muted hover:text-foreground"
-              }`}
+              <CalendarIcon
+                className="h-3.5 w-3.5 text-primary"
+                aria-hidden="true"
+              />
+              <span>Ekspor Kalender (.ics)</span>
+            </a>
+
+            <div
+              role="tablist"
+              aria-label="Mode tampilan kalender"
+              className="inline-flex rounded-xl border border-border bg-surface-2 p-1"
             >
-              {copy.viewMonth}
-            </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === "week"}
+                onClick={() => setViewMode("week")}
+                className={`min-h-[36px] cursor-pointer rounded-lg px-3 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
+                  viewMode === "week"
+                    ? "bg-primary text-on-primary shadow-sm"
+                    : "text-muted hover:text-foreground"
+                }`}
+              >
+                {copy.viewWeek}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === "month"}
+                onClick={() => setViewMode("month")}
+                className={`min-h-[36px] cursor-pointer rounded-lg px-3 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
+                  viewMode === "month"
+                    ? "bg-primary text-on-primary shadow-sm"
+                    : "text-muted hover:text-foreground"
+                }`}
+              >
+                {copy.viewMonth}
+              </button>
+            </div>
           </div>
         </div>
 

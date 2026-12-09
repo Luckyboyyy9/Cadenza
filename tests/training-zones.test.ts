@@ -13,6 +13,7 @@ import {
   predictRaceTimeRange,
   resolveTrainingZones,
   sanitizeObservedHeartRate,
+  shouldSuggestZoneRecheck,
 } from "@/lib/training/zones";
 
 describe("Prompt 1.1 — /lib/training/zones.ts", () => {
@@ -244,6 +245,23 @@ describe("Prompt 1.1 — /lib/training/zones.ts", () => {
 
       // Single outlier 212 bpm above 160-170 norm should fall back to p85 (170 + 18 = 188)
       expect(estimateRealisticHrMax([160, 164, 168, 170, 212, 248])).toBe(188);
+    });
+
+    it("suggests zone recheck after 8 weeks while keeping custom smartwatch zones protected", () => {
+      const fresh = shouldSuggestZoneRecheck({
+        latestCapturedAtIso: "2026-11-20T00:00:00Z",
+        todayIso: "2026-12-09",
+        hrZonesSource: "custom",
+      });
+      expect(fresh.shouldRecheck).toBe(false);
+
+      const stale = shouldSuggestZoneRecheck({
+        latestCapturedAtIso: "2026-10-01T00:00:00Z",
+        todayIso: "2026-12-09",
+        hrZonesSource: "custom",
+      });
+      expect(stale.shouldRecheck).toBe(true);
+      expect(stale.message).toContain("kustom jam tanganmu tetap dijaga");
     });
   });
 });

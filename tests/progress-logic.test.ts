@@ -6,11 +6,14 @@ import type {
 } from "@/lib/training/dashboard";
 import {
   buildProgressBundle,
+  buildSessionAutoReview,
+  buildWeeklyCoachDigest,
   computeConsistencyMatrix,
   computeEasyPaceHrTrend,
   computeWeeklyVolumeSeries,
   type ProgressActivityInput,
 } from "@/lib/training/progress";
+import { buildPlanIcsCalendar } from "@/lib/training/ics";
 
 const weeks: DbPlanWeekRow[] = [
   { id: "w1", weekIndex: 1, phase: "base", targetKm: 20, isCutback: false },
@@ -201,5 +204,80 @@ describe("Progress Analytics Engine (Prompt 6.1)", () => {
       bundle.hrZoneDistribution.reduce((sum, z) => sum + z.runsCount, 0),
     ).toBe(2);
     expect(bundle.estimatedVo2max.value).toBeGreaterThan(20);
+    expect(bundle.weeklyDigest.achievement).toContain("Minggu ke-");
+  });
+
+  it("auto-reviews Easy Run cardiac drift, zone overrun, and exports valid RFC 5545 ICS", () => {
+    const cleanReview = buildSessionAutoReview({
+      sessionType: "easy",
+      plannedDistanceM: 5_000,
+      targetPaceLowS: 510,
+      targetPaceHighS: 555,
+      targetHr: { zoneNumber: 2, minBpm: 155, maxBpm: 171 },
+      activity: {
+        distanceM: 5_100,
+        movingTimeS: 2_650,
+        avgHr: 162,
+        aerobicDecouplingPct: 2.3,
+      },
+    });
+    expect(cleanReview.verdict).toBe("on_target");
+    expect(cleanReview.mainQuestion).toContain("benar-benar santai");
+
+    const driftReview = buildSessionAutoReview({
+      sessionType: "easy",
+      plannedDistanceM: 5_000,
+      targetPaceLowS: 510,
+      targetPaceHighS: 555,
+      targetHr: { zoneNumber: 2, minBpm: 155, maxBpm: 171 },
+      activity: {
+        distanceM: 5_000,
+        movingTimeS: 2_600,
+        avgHr: 168,
+        aerobicDecouplingPct: 7.4,
+      },
+    });
+    expect(driftReview.verdict).toBe("easy_drift");
+
+    const digest = buildWeeklyCoachDigest({
+      todayIso: "2026-12-13", // Sunday
+      weeklyVolume: [
+        {
+          weekIndex: 1,
+          phase: "base",
+          isCutback: false,
+          plannedKm: 28,
+          actualKm: 20,
+          adherencePct: 71,
+        },
+      ],
+      consistency: [
+        {
+          weekIndex: 1,
+          completedCount: 3,
+          totalActiveCount: 4,
+          pct: 75,
+          tier: "high",
+        },
+      ],
+      hrZoneDistribution: [],
+      banister: {
+        series: [],
+        currentCtl: 30,
+        currentAtl: 28,
+        currentTsb: 2,
+        formState: "optimal",
+        formLabel: "Siap",
+        summary: "",
+      },
+      weeks,
+      sessions,
+    });
+    expect(digest.isSunday).toBe(true);
+
+    const ics = buildPlanIcsCalendar({ sessions });
+    expect(ics).toContain("BEGIN:VCALENDAR");
+    expect(ics).toContain("BEGIN:VEVENT");
+    expect(ics).toContain("END:VCALENDAR");
   });
 });

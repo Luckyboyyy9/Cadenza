@@ -260,6 +260,7 @@ export interface SessionDetailBundle {
     movingTimeS: number;
     avgHr: number | null;
     elevationM: number | null;
+    aerobicDecouplingPct: number | null;
     startedAt: string;
   } | null;
   exercisesBundle: SessionExercisesBundle;
@@ -308,7 +309,7 @@ export async function fetchSessionDetailBundle(
       supabase
         .from("activities")
         .select(
-          "id, provider, distance_m, moving_time_s, avg_hr, elevation_m, started_at",
+          "id, provider, distance_m, moving_time_s, avg_hr, elevation_m, aerobic_decoupling_pct, started_at",
         )
         .eq("matched_session_id", session.id)
         .eq("user_id", userId)
@@ -341,6 +342,10 @@ export async function fetchSessionDetailBundle(
           movingTimeS: matchedActivity.moving_time_s,
           avgHr: matchedActivity.avg_hr,
           elevationM: matchedActivity.elevation_m,
+          aerobicDecouplingPct:
+            matchedActivity.aerobic_decoupling_pct !== null
+              ? Number(matchedActivity.aerobic_decoupling_pct)
+              : null,
           startedAt: matchedActivity.started_at,
         }
       : null,

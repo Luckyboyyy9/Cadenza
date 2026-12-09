@@ -33,6 +33,7 @@ import {
 } from "@/lib/i18n/training-ui";
 import { isRunningSessionType } from "@/lib/training/dashboard";
 import { getDayOfWeekIso } from "@/lib/training/date";
+import { buildSessionAutoReview } from "@/lib/training/progress";
 import { INTEGRATIONS_UI_COPY } from "@/lib/i18n/integrations";
 import { PWA_UI_COPY } from "@/lib/i18n/pwa";
 import { enqueueOfflineMutation } from "@/lib/pwa/offline-db";
@@ -580,29 +581,69 @@ export function SessionDetailView({
         <div className="space-y-4 lg:col-span-5">
           {/* Matched Watch / Strava Activity OR Phase 4 Watch Sync notice */}
           {matchedActivity ? (
-            <BentoCard variant="inset" className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-foreground uppercase">
-                  <Watch
-                    className="h-4 w-4 text-secondary"
-                    aria-hidden="true"
-                  />
-                  Sinkronisasi{" "}
-                  {INTEGRATIONS_UI_COPY.providerLabels[
-                    matchedActivity.provider
-                  ] ?? matchedActivity.provider}
-                </span>
-                <span className="font-mono text-xs text-muted tabular-nums">
-                  {formatMetersAsKmId(matchedActivity.distanceM)} ·{" "}
-                  {formatDurationMinutesId(matchedActivity.movingTimeS)}
-                </span>
-              </div>
-              {matchedActivity.avgHr ? (
-                <p className="font-mono text-xs text-muted tabular-nums">
-                  HR rata-rata {matchedActivity.avgHr} bpm
-                </p>
-              ) : null}
-            </BentoCard>
+            (() => {
+              const autoReview = buildSessionAutoReview({
+                sessionType: session.type,
+                plannedDistanceM: session.plannedDistanceM,
+                targetPaceLowS: session.targetPaceLowS,
+                targetPaceHighS: session.targetPaceHighS,
+                targetHr: hrTarget,
+                activity: {
+                  distanceM: matchedActivity.distanceM,
+                  movingTimeS: matchedActivity.movingTimeS,
+                  avgHr: matchedActivity.avgHr,
+                  aerobicDecouplingPct: matchedActivity.aerobicDecouplingPct,
+                },
+              });
+              const verdictVariant =
+                autoReview.verdict === "on_target"
+                  ? "easy"
+                  : autoReview.verdict === "easy_drift" ||
+                      autoReview.verdict === "incomplete"
+                    ? "steady"
+                    : "hard";
+
+              return (
+                <BentoCard variant="inset" className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-foreground uppercase">
+                      <Watch
+                        className="h-4 w-4 text-secondary"
+                        aria-hidden="true"
+                      />
+                      Sinkronisasi{" "}
+                      {INTEGRATIONS_UI_COPY.providerLabels[
+                        matchedActivity.provider
+                      ] ?? matchedActivity.provider}
+                    </span>
+                    <StickerChip
+                      variant={verdictVariant}
+                      className="px-2 py-0.5 text-[10px]"
+                    >
+                      {autoReview.verdictBadge}
+                    </StickerChip>
+                  </div>
+
+                  <p className="font-mono text-xs text-muted tabular-nums">
+                    {autoReview.plannedVsActualText}
+                  </p>
+
+                  <div className="space-y-1 rounded-xl border border-border bg-surface p-3 text-xs">
+                    <p className="font-semibold text-foreground">
+                      {autoReview.mainQuestion}
+                    </p>
+                    {autoReview.driftNote ? (
+                      <p className="leading-relaxed text-muted">
+                        {autoReview.driftNote}
+                      </p>
+                    ) : null}
+                    <p className="leading-relaxed text-foreground">
+                      {autoReview.recommendation}
+                    </p>
+                  </div>
+                </BentoCard>
+              );
+            })()
           ) : (
             <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 items-start gap-2.5 sm:flex-1">

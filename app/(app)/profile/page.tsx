@@ -7,7 +7,9 @@ import { getStravaConfig } from "@/lib/integrations/strava/client";
 import {
   computeHeartRateZones,
   parseCustomHeartRateZones,
+  shouldSuggestZoneRecheck,
 } from "@/lib/training/zones";
+import { getTodayIsoInTimezone } from "@/services/onboarding.service";
 import { fetchIntegrationOverview } from "@/services/activity-import.service";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { IntegrationsHub } from "@/components/integrations/integrations-hub";
@@ -34,17 +36,32 @@ export default async function ProfilePage(props: {
 
   const searchParams = await props.searchParams;
   const supabase = await createClient();
-  const [overview, { data: latestFitness }] = await Promise.all([
-    fetchIntegrationOverview(supabase, user.id),
-    supabase
-      .from("fitness_snapshots")
-      .select("hr_max, hr_rest, hr_zones, hr_zones_source")
-      .eq("user_id", user.id)
-      .order("captured_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-  ]);
+  const [overview, { data: latestFitness }, { data: profileRow }] =
+    await Promise.all([
+      fetchIntegrationOverview(supabase, user.id),
+      supabase
+        .from("fitness_snapshots")
+        .select("hr_max, hr_rest, hr_zones, hr_zones_source, captured_at")
+        .eq("user_id", user.id)
+        .order("captured_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      supabase
+        .from("profiles")
+        .select("timezone")
+        .eq("user_id", user.id)
+        .maybeSingle(),
+    ]);
   const stravaConfig = getStravaConfig();
+  const zoneRecheck = shouldSuggestZoneRecheck({
+    latestCapturedAtIso: latestFitness?.captured_at,
+    todayIso: getTodayIsoInTimezone(profileRow?.timezone ?? "Asia/Jakarta"),
+    hrZonesSource:
+      latestFitness?.hr_zones_source === "smartwatch_intervals" ||
+      latestFitness?.hr_zones_source === "custom"
+        ? latestFitness.hr_zones_source
+        : "estimated",
+  });
 
   const hrZones =
     parseCustomHeartRateZones(latestFitness?.hr_zones) ??
@@ -141,6 +158,11 @@ export default async function ProfilePage(props: {
                 Sesuaikan Zona →
               </Link>
             </div>
+            {zoneRecheck.shouldRecheck ? (
+              <p className="rounded-xl border border-secondary/30 bg-surface-2 px-3 py-2 text-[11px] leading-relaxed text-foreground">
+                {zoneRecheck.message}
+              </p>
+            ) : null}
           </BentoCard>
 
           <NotificationPermissionCard />

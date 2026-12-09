@@ -76,30 +76,30 @@ async function callGeminiProvider(
   return validated.success ? validated.data : null;
 }
 
-async function callOpenAiCompatibleProvider(
-  apiKey: string,
-  context: SanitizedCoachContext,
-): Promise<CoachExplanation | null> {
-  const baseUrl =
-    process.env.LLM_BASE_URL || "https://api.openai.com/v1/chat/completions";
-  const model = process.env.LLM_MODEL || "gpt-4o-mini";
-
-  const response = await fetch(baseUrl, {
+async function callOpenAiCompatibleProvider(options: {
+  apiKey: string;
+  baseUrl: string;
+  model: string;
+  context: SanitizedCoachContext;
+  extraHeaders?: Record<string, string>;
+}): Promise<CoachExplanation | null> {
+  const response = await fetch(options.baseUrl, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
+      Authorization: `Bearer ${options.apiKey}`,
+      ...options.extraHeaders,
     },
     signal: AbortSignal.timeout(8_000),
     body: JSON.stringify({
-      model,
+      model: options.model,
       temperature: 0.3,
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: buildSystemPrompt() },
         {
           role: "user",
-          content: `Ringkasan sesi terstruktur (tanpa identitas & tanpa GPS):\n${JSON.stringify(context)}`,
+          content: `Ringkasan sesi terstruktur (tanpa identitas & tanpa GPS):\n${JSON.stringify(options.context)}`,
         },
       ],
     }),
@@ -115,6 +115,79 @@ async function callOpenAiCompatibleProvider(
   const parsedJson = JSON.parse(rawText) as unknown;
   const validated = coachExplanationSchema.safeParse(parsedJson);
   return validated.success ? validated.data : null;
+}
+
+/**
+ * Resolves KORA-compatible LLM provider cascade (Gemini -> Groq -> OpenRouter -> generic LLM_API_KEY).
+ * Never throws: returns null if no provider succeeds so deterministic templates take over.
+ */
+async function callConfiguredLlmCascade(
+  context: SanitizedCoachContext,
+): Promise<CoachExplanation | null> {
+  const geminiKey = (process.env.GEMINI_API_KEY ?? "").trim();
+  const groqKey = (process.env.GROQ_API_KEY ?? "").trim();
+  const openRouterKey = (process.env.OPENROUTER_API_KEY ?? "").trim();
+  const genericKey = (process.env.LLM_API_KEY ?? "").trim();
+
+  if (geminiKey.length > 0) {
+    try {
+      const res = await callGeminiProvider(geminiKey, context);
+      if (res) return res;
+    } catch {
+      // Fall through cleanly to next provider in KORA cascade
+    }
+  }
+
+  if (groqKey.length > 0) {
+    try {
+      const res = await callOpenAiCompatibleProvider({
+        apiKey: groqKey,
+        baseUrl: "https://api.groq.com/openai/v1/chat/completions",
+        model: process.env.GROQ_MODEL || "llama-3.3-70b-versatile",
+        context,
+      });
+      if (res) return res;
+    } catch {
+      // Fall through cleanly
+    }
+  }
+
+  if (openRouterKey.length > 0) {
+    try {
+      const res = await callOpenAiCompatibleProvider({
+        apiKey: openRouterKey,
+        baseUrl: "https://openrouter.ai/api/v1/chat/completions",
+        model: process.env.OPENROUTER_MODEL || "google/gemini-2.5-flash",
+        context,
+        extraHeaders: {
+          "X-Title": "Cadenza",
+        },
+      });
+      if (res) return res;
+    } catch {
+      // Fall through cleanly
+    }
+  }
+
+  if (genericKey.length > 0) {
+    try {
+      if (genericKey.startsWith("AIza")) {
+        return await callGeminiProvider(genericKey, context);
+      }
+      return await callOpenAiCompatibleProvider({
+        apiKey: genericKey,
+        baseUrl:
+          process.env.LLM_BASE_URL ||
+          "https://api.openai.com/v1/chat/completions",
+        model: process.env.LLM_MODEL || "gpt-4o-mini",
+        context,
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  return null;
 }
 
 export async function generateAndCacheSessionExplanation(options: {
@@ -211,20 +284,8 @@ export async function generateAndCacheSessionExplanation(options: {
     recentLogs: candidateLogs,
   });
 
-  const apiKey = (process.env.LLM_API_KEY ?? "").trim();
-  let llmResult: CoachExplanation | null = null;
-  let source: "llm" | "template" = "template";
-
-  if (apiKey.length > 0) {
-    try {
-      llmResult = apiKey.startsWith("AIza")
-        ? await callGeminiProvider(apiKey, context)
-        : await callOpenAiCompatibleProvider(apiKey, context);
-      if (llmResult) source = "llm";
-    } catch {
-      llmResult = null;
-    }
-  }
+  const llmResult = await callConfiguredLlmCascade(context);
+  const source: "llm" | "template" = llmResult ? "llm" : "template";
 
   const finalExplanation =
     llmResult ?? generateFallbackCoachExplanation(context);
