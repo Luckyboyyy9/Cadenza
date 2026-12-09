@@ -575,8 +575,8 @@ export function SessionDetailView({
           ) : null}
         </BentoCard>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-xs text-muted">
-          <div className="flex min-w-0 flex-1 items-start gap-2.5">
+        <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-start gap-2.5 sm:flex-1">
             <Watch
               className="mt-0.5 h-4 w-4 shrink-0 text-secondary"
               aria-hidden="true"
@@ -588,7 +588,7 @@ export function SessionDetailView({
             variant="secondary"
             size="sm"
             onClick={() => setImportOpen(true)}
-            className="shrink-0"
+            className="w-full shrink-0 sm:w-auto"
           >
             Impor .FIT/.GPX/.TCX
           </Button>
@@ -722,7 +722,7 @@ export function SessionDetailView({
             <div>
               <label
                 htmlFor="log-distance-km"
-                className="mb-1 block font-mono text-xs font-semibold text-muted"
+                className="mb-1 block font-sans text-xs font-semibold text-muted"
               >
                 Jarak (km)
               </label>
@@ -741,7 +741,7 @@ export function SessionDetailView({
             <div>
               <label
                 htmlFor="log-duration-min"
-                className="mb-1 block font-mono text-xs font-semibold text-muted"
+                className="mb-1 block font-sans text-xs font-semibold text-muted"
               >
                 Durasi (menit)
               </label>
@@ -758,7 +758,7 @@ export function SessionDetailView({
           </div>
 
           <div className="space-y-2">
-            <span className="block font-mono text-xs font-semibold text-muted">
+            <span className="block font-sans text-xs font-semibold text-muted">
               Tingkat Usaha / RPE (1 = Sangat Ringan, 10 = Maksimal)
             </span>
             <div className="grid grid-cols-5 gap-1.5">
@@ -781,7 +781,7 @@ export function SessionDetailView({
           </div>
 
           <div className="space-y-2">
-            <span className="block font-mono text-xs font-semibold text-muted">
+            <span className="block font-sans text-xs font-semibold text-muted">
               Perasaan tubuh setelah sesi
             </span>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -825,7 +825,7 @@ export function SessionDetailView({
           <div>
             <label
               htmlFor="log-notes"
-              className="mb-1 block font-mono text-xs font-semibold text-muted"
+              className="mb-1 block font-sans text-xs font-semibold text-muted"
             >
               Catatan singkat (opsional)
             </label>

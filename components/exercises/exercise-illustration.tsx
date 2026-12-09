@@ -2,7 +2,11 @@
 
 import * as React from "react";
 import Image from "next/image";
-import { Dumbbell, Pause, Play } from "lucide-react";
+import { Image as ImageIcon, Pause, Play, Sparkles } from "lucide-react";
+import {
+  ExerciseMotionSvg,
+  getExerciseMotionSpec,
+} from "@/components/exercises/exercise-motion-svg";
 
 interface ExerciseIllustrationProps {
   slug: string;
@@ -12,12 +16,13 @@ interface ExerciseIllustrationProps {
   sizes?: string;
   autoPlay?: boolean;
   compactControls?: boolean;
+  allowPhotoToggle?: boolean;
 }
 
 /**
- * Displays sequential public-domain movement demonstration photos (start & peak poses)
- * with smooth crossfade looping (respecting prefers-reduced-motion) so runners see
- * clear movement form like a lightweight offline motion demo.
+ * Displays a clear 60fps studio biomechanical movement animation by default
+ * (showing exact joint & target-muscle trajectory in both Light and Dark mode),
+ * with an optional reference-photo toggle inside detailed views.
  */
 export function ExerciseIllustration({
   slug,
@@ -26,13 +31,18 @@ export function ExerciseIllustration({
   sizes = "(max-width: 768px) 100vw, 320px",
   autoPlay = true,
   compactControls = false,
+  allowPhotoToggle = false,
 }: ExerciseIllustrationProps) {
-  const [frame, setFrame] = React.useState<0 | 1>(0);
+  const spec = getExerciseMotionSpec(slug);
+  const [phaseIdx, setPhaseIdx] = React.useState<0 | 1>(0);
   const [isPlaying, setIsPlaying] = React.useState(autoPlay);
-  const [failed, setFailed] = React.useState(false);
+  const [viewMode, setViewMode] = React.useState<"animation" | "photo">(
+    "animation",
+  );
+  const [photoFailed, setPhotoFailed] = React.useState(false);
 
   React.useEffect(() => {
-    if (!isPlaying || failed) return;
+    if (!isPlaying || viewMode !== "animation") return;
     if (
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -40,93 +50,110 @@ export function ExerciseIllustration({
       return;
     }
     const timer = window.setInterval(() => {
-      setFrame((prev) => (prev === 0 ? 1 : 0));
-    }, 1150);
+      setPhaseIdx((prev) => (prev === 0 ? 1 : 0));
+    }, 1200);
     return () => window.clearInterval(timer);
-  }, [isPlaying, failed]);
-
-  if (failed) {
-    return (
-      <div
-        className={`flex items-center justify-center rounded-xl border border-border bg-surface-3 text-muted ${className}`}
-        aria-label={`Ilustrasi ${name}`}
-      >
-        <Dumbbell className="h-6 w-6" aria-hidden="true" />
-      </div>
-    );
-  }
+  }, [isPlaying, viewMode]);
 
   return (
     <div
       className={`group relative overflow-hidden rounded-xl border border-border bg-surface-3 ${className}`}
     >
-      <Image
-        src={`/exercises/${slug}-0.jpg`}
-        alt={`Demonstrasi ${name} — posisi awal`}
-        fill
-        sizes={sizes}
-        onError={() => setFailed(true)}
-        className={`object-cover object-center transition-opacity duration-300 ${
-          frame === 0 ? "opacity-100" : "opacity-0"
-        }`}
-      />
-      <Image
-        src={`/exercises/${slug}-1.jpg`}
-        alt={`Demonstrasi ${name} — posisi puncak`}
-        fill
-        sizes={sizes}
-        onError={() => setFailed(true)}
-        className={`object-cover object-center transition-opacity duration-300 ${
-          frame === 1 ? "opacity-100" : "opacity-0"
-        }`}
-      />
+      {viewMode === "animation" ? (
+        <ExerciseMotionSvg slug={slug} name={name} paused={!isPlaying} />
+      ) : !photoFailed ? (
+        <>
+          <Image
+            src={`/exercises/${slug}-0.jpg`}
+            alt={`Foto referensi ${name} — posisi awal`}
+            fill
+            sizes={sizes}
+            onError={() => setPhotoFailed(true)}
+            className={`object-cover object-center transition-opacity duration-300 ${
+              phaseIdx === 0 ? "opacity-100" : "opacity-0"
+            }`}
+          />
+          <Image
+            src={`/exercises/${slug}-1.jpg`}
+            alt={`Foto referensi ${name} — posisi akhir`}
+            fill
+            sizes={sizes}
+            onError={() => setPhotoFailed(true)}
+            className={`object-cover object-center transition-opacity duration-300 ${
+              phaseIdx === 1 ? "opacity-100" : "opacity-0"
+            }`}
+          />
+        </>
+      ) : (
+        <ExerciseMotionSvg slug={slug} name={name} paused={!isPlaying} />
+      )}
 
-      {/* Subtle bottom gradient for readable overlay controls */}
-      <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-ink/70 via-ink/25 to-transparent"
-        aria-hidden="true"
-      />
-
-      <div className="absolute inset-x-2 bottom-2 flex items-center justify-between gap-2">
+      {/* Subtle bottom controls */}
+      <div className="pointer-events-none absolute inset-x-2 bottom-2 flex items-center justify-between gap-2">
         {!compactControls ? (
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-ink/75 px-2 py-0.5 font-sans text-[10px] font-semibold text-white backdrop-blur-sm">
+          <span className="inline-flex max-w-[75%] items-center gap-1.5 truncate rounded-md border border-border bg-surface/90 px-2 py-0.5 font-sans text-[10px] font-semibold text-foreground backdrop-blur-sm">
             <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                frame === 0 ? "bg-volt" : "bg-secondary"
+              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                phaseIdx === 0 ? "bg-secondary" : "bg-primary"
               }`}
               aria-hidden="true"
             />
-            {frame === 0 ? "Posisi Awal" : "Posisi Puncak"}
+            <span className="truncate">
+              {phaseIdx === 0 ? spec.cueA : spec.cueB}
+            </span>
           </span>
         ) : (
           <span className="sr-only">
-            {frame === 0 ? "Posisi Awal" : "Posisi Puncak"}
+            {phaseIdx === 0 ? spec.cueA : spec.cueB}
           </span>
         )}
 
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            if (isPlaying) {
-              setIsPlaying(false);
-            } else {
-              setIsPlaying(true);
-              setFrame((prev) => (prev === 0 ? 1 : 0));
+        <div className="pointer-events-auto ml-auto flex items-center gap-1.5">
+          {allowPhotoToggle && !photoFailed ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setViewMode((m) => (m === "animation" ? "photo" : "animation"));
+              }}
+              className="inline-flex min-h-[28px] cursor-pointer items-center gap-1 rounded-lg border border-border bg-surface/90 px-2 font-sans text-[10px] font-semibold text-foreground shadow-xs backdrop-blur-sm hover:bg-surface"
+            >
+              {viewMode === "animation" ? (
+                <>
+                  <ImageIcon className="h-3 w-3" aria-hidden="true" />
+                  <span>Foto</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles
+                    className="h-3 w-3 text-primary"
+                    aria-hidden="true"
+                  />
+                  <span>Animasi</span>
+                </>
+              )}
+            </button>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsPlaying((prev) => !prev);
+            }}
+            title={isPlaying ? "Jeda animasi gerakan" : "Putar animasi gerakan"}
+            aria-label={
+              isPlaying ? `Jeda animasi ${name}` : `Putar animasi ${name}`
             }
-          }}
-          title={isPlaying ? "Jeda animasi gerakan" : "Putar animasi gerakan"}
-          aria-label={
-            isPlaying ? `Jeda animasi ${name}` : `Putar animasi ${name}`
-          }
-          className="ml-auto inline-flex min-h-[28px] min-w-[28px] cursor-pointer items-center justify-center rounded-lg border border-white/20 bg-ink/75 px-1.5 text-white shadow-sm backdrop-blur-sm transition-colors hover:bg-ink"
-        >
-          {isPlaying ? (
-            <Pause className="h-3 w-3" aria-hidden="true" />
-          ) : (
-            <Play className="h-3 w-3" aria-hidden="true" />
-          )}
-        </button>
+            className="inline-flex min-h-[28px] min-w-[28px] cursor-pointer items-center justify-center rounded-lg border border-border bg-surface/90 px-1.5 text-foreground shadow-xs backdrop-blur-sm transition-colors hover:bg-surface"
+          >
+            {isPlaying ? (
+              <Pause className="h-3 w-3" aria-hidden="true" />
+            ) : (
+              <Play className="h-3 w-3" aria-hidden="true" />
+            )}
+          </button>
+        </div>
       </div>
     </div>
   );

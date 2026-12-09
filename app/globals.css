@@ -206,3 +206,155 @@ body {
     radial-gradient(at 50% 0%, rgba(0, 209, 255, 0.05) 0px, transparent 62%),
     radial-gradient(at 100% 100%, rgba(124, 58, 237, 0.04) 0px, transparent 58%);
 }
+
+/* Biomechanical Exercise Motion Keyframes (60fps GPU transforms) */
+@keyframes cad-bob-down {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(20px);
+  }
+}
+@keyframes cad-bob-up {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-16px);
+  }
+}
+@keyframes cad-calf-raise {
+  0%,
+  100% {
+    transform: rotate(8deg) translateY(3px);
+  }
+  50% {
+    transform: rotate(-16deg) translateY(-12px);
+  }
+}
+@keyframes cad-toe-lift {
+  0%,
+  100% {
+    transform: rotate(4deg);
+  }
+  50% {
+    transform: rotate(-18deg);
+  }
+}
+@keyframes cad-hinge-torso {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(62deg);
+  }
+}
+@keyframes cad-hinge-leg {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(66deg);
+  }
+}
+@keyframes cad-bridge-lift {
+  0%,
+  100% {
+    transform: rotate(16deg) translateY(10px);
+  }
+  50% {
+    transform: rotate(-4deg) translateY(-8px);
+  }
+}
+@keyframes cad-leg-swing-a {
+  0%,
+  100% {
+    transform: rotate(-18deg);
+  }
+  50% {
+    transform: rotate(34deg);
+  }
+}
+@keyframes cad-arm-reach {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-72deg);
+  }
+}
+@keyframes cad-knee-drive {
+  0%,
+  100% {
+    transform: rotate(12deg) translateY(0px);
+  }
+  50% {
+    transform: rotate(-52deg) translateY(-10px);
+  }
+}
+@keyframes cad-hop-spring {
+  0%,
+  100% {
+    transform: translateY(4px) scaleY(0.95);
+  }
+  45% {
+    transform: translateY(-22px) scaleY(1.03);
+  }
+}
+@keyframes cad-open-book {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-125deg);
+  }
+}
+@keyframes cad-lateral-step {
+  0%,
+  100% {
+    transform: translateX(-14px);
+  }
+  50% {
+    transform: translateX(18px);
+  }
+}
+@keyframes cad-band-press {
+  0%,
+  100% {
+    transform: translateX(0px);
+  }
+  50% {
+    transform: translateX(26px);
+  }
+}
+@keyframes cad-ankle-rock {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(22deg);
+  }
+}
+@keyframes cad-pulse-arrow {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: translateY(0px);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-4px);
+  }
+}
+
+[data-motion-paused="true"] .cad-anim {
+  animation-play-state: paused !important;
+}

@@ -204,7 +204,7 @@ export function TodayBento({
           )}
         </BentoCard>
 
-        {/* Right column: Streak & Cadenza Level */}
+        {/* Right column: Streak & Konsistensi */}
         <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-1">
           <BentoCard className="flex flex-col justify-between gap-2">
             <div className="flex items-center justify-between gap-2">
@@ -326,15 +326,15 @@ export function TodayBento({
       </div>
 
       {/* Smartwatch import & sync readiness bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-xs text-muted">
-        <div className="flex min-w-0 flex-1 items-start gap-2.5">
+      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-start gap-2.5 sm:flex-1">
           <Watch
             className="mt-0.5 h-4 w-4 shrink-0 text-secondary"
             aria-hidden="true"
           />
           <p className="leading-relaxed">{copy.syncHint}</p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="secondary"
@@ -347,7 +347,7 @@ export function TodayBento({
             href="/profile"
             className="inline-flex min-h-[44px] items-center rounded-xl border border-border bg-surface-2 px-3 font-sans text-xs font-semibold text-foreground hover:bg-surface-3"
           >
-            Strava / Token
+            Smartwatch / Sync
           </Link>
         </div>
       </div>

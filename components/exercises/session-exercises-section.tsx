@@ -318,6 +318,7 @@ export function SessionExercisesSection({
               category={selectedExercise.category}
               className="aspect-[16/10] w-full"
               sizes="(max-width: 640px) 100vw, 480px"
+              allowPhotoToggle
             />
 
             <div className="space-y-2 rounded-2xl border border-border bg-surface-2 p-3.5 text-xs">

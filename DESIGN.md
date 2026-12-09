@@ -1,20 +1,75 @@
-# Catatan Perubahan: Penyelarasan KORA (Fase 6 — Cyan × Violet KORA)
+# DESIGN.md — Design System Cadenza (v0.4 — Penyelarasan KORA: Cyan × Violet)
 
-- **Arah Visual v0.4 (KORA Authentic Light & Dark):**
-  - **Dark Mode:** OLED Black bertingkat (`#000000` → `#0D0D11` → `#141419` → `#1C1C24`), Primary **Electric Cyan (`#00D1FF`, teks `#060804`)**, Secondary **Royal Violet (`#7C3AED`, teks putih)**, Accent Badge (`--volt`) **Sky Azure (`#38BDF8`, teks `#060804`)**.
-  - **Light Mode:** Cool Ice-Slate (`#F8FAFC` → `#FFFFFF` → `#F1F5F9` → `#E2E8F0`), Primary **Deep Ocean (`#0369A1`, teks putih)**, Secondary **Royal Violet (`#7C3AED`, teks putih)**, Accent Badge **Sky Azure (`#38BDF8`, teks `#0F172A`)**.
-- **Tipografi Seragam:** Plus Jakarta Sans untuk seluruh judul/display dan UI; JetBrains Mono (`tabular-nums`) untuk pace/jarak/durasi.
-- **Komponen Reusable KORA:** Memakai `CustomDropdown`, `DatePicker`, `Input`, `Button`, dan `BentoCard` seragam di seluruh form, profil, dan analitik.
-- **Tanpa Sistem Level/XP:** Kartu Level/XP dihapus dan digantikan metrik konsistensi sesi & analitik efisiensi pace/HR pada `/today` dan `/progress`.
-- **Aset Gerakan:** Foto demonstrasi posisi awal/akhir dari domain publik `yuhonas/free-exercise-db` (`Unlicense`) disimpan lokal di `public/exercises/`.
-
-# DESIGN.md — Design System Cadenza (Edisi Gen Z)
-
-> Versi 0.2. Menggantikan versi 0.1 (palet krem-oranye yang lebih tenang). Arah baru: **neo-pop athletic** — berani, playful, energik, tapi tetap terbaca dan aman dipakai.
+> Versi 0.4. Sumber kebenaran tunggal token CSS, tipografi, komponen, dan aksesibilitas Cadenza. Selaras dengan [globals.css](app/globals.css), [layout.tsx](app/layout.tsx), dan [design-notes.md](docs/design-notes.md).
 >
-> Agent: token di bawah adalah satu-satunya sumber gaya. Jangan menambah warna, font, atau radius baru tanpa memperbarui file ini.
+> Agent: token di bawah adalah satu-satunya sumber gaya. Jangan menambah warna hex di luar `app/globals.css`.
 
 ## 1. Arah visual
+
+**Nama konsep:** _KORA Athletic Telemetry_ (OLED Pitch-Black + Cyan × Royal Violet di mode gelap; Cool Ice-Slate + Deep Ocean di mode terang).
+**Kata kunci:** bersih, kontras AA+, bento terstruktur, sticker chip tegas, zero emoji (ikon Lucide), zero template AI.
+
+Prinsip utama:
+
+1. **Permukaan bertingkat (L0–L3):** Latar kanvas → Kartu (`surface`) → Input/sub-kartu (`surface-2`) → Elemen aktif (`surface-3`).
+2. **Angka presisi sebagai pusat perhatian:** Jarak, pace, TRIMP, dan CTL/ATL/TSB memakai `JetBrains Mono` (`tabular-nums`).
+3. **Bento terstruktur:** Beranda memakai tata letak bento adaptif (SessionHero + Streak + Konsistensi + Coach + WeekStrip + Ring).
+4. **Mode Web & Web App:** Mendukung tampilan Web desktop (top nav bar, max-w-4xl) dan PWA App mobile (BottomNav fixed safe-area).
+
+## 2. Design tokens (Sinkron dengan `app/globals.css`)
+
+### 2.1 Mode Terang (`:root` — Cool Ice-Slate × Deep Ocean × Royal Violet)
+
+| Token CSS                              | Hex                               | Peran                                 |
+| :------------------------------------- | :-------------------------------- | :------------------------------------ |
+| `--background`                         | `#f8fafc`                         | L0 · Kanvas utama                     |
+| `--surface`                            | `#ffffff`                         | L1 · Kartu & sheet                    |
+| `--surface-2`                          | `#f1f5f9`                         | L2 · Input & kartu dalam              |
+| `--surface-3`                          | `#e2e8f0`                         | L3 · Hover / status aktif             |
+| `--border` / `--border-strong`         | `#e2e8f0` / `#0f172a`             | Garis tepi halus & tegas              |
+| `--foreground` / `--muted` / `--ink`   | `#0f172a` / `#475569` / `#0f172a` | Teks utama, sekunder, & teks sticker  |
+| `--primary` / `--on-primary`           | `#0369a1` / `#ffffff`             | CTA utama Deep Ocean                  |
+| `--secondary` / `--on-secondary`       | `#7c3aed` / `#ffffff`             | Aksen Royal Violet                    |
+| `--volt`                               | `#38bdf8`                         | Badge Sky Azure (teks selalu `--ink`) |
+| `--success` / `--warning` / `--danger` | `#10b981` / `#f59e0b` / `#dc2626` | Status sistem & keselamatan           |
+
+### 2.2 Mode Gelap (`[data-theme="dark"]` — OLED Pitch-Black × Electric Cyan × Violet)
+
+| Token CSS                            | Hex                               | Peran                                |
+| :----------------------------------- | :-------------------------------- | :----------------------------------- |
+| `--background`                       | `#000000`                         | L0 · Kanvas OLED                     |
+| `--surface`                          | `#0d0d11`                         | L1 · Kartu                           |
+| `--surface-2`                        | `#141419`                         | L2 · Input & kartu dalam             |
+| `--surface-3`                        | `#1c1c24`                         | L3 · Elemen aktif                    |
+| `--border` / `--border-strong`       | `#232530` / `#3b3e52`             | Garis tepi bertingkat                |
+| `--foreground` / `--muted` / `--ink` | `#ededed` / `#94a3b8` / `#060804` | Teks & kontras OLED                  |
+| `--primary` / `--on-primary`         | `#00d1ff` / `#060804`             | CTA utama Electric Cyan              |
+| `--secondary` / `--on-secondary`     | `#7c3aed` / `#ffffff`             | Aksen Royal Violet                   |
+| `--volt`                             | `#38bdf8`                         | Badge aksen Sky Azure (teks `--ink`) |
+
+### 2.3 Tipografi (`app/layout.tsx`)
+
+| Peran                    | Font (`next/font/google`)                  | Pemakaian                                                  |
+| :----------------------- | :----------------------------------------- | :--------------------------------------------------------- |
+| **Display & Headings**   | `Plus Jakarta Sans` (700)                  | `--font-display`, judul kartu, angka hero                  |
+| **Body / UI / Labels**   | `Plus Jakarta Sans` (400–800)              | `--font-sans`, tombol, label form, teks panduan            |
+| **Data / Angka / Badge** | `JetBrains Mono` (400–700, `tabular-nums`) | `--font-mono`, pace, durasi, jarak, CTL/ATL/TSB, chip zona |
+
+### 2.4 Bentuk, Radius & Aksesibilitas
+
+- **Radius:** BentoCard `20px`; Button/Input/Calendar `rounded-xl` (12px); Sub-kartu `rounded-2xl` (16px); Sheet `rounded-t-[2rem]`.
+- **Target sentuh:** Minimal `44px` (`Button`: `44px / 48px / 52px`).
+- **Gerak & Motion:** Transisi cepat `150–300ms`, animasi gerakan latihan SVG 60fps menghormati `prefers-reduced-motion` dan memiliki tombol Jeda/Putar.
+- **Tanpa Emoji:** Seluruh ikon memakai `lucide-react`.
+- **Tanpa Sistem Level/XP:** Digantikan metrik Konsistensi Sesi, Efisiensi Aerobik, dan Kurva Beban Banister (CTL/ATL/TSB).
+- **Aset Gerakan:** Animasi biomekanik SVG studio ([exercise-motion-svg.tsx](components/exercises/exercise-motion-svg.tsx)) sebagai panduan default dengan opsi foto referensi (`public/exercises/` dari `yuhonas/free-exercise-db`) di Detail Sheet.
+- **PWA Theme:** `#0A0B0F` (`lib/pwa/constants.ts`).
+
+---
+
+## Arsip Spesifikasi Awal (v0.2 — Referensi Historis)
+
+_(Bagian di bawah disimpan hanya sebagai arsip konsep awal; implementasi aktif wajib mengikuti bagian v0.4 di atas.)_
 
 **Nama konsep:** _Neo-Pop Athletic_
 **Kata kunci:** volt, glow, sticker, bento, bouncy, hype tapi tetap suportif.
