@@ -155,12 +155,51 @@ export function isMonthlyLlmBudgetExhausted(options?: {
   return used >= maxCalls;
 }
 
+export type LlmProviderName = "gemini" | "groq" | "openrouter" | "generic";
+
+/**
+ * Enforces R10 / Bagian 8 provider privacy policy:
+ * In multi-user mode (when CADENZA_OWNER_USER_ID is configured and caller is not owner),
+ * unreviewed/forwarding providers (such as OpenRouter) are disabled by default
+ * unless explicitly opted into LLM_REVIEWED_PROVIDERS.
+ */
+export function isProviderAllowedForAccount(options: {
+  provider: LlmProviderName;
+  userId?: string;
+  ownerUserIdEnv?: string;
+  reviewedProvidersEnv?: string;
+}): boolean {
+  const ownerId = (
+    options.ownerUserIdEnv ??
+    process.env.CADENZA_OWNER_USER_ID ??
+    ""
+  ).trim();
+  const isOwner = !ownerId || options.userId === ownerId;
+  if (isOwner) {
+    return true;
+  }
+
+  const reviewedRaw = (
+    options.reviewedProvidersEnv ??
+    process.env.LLM_REVIEWED_PROVIDERS ??
+    "gemini"
+  ).trim();
+  const allowedSet = new Set(
+    reviewedRaw
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean),
+  );
+  return allowedSet.has(options.provider);
+}
+
 /**
  * Resolves KORA-compatible LLM provider cascade (Gemini -> Groq -> OpenRouter -> generic LLM_API_KEY).
  * Never throws: returns null if monthly budget is exhausted or no provider succeeds so deterministic templates take over.
  */
 async function callConfiguredLlmCascade(
   context: SanitizedCoachContext,
+  userId?: string,
 ): Promise<CoachExplanation | null> {
   if (isMonthlyLlmBudgetExhausted()) {
     return null;
@@ -171,7 +210,10 @@ async function callConfiguredLlmCascade(
   const openRouterKey = (process.env.OPENROUTER_API_KEY ?? "").trim();
   const genericKey = (process.env.LLM_API_KEY ?? "").trim();
 
-  if (geminiKey.length > 0) {
+  if (
+    geminiKey.length > 0 &&
+    isProviderAllowedForAccount({ provider: "gemini", userId })
+  ) {
     try {
       const res = await callGeminiProvider(geminiKey, context);
       if (res) return res;
@@ -180,7 +222,10 @@ async function callConfiguredLlmCascade(
     }
   }
 
-  if (groqKey.length > 0) {
+  if (
+    groqKey.length > 0 &&
+    isProviderAllowedForAccount({ provider: "groq", userId })
+  ) {
     try {
       const res = await callOpenAiCompatibleProvider({
         apiKey: groqKey,
@@ -194,7 +239,10 @@ async function callConfiguredLlmCascade(
     }
   }
 
-  if (openRouterKey.length > 0) {
+  if (
+    openRouterKey.length > 0 &&
+    isProviderAllowedForAccount({ provider: "openrouter", userId })
+  ) {
     try {
       const res = await callOpenAiCompatibleProvider({
         apiKey: openRouterKey,
@@ -211,7 +259,10 @@ async function callConfiguredLlmCascade(
     }
   }
 
-  if (genericKey.length > 0) {
+  if (
+    genericKey.length > 0 &&
+    isProviderAllowedForAccount({ provider: "generic", userId })
+  ) {
     try {
       if (genericKey.startsWith("AIza")) {
         return await callGeminiProvider(genericKey, context);
@@ -326,7 +377,7 @@ export async function generateAndCacheSessionExplanation(options: {
     recentLogs: candidateLogs,
   });
 
-  const llmResult = await callConfiguredLlmCascade(context);
+  const llmResult = await callConfiguredLlmCascade(context, userId);
   const source: "llm" | "template" = llmResult ? "llm" : "template";
 
   const finalExplanation =

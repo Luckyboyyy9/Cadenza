@@ -56,6 +56,14 @@ Bila ada konflik antar dokumen: PRD > TRAINING_LOGIC > ARCHITECTURE > DESIGN.md 
 - Verifikasi tanda tangan/token webhook.
 - Jangan menyimpan atau mencatat (log) token atau data kesehatan mentah di konsol.
 
+### Kebijakan Data Penyedia LLM (Q3, FR-28, R10)
+
+Daftar penyedia aktif pada kaskade LLM (`/api/coach/explain`, `/api/coach/quick-question`) beserta status pemeriksaan kebijakan datanya (diperiksa oleh pemilik pada **9 Desember 2026**):
+
+- **Google Gemini (`GEMINI_API_KEY`, `gemini-2.5-flash`):** aktif untuk akun pemilik (`CADENZA_OWNER_USER_ID` / mode single-owner). Pemrosesan terjadi di server luar negeri; payload bebas PII, GPS, catatan bebas (`notes`), dan data Strava.
+- **Groq (`GROQ_API_KEY`, `llama-3.3-70b-versatile`):** aktif sebagai fallback kaskade untuk akun pemilik setelah pemeriksaan kebijakan **9 Desember 2026**.
+- **OpenRouter (`OPENROUTER_API_KEY`, `google/gemini-2.5-flash`):** meneruskan permintaan ke penyedia hilir pihak ketiga; aktif **hanya** untuk akun pemilik pada fase pribadi, dan **dinonaktifkan secara default untuk akun non-pemilik** (multi-user) kecuali diaktifkan eksplisit di `LLM_REVIEWED_PROVIDERS` setelah audit UU PDP.
+
 ## 6. Aturan khusus mesin latihan & kepatuhan data
 
 - Semua rencana dan adaptasi **harus** melewati `validatePlan()` sebelum disimpan atau ditampilkan.

@@ -57,6 +57,7 @@ import { IntensityBar } from "./intensity-bar";
 import { StepList } from "./step-list";
 import { ActivityImportSheet } from "@/components/integrations/activity-import-sheet";
 import { CoachExplainCard } from "@/components/coach/coach-explain-card";
+import { QuickQuestionsCard } from "@/components/coach/quick-questions-card";
 import { SessionExercisesSection } from "@/components/exercises/session-exercises-section";
 import { TropicalPaceCalculator } from "./tropical-pace-calculator";
 
@@ -65,6 +66,7 @@ interface SessionDetailViewProps {
   bundle: SessionDetailBundle;
   hrTarget?: HeartRateRange | null;
   intervalsConnected?: boolean;
+  initialOpenLog?: boolean;
 }
 
 export function SessionDetailView({
@@ -72,6 +74,7 @@ export function SessionDetailView({
   bundle,
   hrTarget = null,
   intervalsConnected = false,
+  initialOpenLog = false,
 }: SessionDetailViewProps) {
   const router = useRouter();
   const { isOnline } = usePwa();
@@ -87,7 +90,7 @@ export function SessionDetailView({
   const [errorBanner, setErrorBanner] = React.useState("");
 
   // Drawer states
-  const [logOpen, setLogOpen] = React.useState(false);
+  const [logOpen, setLogOpen] = React.useState(initialOpenLog);
   const [moveOpen, setMoveOpen] = React.useState(false);
   const [swapOpen, setSwapOpen] = React.useState(false);
   const [skipOpen, setSkipOpen] = React.useState(false);
@@ -574,6 +577,9 @@ export function SessionDetailView({
             initialTips={session.tips ?? []}
           />
 
+          {/* FR-47 Preset Coach Quick Questions */}
+          <QuickQuestionsCard sessionId={session.id} />
+
           {/* Phase 5.1 Runner Strength & Mobility Exercise Library */}
           <SessionExercisesSection bundle={bundle.exercisesBundle} />
         </div>
@@ -588,6 +594,7 @@ export function SessionDetailView({
                 targetPaceLowS: session.targetPaceLowS,
                 targetPaceHighS: session.targetPaceHighS,
                 targetHr: hrTarget,
+                weatherContext: bundle.weatherContext,
                 activity: {
                   distanceM: matchedActivity.distanceM,
                   movingTimeS: matchedActivity.movingTimeS,
@@ -635,6 +642,16 @@ export function SessionDetailView({
                     {autoReview.driftNote ? (
                       <p className="leading-relaxed text-muted">
                         {autoReview.driftNote}
+                      </p>
+                    ) : null}
+                    {autoReview.weatherNote ? (
+                      <p className="leading-relaxed font-medium text-zone-steady-strong dark:text-zone-steady">
+                        {autoReview.weatherNote}
+                      </p>
+                    ) : null}
+                    {bundle.similarComparison ? (
+                      <p className="leading-relaxed text-muted">
+                        {bundle.similarComparison.summaryText}
                       </p>
                     ) : null}
                     <p className="leading-relaxed text-foreground">

@@ -6,7 +6,10 @@ import {
   buildSanitizedWeeklyDigestLlmContext,
   generateFallbackCoachExplanation,
 } from "@/lib/coach/prompt-firewall";
-import { isMonthlyLlmBudgetExhausted } from "@/services/coach.service";
+import {
+  isMonthlyLlmBudgetExhausted,
+  isProviderAllowedForAccount,
+} from "@/services/coach.service";
 
 describe("Coach LLM Compliance Firewall & Template Fallback", () => {
   it("excludes Strava-sourced activities and strips PII/GPS coordinates", () => {
@@ -26,18 +29,21 @@ describe("Coach LLM Compliance Firewall & Template Fallback", () => {
       email: "pelari@cadenza.test",
       displayName: "Budi Santoso",
       gpsCoordinates: [[-6.2, 106.8]],
+      notes: "Catatan bebas pribadi jangan masuk LLM",
       recentLogs: [
         {
           sessionDate: "2026-12-08",
           source: "strava",
           rpe: 9,
           feeling: "pain",
+          notes: "nyeri betis strava",
         },
         {
           sessionDate: "2026-12-06",
           source: "garmin",
           rpe: 5,
           feeling: "good",
+          notes: "lari di taman pagi hari",
         },
         {
           sessionDate: "2026-12-04",
@@ -54,6 +60,8 @@ describe("Coach LLM Compliance Firewall & Template Fallback", () => {
     expect(serialized).not.toContain("pelari@cadenza.test");
     expect(serialized).not.toContain("Budi Santoso");
     expect(serialized).not.toContain("gpsCoordinates");
+    expect(serialized).not.toContain("Catatan bebas pribadi");
+    expect(serialized).not.toContain("lari di taman");
     expect(context.recentSubjectiveSummary).toHaveLength(2);
     expect(context.recentSubjectiveSummary.map((l) => l.source)).toEqual([
       "garmin",
@@ -192,5 +200,33 @@ describe("Coach LLM Compliance Firewall & Template Fallback", () => {
         budgetExhaustedEnv: "false",
       }),
     ).toBe(false);
+  });
+
+  it("enforces R10 provider privacy defaults between owner and multi-user accounts", () => {
+    expect(
+      isProviderAllowedForAccount({
+        provider: "openrouter",
+        userId: "owner-1",
+        ownerUserIdEnv: "owner-1",
+      }),
+    ).toBe(true);
+
+    expect(
+      isProviderAllowedForAccount({
+        provider: "openrouter",
+        userId: "other-user-2",
+        ownerUserIdEnv: "owner-1",
+        reviewedProvidersEnv: "gemini",
+      }),
+    ).toBe(false);
+
+    expect(
+      isProviderAllowedForAccount({
+        provider: "groq",
+        userId: "other-user-2",
+        ownerUserIdEnv: "owner-1",
+        reviewedProvidersEnv: "gemini,groq",
+      }),
+    ).toBe(true);
   });
 });

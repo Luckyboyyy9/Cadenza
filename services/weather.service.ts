@@ -119,3 +119,75 @@ export async function fetchOptimalRunningWindow(
     return null;
   }
 }
+
+/**
+ * Fetches approximate temperature and dew point for a recent run hour using
+ * ONLY timezone city-center coordinates (zero user GPS stored/transmitted).
+ * Returns null gracefully if the run is > 14 days old, offline, or Open-Meteo fails.
+ */
+export async function fetchRunWeatherContext(options: {
+  startedAtIso: string;
+  timezone?: string;
+}): Promise<{ tempC: number; dewPointC: number } | null> {
+  const startedMs = Date.parse(options.startedAtIso);
+  if (!Number.isFinite(startedMs)) return null;
+
+  const ageDays = (Date.now() - startedMs) / 86_400_000;
+  if (ageDays > 13.5 || ageDays < -1) return null;
+
+  const tz = options.timezone ?? "Asia/Jakarta";
+  const city = CITY_BY_TIMEZONE[tz] ?? CITY_BY_TIMEZONE["Asia/Jakarta"]!;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&hourly=temperature_2m,dew_point_2m&past_days=14&forecast_days=1&timezone=${encodeURIComponent(tz)}`;
+
+  try {
+    const res = await fetch(url, {
+      next: { revalidate: 1800 },
+      signal: AbortSignal.timeout(3_500),
+    });
+    if (!res.ok) return null;
+
+    const json = (await res.json()) as {
+      hourly?: {
+        time?: string[];
+        temperature_2m?: number[];
+        dew_point_2m?: number[];
+      };
+    };
+
+    const times = json.hourly?.time ?? [];
+    const temps = json.hourly?.temperature_2m ?? [];
+    const dews = json.hourly?.dew_point_2m ?? [];
+
+    // Match local YYYY-MM-DDTHH hour prefix in target timezone
+    const localParts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: tz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      hour12: false,
+    })
+      .formatToParts(new Date(startedMs))
+      .reduce<Record<string, string>>((acc, part) => {
+        acc[part.type] = part.value;
+        return acc;
+      }, {});
+    const targetPrefix = `${localParts.year}-${localParts.month}-${localParts.day}T${localParts.hour === "24" ? "00" : localParts.hour}`;
+
+    const idx = times.findIndex((t) => t.startsWith(targetPrefix));
+    if (idx < 0) return null;
+
+    const tempC = temps[idx];
+    const dewPointC = dews[idx];
+    if (typeof tempC !== "number" || typeof dewPointC !== "number") {
+      return null;
+    }
+
+    return {
+      tempC: Math.round(tempC * 10) / 10,
+      dewPointC: Math.round(dewPointC * 10) / 10,
+    };
+  } catch {
+    return null;
+  }
+}

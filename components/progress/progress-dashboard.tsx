@@ -10,17 +10,20 @@ import {
   BarChart3,
   CalendarCheck2,
   CheckCircle2,
+  Clock,
+  Coffee,
+  Flag,
   Flame,
   HeartPulse,
+  MinusCircle,
+  PauseCircle,
   PlusCircle,
   Table2,
   Timer,
+  Trophy,
 } from "lucide-react";
-import {
-  formatPaceSecPerKmId,
-  formatTimeHmsId,
-  type ProgressBundle,
-} from "@/lib/training/progress";
+import { formatPaceSecPerKmId, formatTimeHmsId } from "@/lib/training/progress";
+import type { FullProgressBundle } from "@/services/progress.service";
 import { BentoCard } from "@/components/ui/bento-card";
 import { Button } from "@/components/ui/button";
 import { CustomDropdown } from "@/components/ui/custom-dropdown";
@@ -30,7 +33,7 @@ import { StickerChip } from "@/components/ui/sticker-chip";
 import { Toaster, toast } from "@/components/ui/toast";
 
 interface ProgressDashboardProps {
-  progress: ProgressBundle;
+  progress: FullProgressBundle;
 }
 
 export function ProgressDashboard({ progress }: ProgressDashboardProps) {
@@ -738,52 +741,152 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
             ) : null}
           </div>
 
-          {progress.consistency.length > 0 ? (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {progress.consistency.map((w) => {
-                const tileClass =
-                  w.tier === "high"
-                    ? "border-zone-easy-strong/50 bg-zone-easy/15 text-foreground"
-                    : w.tier === "mid"
-                      ? "border-warning-strong/50 bg-warning/15 text-foreground"
-                      : w.tier === "low"
-                        ? "border-danger/50 bg-danger/15 text-foreground"
-                        : "border-border bg-surface-2 text-muted";
+          <p className="font-mono text-xs font-semibold text-foreground">
+            {progress.calendarHeatmap.targetStreakSummary}
+          </p>
 
-                return (
-                  <div
-                    key={w.weekIndex}
-                    className={`rounded-xl border p-2.5 text-center ${tileClass}`}
-                  >
-                    <span className="block font-mono text-[10px] font-bold uppercase">
-                      Minggu {w.weekIndex}
-                    </span>
-                    {progress.hasActivePlan ? (
-                      <>
-                        <span className="mt-0.5 block font-mono text-sm font-bold tabular-nums">
-                          {w.tier === "upcoming" ? "—" : `${w.pct}%`}
-                        </span>
-                        <span className="block font-mono text-[10px] text-muted tabular-nums">
-                          {w.completedCount}/{w.totalActiveCount} sesi
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="mt-0.5 block font-mono text-sm font-bold tabular-nums">
-                          {w.completedCount > 0
-                            ? `${w.completedCount} kali`
-                            : "Istirahat"}
-                        </span>
-                        <span className="block font-mono text-[10px] text-muted tabular-nums">
-                          {(w.totalKm ?? 0).toFixed(1).replace(".", ",")} km
-                        </span>
-                      </>
-                    )}
-                  </div>
-                );
-              })}
+          {/* FR-41: 8-week adherence percentage bar chart */}
+          {progress.calendarHeatmap.eightWeekBars.length > 0 ? (
+            <div className="rounded-xl border border-border bg-surface-2 p-3">
+              <p className="mb-2 font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                Grafik Persentase Kepatuhan 8 Minggu Terakhir
+              </p>
+              <div className="flex h-24 items-end gap-1.5">
+                {progress.calendarHeatmap.eightWeekBars.map((bar) => {
+                  const barHeight = Math.max(8, Math.min(100, bar.pct));
+                  const barColor =
+                    bar.tier === "upcoming"
+                      ? "bg-surface-3"
+                      : bar.pct >= 70
+                        ? "bg-zone-easy-strong dark:bg-zone-easy"
+                        : bar.pct >= 50
+                          ? "bg-warning-strong dark:bg-warning"
+                          : "bg-danger";
+                  return (
+                    <div
+                      key={bar.weekIndex}
+                      className="flex flex-1 flex-col items-center gap-1"
+                    >
+                      <span className="font-mono text-[10px] text-muted tabular-nums">
+                        {bar.tier === "upcoming" ? "—" : `${bar.pct}%`}
+                      </span>
+                      <div className="flex h-14 w-full items-end rounded-md bg-surface px-1 py-0.5">
+                        <div
+                          style={{ height: `${barHeight}%` }}
+                          className={`w-full rounded-sm ${barColor}`}
+                        />
+                      </div>
+                      <span className="font-mono text-[10px] text-muted tabular-nums">
+                        M{bar.weekIndex}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           ) : null}
+
+          {/* FR-41: 12-week daily status calendar heatmap */}
+          <div className="space-y-2 rounded-xl border border-border bg-surface-2 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                Peta Kalender Harian 12 Minggu
+              </p>
+              <div className="flex flex-wrap items-center gap-2 text-[10px] text-muted">
+                <span className="inline-flex items-center gap-1">
+                  <CheckCircle2
+                    className="h-3 w-3 text-zone-easy-strong dark:text-zone-easy"
+                    aria-hidden="true"
+                  />
+                  Selesai
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Coffee
+                    className="h-3 w-3 text-zone-mobility-strong dark:text-zone-mobility"
+                    aria-hidden="true"
+                  />
+                  Istirahat Terencana
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <MinusCircle
+                    className="h-3 w-3 text-danger"
+                    aria-hidden="true"
+                  />
+                  Terlewat
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <PauseCircle
+                    className="h-3 w-3 text-warning-strong dark:text-warning"
+                    aria-hidden="true"
+                  />
+                  Jeda Sakit/Cedera
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="h-3 w-3 text-muted" aria-hidden="true" />
+                  Belum Tiba
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-7 gap-1 font-mono text-[9px] text-muted uppercase">
+              <span className="text-center">Sen</span>
+              <span className="text-center">Sel</span>
+              <span className="text-center">Rab</span>
+              <span className="text-center">Kam</span>
+              <span className="text-center">Jum</span>
+              <span className="text-center">Sab</span>
+              <span className="text-center">Min</span>
+            </div>
+
+            <div className="space-y-1">
+              {progress.calendarHeatmap.weeks.map((wk, wIdx) => (
+                <div
+                  key={`${wk.startDate}-${wIdx}`}
+                  className="grid grid-cols-7 gap-1"
+                >
+                  {wk.days.map((day) => {
+                    const cellClass =
+                      day.status === "completed"
+                        ? "border-zone-easy-strong/40 bg-zone-easy/20 text-zone-easy-strong dark:text-zone-easy"
+                        : day.status === "planned_rest"
+                          ? "border-zone-mobility-strong/30 bg-zone-mobility/15 text-zone-mobility-strong dark:text-zone-mobility"
+                          : day.status === "missed"
+                            ? "border-danger/40 bg-danger/15 text-danger"
+                            : day.status === "sick_pause"
+                              ? "border-warning-strong/40 bg-warning/20 text-warning-strong dark:text-warning"
+                              : "border-border bg-surface text-muted";
+
+                    return (
+                      <div
+                        key={day.date}
+                        title={`${day.date} · ${day.statusLabel}${day.sessionTitle ? ` (${day.sessionTitle})` : ""}`}
+                        aria-label={`${day.date}: ${day.statusLabel}`}
+                        className={`flex h-6 items-center justify-center rounded-md border ${cellClass}`}
+                      >
+                        {day.status === "completed" ? (
+                          <CheckCircle2
+                            className="h-3 w-3"
+                            aria-hidden="true"
+                          />
+                        ) : day.status === "planned_rest" ? (
+                          <Coffee className="h-3 w-3" aria-hidden="true" />
+                        ) : day.status === "missed" ? (
+                          <MinusCircle className="h-3 w-3" aria-hidden="true" />
+                        ) : day.status === "sick_pause" ? (
+                          <PauseCircle className="h-3 w-3" aria-hidden="true" />
+                        ) : (
+                          <Clock
+                            className="h-2.5 w-2.5 opacity-60"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          </div>
 
           <p className="text-sm leading-relaxed text-foreground">
             {progress.consistencySummary}
@@ -1137,6 +1240,144 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
           </div>
         ) : null}
       </BentoCard>
+
+      {/* FR-44: Personal Records (5K, 10K, 21K) — informational, zero XP/confetti */}
+      <BentoCard className="space-y-3.5">
+        <div className="flex items-center gap-2">
+          <Trophy
+            className="h-4 w-4 text-zone-steady-strong dark:text-zone-steady"
+            aria-hidden="true"
+          />
+          <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+            Rekor Pribadi (5K · 10K · 21K)
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          {progress.personalRecords.map((pr) => (
+            <div
+              key={pr.distanceKey}
+              className="rounded-xl border border-border bg-surface-2 p-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <StickerChip variant="volt" className="px-2 py-0.5 text-[10px]">
+                  {pr.distanceKey}
+                </StickerChip>
+                <span className="font-mono text-[11px] text-muted tabular-nums">
+                  {pr.paceLabel}
+                </span>
+              </div>
+              <p className="mt-2 font-display text-2xl font-bold text-foreground tabular-nums">
+                {pr.bestTimeLabel}
+              </p>
+              <p className="mt-0.5 text-[11px] text-muted">
+                {pr.achievedDateIso
+                  ? `Tercatat ${pr.achievedDateIso} (${pr.sourceLabel})`
+                  : "Belum ada catatan jarak penuh/segmen yang memenuhi syarat."}
+              </p>
+            </div>
+          ))}
+        </div>
+      </BentoCard>
+
+      {/* FR-43: Post-Race Reports */}
+      {progress.raceReports.length > 0 ? (
+        <BentoCard className="space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Flag className="h-4 w-4 text-secondary" aria-hidden="true" />
+              <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+                Laporan Lomba
+              </h2>
+            </div>
+            <Link href="/onboarding">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="gap-1.5"
+              >
+                <span>Mulai Blok Baru</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            </Link>
+          </div>
+
+          <div className="space-y-3">
+            {progress.raceReports.map((report) => (
+              <div
+                key={report.activityId}
+                className="space-y-2.5 rounded-xl border border-border bg-surface-2 p-3.5 text-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <StickerChip variant="volt">
+                      {report.distanceLabel}
+                    </StickerChip>
+                    <span className="font-mono font-bold text-foreground">
+                      {report.dateIso}
+                    </span>
+                  </div>
+                  {report.hasLateHrDrift ? (
+                    <StickerChip variant="steady">
+                      Detak Jantung Naik di Akhir
+                    </StickerChip>
+                  ) : null}
+                </div>
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div className="rounded-lg border border-border bg-surface p-2.5">
+                    <p className="text-[10px] font-bold tracking-wider text-muted uppercase">
+                      Waktu Resmi vs Prediksi Sebelum Lomba
+                    </p>
+                    <p className="mt-1 font-mono text-sm font-bold text-foreground tabular-nums">
+                      {report.officialTimeLabel}
+                      {report.predictedRangeLabel
+                        ? ` (prediksi ${report.predictedRangeLabel})`
+                        : ""}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-border bg-surface p-2.5">
+                    <p className="text-[10px] font-bold tracking-wider text-muted uppercase">
+                      Paruh Pertama vs Paruh Kedua
+                    </p>
+                    <p className="mt-1 font-mono text-sm font-bold text-foreground tabular-nums">
+                      {report.firstHalfPaceLabel && report.secondHalfPaceLabel
+                        ? `${report.firstHalfPaceLabel} → ${report.secondHalfPaceLabel}`
+                        : "Data per-titik belum tersedia"}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-muted">
+                      {report.splitSummaryLabel}
+                    </p>
+                  </div>
+                </div>
+
+                {report.fiveKmSplits.length > 0 ? (
+                  <div className="space-y-1">
+                    <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                      Pace per 5 km
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {report.fiveKmSplits.map((sp) => (
+                        <span
+                          key={sp.kmLabel}
+                          className="rounded-lg border border-border bg-surface px-2 py-1 font-mono text-[11px] text-foreground tabular-nums"
+                        >
+                          {sp.kmLabel}: {sp.paceLabel} ({sp.durationLabel})
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                <p className="leading-relaxed text-foreground">
+                  {report.nextBlockNote}
+                </p>
+              </div>
+            ))}
+          </div>
+        </BentoCard>
+      ) : null}
 
       <Sheet
         open={raceOpen}

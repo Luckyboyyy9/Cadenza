@@ -1,60 +1,111 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/lib/db/database.types";
+import type { Database, Json } from "@/lib/db/database.types";
+import { telemetrySummarySchema } from "@/lib/integrations/parsers/activity-parser";
+import type { ActivityTelemetrySummary } from "@/lib/training/match";
 import {
   buildProgressBundle,
   type ProgressActivityInput,
   type ProgressBundle,
 } from "@/lib/training/progress";
+import {
+  buildRaceReports,
+  buildTwelveWeekCalendarHeatmap,
+  computePersonalRecords,
+  type PersonalRecordItem,
+  type RaceActivityWithRaw,
+  type RaceReportSummary,
+  type TwelveWeekConsistencyCalendar,
+} from "@/lib/training/progress-v5";
 import { parseCustomHeartRateZones } from "@/lib/training/zones";
 import { getTodayIsoInTimezone } from "@/services/onboarding.service";
 import { fetchActivePlanBundle } from "@/services/plan-view.service";
 
+export interface FullProgressBundle extends ProgressBundle {
+  calendarHeatmap: TwelveWeekConsistencyCalendar;
+  raceReports: RaceReportSummary[];
+  personalRecords: PersonalRecordItem[];
+}
+
+function parseRawActivityMeta(raw: Json): {
+  telemetrySummary: ActivityTelemetrySummary | null;
+  isRaceFlag: boolean;
+} {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { telemetrySummary: null, isRaceFlag: false };
+  }
+  const obj = raw as Record<string, Json | undefined>;
+  const telParsed = telemetrySummarySchema.safeParse(obj.telemetrySummary);
+  const typeVal = typeof obj.type === "string" ? obj.type.toLowerCase() : "";
+  const isRaceFlag =
+    obj.is_race_result === true || obj.is_race === true || typeVal === "race";
+
+  return {
+    telemetrySummary: telParsed.success ? telParsed.data : null,
+    isRaceFlag,
+  };
+}
+
 export async function fetchUserProgressBundle(
   supabase: SupabaseClient<Database>,
   userId: string,
-): Promise<ProgressBundle | null> {
-  const [bundle, { data: profile }, { data: fitness }, { data: activityRows }] =
-    await Promise.all([
-      fetchActivePlanBundle(supabase, userId),
-      supabase
-        .from("profiles")
-        .select("timezone")
-        .eq("user_id", userId)
-        .maybeSingle(),
-      supabase
-        .from("fitness_snapshots")
-        .select(
-          "weekly_km_4w, recent_race_distance_m, recent_race_time_s, vdot, hr_max, hr_rest, hr_zones",
-        )
-        .eq("user_id", userId)
-        .order("captured_at", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-      supabase
-        .from("activities")
-        .select(
-          "id, provider, matched_session_id, started_at, distance_m, moving_time_s, avg_hr, elevation_m, trimp, aerobic_decoupling_pct",
-        )
-        .eq("user_id", userId)
-        .order("started_at", { ascending: false })
-        .limit(80),
-    ]);
+): Promise<FullProgressBundle | null> {
+  const [
+    bundle,
+    { data: profile },
+    { data: fitnessRows },
+    { data: activityRows },
+  ] = await Promise.all([
+    fetchActivePlanBundle(supabase, userId),
+    supabase
+      .from("profiles")
+      .select("timezone")
+      .eq("user_id", userId)
+      .maybeSingle(),
+    supabase
+      .from("fitness_snapshots")
+      .select(
+        "weekly_km_4w, recent_race_distance_m, recent_race_time_s, vdot, hr_max, hr_rest, hr_zones, captured_at",
+      )
+      .eq("user_id", userId)
+      .order("captured_at", { ascending: false })
+      .limit(2),
+    supabase
+      .from("activities")
+      .select(
+        "id, provider, matched_session_id, started_at, distance_m, moving_time_s, avg_hr, elevation_m, trimp, aerobic_decoupling_pct, raw",
+      )
+      .eq("user_id", userId)
+      .order("started_at", { ascending: false })
+      .limit(80),
+  ]);
 
-  const activities: ProgressActivityInput[] = (activityRows ?? []).map((a) => ({
-    id: a.id,
-    provider: a.provider,
-    matchedSessionId: a.matched_session_id,
-    startedAt: a.started_at,
-    distanceM: a.distance_m,
-    movingTimeS: a.moving_time_s,
-    avgHr: a.avg_hr,
-    elevationM: a.elevation_m,
-    trimp: a.trimp !== null ? Number(a.trimp) : null,
-    aerobicDecouplingPct:
-      a.aerobic_decoupling_pct !== null
-        ? Number(a.aerobic_decoupling_pct)
-        : null,
-  }));
+  const fitness = fitnessRows?.[0] ?? null;
+  const previousFitness = fitnessRows?.[1] ?? null;
+
+  const enrichedActivities: RaceActivityWithRaw[] = (activityRows ?? []).map(
+    (a) => {
+      const meta = parseRawActivityMeta(a.raw);
+      return {
+        id: a.id,
+        provider: a.provider,
+        matchedSessionId: a.matched_session_id,
+        startedAt: a.started_at,
+        distanceM: a.distance_m,
+        movingTimeS: a.moving_time_s,
+        avgHr: a.avg_hr,
+        elevationM: a.elevation_m,
+        trimp: a.trimp !== null ? Number(a.trimp) : null,
+        aerobicDecouplingPct:
+          a.aerobic_decoupling_pct !== null
+            ? Number(a.aerobic_decoupling_pct)
+            : null,
+        telemetrySummary: meta.telemetrySummary,
+        isRaceFlag: meta.isRaceFlag,
+      };
+    },
+  );
+
+  const activities: ProgressActivityInput[] = enrichedActivities;
 
   if (!bundle && activities.length === 0) {
     return null;
@@ -64,7 +115,7 @@ export async function fetchUserProgressBundle(
     bundle?.todayIso ??
     getTodayIsoInTimezone(profile?.timezone ?? "Asia/Jakarta");
 
-  return buildProgressBundle({
+  const base = buildProgressBundle({
     weeks: bundle?.weeks ?? [],
     sessions: bundle?.sessions ?? [],
     logs: bundle?.logs ?? [],
@@ -91,4 +142,71 @@ export async function fetchUserProgressBundle(
     hrMax: fitness?.hr_max ?? null,
     hrRest: fitness?.hr_rest ?? null,
   });
+
+  const calendarHeatmap = buildTwelveWeekCalendarHeatmap({
+    weeks: bundle?.weeks ?? [],
+    sessions: bundle?.sessions ?? [],
+    consistency: base.consistency,
+    todayIso,
+    hasActivePlan: base.hasActivePlan,
+    activities,
+  });
+
+  // Fallback synthetic race entry from latest logged race result if no race activity matched that distance/time
+  const preRaceVdot = previousFitness?.vdot
+    ? Number(previousFitness.vdot)
+    : fitness?.vdot
+      ? Number(fitness.vdot)
+      : null;
+
+  let raceInputs = enrichedActivities;
+  const hasExplicitRaceAct = enrichedActivities.some((a) => {
+    const matched = a.matchedSessionId
+      ? bundle?.sessions.find((s) => s.id === a.matchedSessionId)
+      : undefined;
+    return matched?.type === "race" || a.isRaceFlag === true;
+  });
+
+  if (
+    !hasExplicitRaceAct &&
+    fitness?.recent_race_distance_m &&
+    fitness?.recent_race_time_s
+  ) {
+    raceInputs = [
+      {
+        id: "snapshot-race-latest",
+        provider: "manual",
+        matchedSessionId: null,
+        startedAt: fitness.captured_at,
+        distanceM: fitness.recent_race_distance_m,
+        movingTimeS: fitness.recent_race_time_s,
+        avgHr: null,
+        trimp: null,
+        aerobicDecouplingPct: null,
+        isRaceFlag: true,
+        telemetrySummary: null,
+      },
+      ...enrichedActivities,
+    ];
+  }
+
+  const raceReports = buildRaceReports({
+    activities: raceInputs,
+    sessions: bundle?.sessions ?? [],
+    preRaceVdot,
+    preRaceWeeklyKm4w: fitness?.weekly_km_4w
+      ? Number(fitness.weekly_km_4w)
+      : null,
+  });
+
+  const personalRecords = computePersonalRecords({
+    activities: enrichedActivities,
+  });
+
+  return {
+    ...base,
+    calendarHeatmap,
+    raceReports,
+    personalRecords,
+  };
 }

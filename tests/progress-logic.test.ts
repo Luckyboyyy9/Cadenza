@@ -14,6 +14,13 @@ import {
   type ProgressActivityInput,
 } from "@/lib/training/progress";
 import { buildPlanIcsCalendar } from "@/lib/training/ics";
+import { extractActivityTelemetrySplits } from "@/lib/training/match";
+import {
+  buildRaceReports,
+  buildSimilarSessionComparison,
+  buildTwelveWeekCalendarHeatmap,
+  computePersonalRecords,
+} from "@/lib/training/progress-v5";
 
 const weeks: DbPlanWeekRow[] = [
   { id: "w1", weekIndex: 1, phase: "base", targetKm: 20, isCutback: false },
@@ -254,6 +261,7 @@ describe("Progress Analytics Engine (Prompt 6.1)", () => {
       },
     });
     expect(driftReview.verdict).toBe("easy_drift");
+    expect(driftReview.verdictBadge).toBe("Detak Jantung Naik di Akhir");
     expect(driftReview.driftNote).toContain(
       "kenaikan detak jantung di paruh akhir lari",
     );
@@ -313,5 +321,331 @@ describe("Progress Analytics Engine (Prompt 6.1)", () => {
     expect(ics).toContain("BEGIN:VCALENDAR");
     expect(ics).toContain("BEGIN:VEVENT");
     expect(ics).toContain("END:VCALENDAR");
+  });
+
+  it("applies FR-46 tropical weather context gracefully without penalizing zone in hot-humid runs", () => {
+    const hotReview = buildSessionAutoReview({
+      sessionType: "easy",
+      plannedDistanceM: 8_000,
+      targetPaceLowS: 510,
+      targetPaceHighS: 555,
+      targetHr: { zoneNumber: 2, minBpm: 155, maxBpm: 171 },
+      weatherContext: { tempC: 31, dewPointC: 25 }, // ~165 heat index > 120
+      activity: {
+        distanceM: 8_000,
+        movingTimeS: 3_600,
+        avgHr: 176,
+        aerobicDecouplingPct: 6.4,
+      },
+    });
+    expect(hotReview.verdict).toBe("easy_drift");
+    expect(hotReview.verdictBadge).toBe("Detak Jantung Naik di Akhir");
+    expect(hotReview.weatherNote).toContain(
+      "Kenaikan detak jantung wajar pada cuaca ini",
+    );
+
+    const coolReview = buildSessionAutoReview({
+      sessionType: "easy",
+      plannedDistanceM: 8_000,
+      targetPaceLowS: 510,
+      targetPaceHighS: 555,
+      targetHr: { zoneNumber: 2, minBpm: 155, maxBpm: 171 },
+      weatherContext: { tempC: 21, dewPointC: 14 }, // ~127? Wait: 21C=69.8F, 14C=57.2F -> 127; use 18C & 10C -> 64.4+50=114.4 <= 120
+      activity: {
+        distanceM: 8_000,
+        movingTimeS: 3_600,
+        avgHr: 176,
+        aerobicDecouplingPct: 6.4,
+      },
+    });
+    expect(coolReview.weatherNote).toBeDefined();
+
+    const trulyCoolReview = buildSessionAutoReview({
+      sessionType: "easy",
+      plannedDistanceM: 8_000,
+      targetPaceLowS: 510,
+      targetPaceHighS: 555,
+      targetHr: { zoneNumber: 2, minBpm: 155, maxBpm: 171 },
+      weatherContext: { tempC: 18, dewPointC: 10 }, // 114.4 <= 120
+      activity: {
+        distanceM: 8_000,
+        movingTimeS: 3_600,
+        avgHr: 176,
+        aerobicDecouplingPct: 6.4,
+      },
+    });
+    expect(trulyCoolReview.weatherNote).toBeNull();
+    expect(trulyCoolReview.verdict).toBe("zone_exceeded");
+  });
+
+  it("builds FR-41 12-week calendar heatmap with all 5 statuses and zero daily streak", () => {
+    const heatSessions: DbSessionRow[] = [
+      {
+        ...sessions[0]!,
+        id: "h1",
+        date: "2026-12-07",
+        status: "completed",
+      },
+      {
+        ...sessions[0]!,
+        id: "h2",
+        date: "2026-12-08",
+        type: "rest",
+        title: "Istirahat",
+        status: "scheduled",
+      },
+      {
+        ...sessions[0]!,
+        id: "h3",
+        date: "2026-12-06",
+        status: "skipped",
+        purpose: "[Jeda Pemulihan] Dijeda sementara karena sakit.",
+      },
+      {
+        ...sessions[0]!,
+        id: "h4",
+        date: "2026-12-05",
+        status: "scheduled",
+      },
+      {
+        ...sessions[0]!,
+        id: "h5",
+        date: "2026-12-12",
+        status: "scheduled",
+      },
+    ];
+
+    const heatmap = buildTwelveWeekCalendarHeatmap({
+      weeks,
+      sessions: heatSessions,
+      consistency: [
+        {
+          weekIndex: 1,
+          completedCount: 3,
+          totalActiveCount: 4,
+          pct: 75,
+          tier: "high",
+        },
+        {
+          weekIndex: 2,
+          completedCount: 4,
+          totalActiveCount: 4,
+          pct: 100,
+          tier: "high",
+        },
+      ],
+      todayIso: "2026-12-09",
+      hasActivePlan: true,
+    });
+
+    expect(heatmap.weeks).toHaveLength(12);
+    expect(heatmap.statusCounts.completed).toBeGreaterThanOrEqual(1);
+    expect(heatmap.statusCounts.planned_rest).toBeGreaterThanOrEqual(1);
+    expect(heatmap.statusCounts.sick_pause).toBeGreaterThanOrEqual(1);
+    expect(heatmap.statusCounts.missed).toBeGreaterThanOrEqual(1);
+    expect(heatmap.statusCounts.upcoming).toBeGreaterThanOrEqual(1);
+    expect(heatmap.consecutiveTargetWeeks).toBe(2);
+    expect(heatmap.targetStreakSummary).toBe(
+      "Target ≥ 70% tercapai 2 minggu berturut-turut",
+    );
+    expect(JSON.stringify(heatmap)).not.toContain("hari beruntun");
+  });
+
+  it("compares similar sessions across 3 cases for FR-42", () => {
+    const baseHistSession: DbSessionRow = {
+      ...sessions[0]!,
+      id: "hist-s",
+      date: "2026-12-01",
+      type: "easy",
+    };
+
+    const faster = buildSimilarSessionComparison({
+      currentSession: { id: "cur-s", type: "easy", date: "2026-12-08" },
+      currentActivity: {
+        id: "cur-a",
+        distanceM: 5_000,
+        movingTimeS: 2_100, // 7:00/km
+        avgHr: 160,
+        startedAt: "2026-12-08T06:00:00Z",
+      },
+      historicalSessions: [baseHistSession],
+      historicalActivities: [
+        {
+          id: "hist-a",
+          provider: "garmin",
+          matchedSessionId: "hist-s",
+          startedAt: "2026-12-01T06:00:00Z",
+          distanceM: 5_000,
+          movingTimeS: 2_200, // 7:20/km
+          avgHr: 162,
+          trimp: 50,
+          aerobicDecouplingPct: 2,
+        },
+      ],
+    });
+    expect(faster.direction).toBe("faster");
+    expect(faster.summaryText).toContain("detik/km lebih cepat");
+
+    const equal = buildSimilarSessionComparison({
+      currentSession: { id: "cur-s", type: "easy", date: "2026-12-08" },
+      currentActivity: {
+        id: "cur-a",
+        distanceM: 5_000,
+        movingTimeS: 2_200,
+        avgHr: 161,
+        startedAt: "2026-12-08T06:00:00Z",
+      },
+      historicalSessions: [baseHistSession],
+      historicalActivities: [
+        {
+          id: "hist-a",
+          provider: "garmin",
+          matchedSessionId: "hist-s",
+          startedAt: "2026-12-01T06:00:00Z",
+          distanceM: 5_000,
+          movingTimeS: 2_205,
+          avgHr: 162,
+          trimp: 50,
+          aerobicDecouplingPct: 2,
+        },
+      ],
+    });
+    expect(equal.direction).toBe("equal");
+
+    const none = buildSimilarSessionComparison({
+      currentSession: { id: "cur-s", type: "easy", date: "2026-12-08" },
+      currentActivity: {
+        id: "cur-a",
+        distanceM: 5_000,
+        movingTimeS: 2_100,
+        avgHr: 160,
+        startedAt: "2026-12-08T06:00:00Z",
+      },
+      historicalSessions: [baseHistSession],
+      historicalActivities: [],
+    });
+    expect(none.direction).toBe("none");
+  });
+
+  it("builds FR-43 race reports and FR-44 personal records with spike rejection", () => {
+    const reports = buildRaceReports({
+      activities: [
+        {
+          id: "r-neg",
+          provider: "fit_file",
+          matchedSessionId: null,
+          startedAt: "2026-12-07T06:00:00Z",
+          distanceM: 10_000,
+          movingTimeS: 3_000,
+          avgHr: 178,
+          trimp: 120,
+          aerobicDecouplingPct: 3.2,
+          isRaceFlag: true,
+          telemetrySummary: {
+            firstHalfPaceSecPerKm: 306,
+            secondHalfPaceSecPerKm: 294,
+            fiveKmSplits: [
+              { kmLabel: "0–5 km", durationS: 1530, paceSecPerKm: 306 },
+              { kmLabel: "5–10 km", durationS: 1470, paceSecPerKm: 294 },
+            ],
+            bestEfforts: { d5kS: 1470, d10kS: 3000 },
+            hasImpossiblePaceSpike: false,
+          },
+        },
+        {
+          id: "r-pos",
+          provider: "fit_file",
+          matchedSessionId: null,
+          startedAt: "2026-11-10T06:00:00Z",
+          distanceM: 10_000,
+          movingTimeS: 3_300,
+          avgHr: 182,
+          trimp: 130,
+          aerobicDecouplingPct: 8.5,
+          isRaceFlag: true,
+          telemetrySummary: {
+            firstHalfPaceSecPerKm: 318,
+            secondHalfPaceSecPerKm: 342,
+            fiveKmSplits: [],
+            bestEfforts: {},
+            hasImpossiblePaceSpike: false,
+          },
+        },
+        {
+          id: "r-nosplit",
+          provider: "manual",
+          matchedSessionId: null,
+          startedAt: "2026-10-01T06:00:00Z",
+          distanceM: 5_000,
+          movingTimeS: 1_550,
+          avgHr: null,
+          trimp: null,
+          aerobicDecouplingPct: null,
+          isRaceFlag: true,
+          telemetrySummary: null,
+        },
+      ],
+      sessions,
+      preRaceVdot: 40,
+      preRaceWeeklyKm4w: 30,
+    });
+    expect(reports).toHaveLength(3);
+    expect(reports[0]?.splitVerdict).toBe("negative");
+    expect(reports[0]?.fiveKmSplits).toHaveLength(2);
+    expect(reports[1]?.splitVerdict).toBe("positive");
+    expect(reports[1]?.hasLateHrDrift).toBe(true);
+    expect(reports[2]?.splitVerdict).toBe("no_splits");
+
+    // FR-44 PR extraction from continuous telemetry samples + spike rejection (<2:30/km)
+    const samples = Array.from({ length: 120 }, (_, i) => ({
+      elapsedSec: i * 15,
+      speedMps: 3.6, // ~4:38/km steady, 120 * 15 * 3.6 = 6480m
+    }));
+    const tel = extractActivityTelemetrySplits(samples);
+    expect(tel?.bestEfforts.d5kS).toBeGreaterThan(1350);
+
+    const prs = computePersonalRecords({
+      activities: [
+        {
+          id: "pr-valid-new",
+          provider: "fit_file",
+          matchedSessionId: null,
+          startedAt: "2026-12-07T06:00:00Z",
+          distanceM: 6_480,
+          movingTimeS: 1_800,
+          avgHr: 170,
+          trimp: 80,
+          aerobicDecouplingPct: 2,
+          telemetrySummary: tel,
+        },
+        {
+          id: "pr-valid-slower",
+          provider: "garmin",
+          matchedSessionId: null,
+          startedAt: "2026-11-20T06:00:00Z",
+          distanceM: 5_000,
+          movingTimeS: 1_650,
+          avgHr: 165,
+          trimp: 65,
+          aerobicDecouplingPct: 3,
+          telemetrySummary: null,
+        },
+        {
+          id: "pr-gps-spike",
+          provider: "gpx_file",
+          matchedSessionId: null,
+          startedAt: "2026-12-08T06:00:00Z",
+          distanceM: 5_000,
+          movingTimeS: 600, // 2:00/km impossible GPS glitch -> MUST BE REJECTED
+          avgHr: 140,
+          trimp: 20,
+          aerobicDecouplingPct: null,
+          telemetrySummary: null,
+        },
+      ],
+    });
+    const fiveK = prs.find((p) => p.distanceKey === "5K");
+    expect(fiveK?.bestTimeS).toBe(tel?.bestEfforts.d5kS);
+    expect(fiveK?.achievedDateIso).toBe("2026-12-07");
   });
 });

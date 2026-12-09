@@ -25,7 +25,7 @@ import { TodayBento } from "@/components/training/today-bento";
 export const dynamic = "force-dynamic";
 
 export default async function TodayPage(props: {
-  searchParams: Promise<{ onboarding?: string }>;
+  searchParams: Promise<{ onboarding?: string; shortcut?: string }>;
 }) {
   const user = await getAuthenticatedUser();
   if (!user) {
@@ -90,6 +90,10 @@ export default async function TodayPage(props: {
         todayIso: bundle.todayIso,
       })
     : null;
+
+  if (searchParams.shortcut === "log" && dashboard?.todaySession) {
+    redirect(`/plan/${dashboard.todaySession.id}?log=1`);
+  }
 
   const todayHrTarget =
     bundle && dashboard?.todaySession

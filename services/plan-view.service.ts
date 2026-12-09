@@ -12,6 +12,11 @@ import type {
   DbSessionLogSummary,
   DbSessionRow,
 } from "@/lib/training/dashboard";
+import {
+  buildSimilarSessionComparison,
+  type SimilarSessionComparison,
+} from "@/lib/training/progress-v5";
+import { fetchRunWeatherContext } from "@/services/weather.service";
 import { getTodayIsoInTimezone } from "@/services/onboarding.service";
 import {
   fetchSessionExercises,
@@ -263,6 +268,8 @@ export interface SessionDetailBundle {
     aerobicDecouplingPct: number | null;
     startedAt: string;
   } | null;
+  weatherContext: { tempC: number; dewPointC: number } | null;
+  similarComparison: SimilarSessionComparison | null;
   exercisesBundle: SessionExercisesBundle;
   goal: ActivePlanBundle["goal"];
   userHr?: ActivePlanBundle["userHr"];
@@ -296,27 +303,79 @@ export async function fetchSessionDetailBundle(
       nearbyWeekIds.has(s.planWeekId),
   );
 
-  const [{ data: detailLogs }, { data: matchedActivity }, exercisesBundle] =
-    await Promise.all([
-      supabase
-        .from("session_logs")
-        .select(
-          "id, actual_distance_m, actual_duration_s, rpe, feeling, notes, source, created_at",
-        )
-        .eq("session_id", session.id)
-        .eq("user_id", userId)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("activities")
-        .select(
-          "id, provider, distance_m, moving_time_s, avg_hr, elevation_m, aerobic_decoupling_pct, started_at",
-        )
-        .eq("matched_session_id", session.id)
-        .eq("user_id", userId)
-        .limit(1)
-        .maybeSingle(),
-      fetchSessionExercises(supabase, session.type),
-    ]);
+  const [
+    { data: detailLogs },
+    { data: matchedActivity },
+    { data: recentActs },
+    exercisesBundle,
+  ] = await Promise.all([
+    supabase
+      .from("session_logs")
+      .select(
+        "id, actual_distance_m, actual_duration_s, rpe, feeling, notes, source, created_at",
+      )
+      .eq("session_id", session.id)
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("activities")
+      .select(
+        "id, provider, distance_m, moving_time_s, avg_hr, elevation_m, aerobic_decoupling_pct, started_at",
+      )
+      .eq("matched_session_id", session.id)
+      .eq("user_id", userId)
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from("activities")
+      .select(
+        "id, provider, matched_session_id, started_at, distance_m, moving_time_s, avg_hr, elevation_m, trimp, aerobic_decoupling_pct",
+      )
+      .eq("user_id", userId)
+      .order("started_at", { ascending: false })
+      .limit(50),
+    fetchSessionExercises(supabase, session.type),
+  ]);
+
+  const weatherContext = matchedActivity
+    ? await fetchRunWeatherContext({
+        startedAtIso: matchedActivity.started_at,
+        timezone: bundle.timezone,
+      })
+    : null;
+
+  const similarComparison = matchedActivity
+    ? buildSimilarSessionComparison({
+        currentSession: {
+          id: session.id,
+          type: session.type,
+          date: session.date,
+        },
+        currentActivity: {
+          id: matchedActivity.id,
+          distanceM: matchedActivity.distance_m,
+          movingTimeS: matchedActivity.moving_time_s,
+          avgHr: matchedActivity.avg_hr,
+          startedAt: matchedActivity.started_at,
+        },
+        historicalSessions: bundle.sessions,
+        historicalActivities: (recentActs ?? []).map((a) => ({
+          id: a.id,
+          provider: a.provider,
+          matchedSessionId: a.matched_session_id,
+          startedAt: a.started_at,
+          distanceM: a.distance_m,
+          movingTimeS: a.moving_time_s,
+          avgHr: a.avg_hr,
+          elevationM: a.elevation_m,
+          trimp: a.trimp !== null ? Number(a.trimp) : null,
+          aerobicDecouplingPct:
+            a.aerobic_decoupling_pct !== null
+              ? Number(a.aerobic_decoupling_pct)
+              : null,
+        })),
+      })
+    : null;
 
   return {
     todayIso: bundle.todayIso,
@@ -349,6 +408,8 @@ export async function fetchSessionDetailBundle(
           startedAt: matchedActivity.started_at,
         }
       : null,
+    weatherContext,
+    similarComparison,
     exercisesBundle,
     goal: bundle.goal,
     userHr: bundle.userHr,

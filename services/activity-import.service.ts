@@ -32,7 +32,7 @@ export interface NormalizedActivityInput {
   aerobicDecouplingPct: number | null;
   isRunSport: boolean;
   /** Non-GPS metadata only (never store raw coordinates in activities) */
-  summaryMeta?: Record<string, string | number | boolean | null>;
+  summaryMeta?: Record<string, Json>;
 }
 
 export interface UpsertActivityResult {
@@ -381,6 +381,13 @@ export async function importUploadedActivityFile(options: {
       summaryMeta: {
         filename_ext: parsed.provider,
         sample_count: parsed.sampleCount,
+        ...(parsed.telemetrySummary
+          ? {
+              telemetrySummary: JSON.parse(
+                JSON.stringify(parsed.telemetrySummary),
+              ) as Json,
+            }
+          : {}),
       },
     },
   });

@@ -13,6 +13,7 @@ import { getTodayIsoInTimezone } from "@/services/onboarding.service";
 import { fetchIntegrationOverview } from "@/services/activity-import.service";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { IntegrationsHub } from "@/components/integrations/integrations-hub";
+import { TimezoneSelectorCard } from "@/components/profile/timezone-selector-card";
 import { AppShell } from "@/components/pwa/app-shell";
 import { InstallPromptCard } from "@/components/pwa/install-prompt-card";
 import { NotificationPermissionCard } from "@/components/pwa/notification-permission-card";
@@ -97,6 +98,10 @@ export default async function ProfilePage(props: {
 
             <SignOutButton />
           </BentoCard>
+
+          <TimezoneSelectorCard
+            initialTimezone={profileRow?.timezone ?? "Asia/Jakarta"}
+          />
 
           <BentoCard className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">

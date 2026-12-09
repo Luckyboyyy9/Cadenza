@@ -14,13 +14,17 @@ export const dynamic = "force-dynamic";
 
 export default async function SessionDetailPage(props: {
   params: Promise<{ sessionId: string }>;
+  searchParams: Promise<{ log?: string }>;
 }) {
   const user = await getAuthenticatedUser();
   if (!user) {
     redirect("/login?redirect=/plan");
   }
 
-  const { sessionId } = await props.params;
+  const [{ sessionId }, searchParams] = await Promise.all([
+    props.params,
+    props.searchParams,
+  ]);
   const supabase = await createClient();
   const [bundle, { data: intervalsRow }] = await Promise.all([
     fetchSessionDetailBundle(supabase, user.id, sessionId),
@@ -63,6 +67,7 @@ export default async function SessionDetailPage(props: {
         bundle={bundle}
         hrTarget={hrTarget}
         intervalsConnected={Boolean(intervalsRow)}
+        initialOpenLog={searchParams.log === "1"}
       />
       <BottomNav activePath="/plan" />
     </AppShell>

@@ -6,6 +6,8 @@ export interface RawCoachCandidateLog {
   source: string; // e.g. 'manual' | 'garmin' | 'coros' | 'fit_file' | 'gpx_file' | 'tcx_file' | 'strava'
   rpe: number | null;
   feeling: string | null;
+  // Defense-in-depth: free-text notes are NEVER forwarded to LLM
+  notes?: unknown;
 }
 
 export interface RawCoachPromptInput {
@@ -21,11 +23,12 @@ export interface RawCoachPromptInput {
   targetRpe: number | null;
   goalDistanceM: number | null;
   recentLogs: RawCoachCandidateLog[];
-  // Defense-in-depth: explicitly ignored PII fields if passed by caller
+  // Defense-in-depth: explicitly ignored PII and free-text fields if passed by caller
   userId?: unknown;
   email?: unknown;
   displayName?: unknown;
   gpsCoordinates?: unknown;
+  notes?: unknown;
 }
 
 export interface SanitizedCoachContext {

@@ -6,6 +6,7 @@ import type {
 import { isRunningSessionType } from "@/lib/training/dashboard";
 import { addDaysIso, diffDaysIso, getDayOfWeekIso } from "@/lib/training/date";
 import {
+  adjustPaceForTropicalWeather,
   calculateVdot,
   computeHeartRateZones,
   predictRaceTimeRange,
@@ -102,6 +103,7 @@ export interface SessionAutoReview {
   verdictBadge: string;
   plannedVsActualText: string;
   driftNote: string | null;
+  weatherNote: string | null;
   recommendation: string;
 }
 
@@ -565,8 +567,18 @@ export function computeConsistencyMatrix(options: {
   let totalElapsedActive = 0;
 
   const points: ConsistencyWeekPoint[] = ordered.map((w) => {
+    const isRecoveryPaused = (s: DbSessionRow) =>
+      s.status === "skipped" &&
+      typeof s.purpose === "string" &&
+      (s.purpose.startsWith("[Jeda Pemulihan]") ||
+        s.purpose.toLowerCase().includes("jeda pemulihan karena"));
+
     const active = sessions.filter(
-      (s) => s.planWeekId === w.id && s.type !== "rest",
+      (s) =>
+        s.planWeekId === w.id &&
+        s.type !== "rest" &&
+        !isRecoveryPaused(s) &&
+        !(w.isCutback && s.status === "skipped"),
     );
     const earliest = active[0]?.date ?? todayIso;
     const isFuture = earliest > todayIso;
@@ -584,9 +596,9 @@ export function computeConsistencyMatrix(options: {
       active.length > 0 ? Math.round((completed / active.length) * 100) : 100;
     const tier: ConsistencyWeekPoint["tier"] = isFuture
       ? "upcoming"
-      : pct >= 80
+      : pct >= 70
         ? "high"
-        : pct >= 60
+        : pct >= 50
           ? "mid"
           : "low";
 
@@ -797,6 +809,7 @@ export function buildSessionAutoReview(options: {
   targetPaceLowS: number | null;
   targetPaceHighS: number | null;
   targetHr?: HeartRateRange | null;
+  weatherContext?: { tempC: number; dewPointC: number } | null;
   activity: {
     distanceM: number;
     movingTimeS: number;
@@ -804,7 +817,7 @@ export function buildSessionAutoReview(options: {
     aerobicDecouplingPct?: number | null;
   };
 }): SessionAutoReview {
-  const { sessionType, activity, targetHr } = options;
+  const { sessionType, activity, targetHr, weatherContext } = options;
   const plannedKm = (options.plannedDistanceM ?? 0) / 1000;
   const actualKm = Math.round((activity.distanceM / 1000) * 10) / 10;
   const actualPaceSec =
@@ -837,19 +850,49 @@ export function buildSessionAutoReview(options: {
   const zoneHigh =
     targetHr != null && cleanHr !== null && cleanHr > targetHr.maxBpm;
 
+  const tropicalAdj = weatherContext
+    ? adjustPaceForTropicalWeather(
+        weatherContext.tempC,
+        weatherContext.dewPointC,
+      )
+    : null;
+  const isTropicalHeat =
+    tropicalAdj !== null && tropicalAdj.heatIndexSumF > 120;
+  const weatherNote = isTropicalHeat
+    ? `Kenaikan detak jantung wajar pada cuaca ini (${Math.round(weatherContext!.tempC)}°C, titik embun ${Math.round(weatherContext!.dewPointC)}°C).`
+    : null;
+
   if (isEasyLike) {
     const mainQuestion =
       sessionType === "long_run"
         ? "Apakah Long Run-mu tetap santai dan terkendali?"
-        : "Apakah Easy Run-mu benar-benar santai?";
+        : "Apakah Lari Santai-mu benar-benar santai?";
+
+    // FR-46: In hot/humid tropical conditions (> 120 heat index), do not penalize as zone_exceeded
+    if (isTropicalHeat && (zoneHigh || driftHigh)) {
+      return {
+        mainQuestion,
+        verdict: "easy_drift",
+        verdictBadge: "Detak Jantung Naik di Akhir",
+        plannedVsActualText,
+        driftNote:
+          decoupling !== null
+            ? `Pergeseran detak jantung paruh akhir ${decoupling}% di tengah kondisi hangat lembap.`
+            : `Rata-rata ${cleanHr} denyut/menit terpantau sedikit naik akibat beban panas.`,
+        weatherNote,
+        recommendation:
+          "Sesi tidak dianggap gagal zona karena faktor cuaca tropis. Pada cuaca serupa, utamakan rasa nyaman dan tambah hidrasi berkala.",
+      };
+    }
 
     if (zoneHigh && driftHigh) {
       return {
         mainQuestion,
         verdict: "zone_exceeded",
-        verdictBadge: "Zona & Drift Terlewati",
+        verdictBadge: "Zona & Batas Terlewati",
         plannedVsActualText,
-        driftNote: `Detak jantung paruh kedua naik ${decoupling}% dan rata-rata melewati batas atas Zona ${targetHr!.zoneNumber} (${targetHr!.maxBpm} denyut/menit).`,
+        driftNote: `Detak jantung paruh akhir naik ${decoupling}% dan rata-rata melewati batas atas Zona ${targetHr!.zoneNumber} (${targetHr!.maxBpm} denyut/menit).`,
+        weatherNote,
         recommendation:
           "Pada Lari Santai berikutnya, perlambat 15–25 detik/km sejak kilometer awal atau sisipkan jalan kaki 1 menit di tengah sesi panas.",
       };
@@ -862,6 +905,7 @@ export function buildSessionAutoReview(options: {
         verdictBadge: "Terlalu Cepat",
         plannedVsActualText,
         driftNote: `Rata-rata ${cleanHr} denyut/menit melewati batas atas santai (${targetHr!.maxBpm} denyut/menit).`,
+        weatherNote,
         recommendation:
           "Turunkan ritme agar tetap di Zona 2 supaya sesi cepat minggu ini tidak terasa berat.",
       };
@@ -871,9 +915,10 @@ export function buildSessionAutoReview(options: {
       return {
         mainQuestion,
         verdict: "easy_drift",
-        verdictBadge: "HR Naik di Akhir",
+        verdictBadge: "Detak Jantung Naik di Akhir",
         plannedVsActualText,
         driftNote: `Terdeteksi kenaikan detak jantung di paruh akhir lari (+${decoupling}%) meski rata-rata masih cukup aman.`,
+        weatherNote,
         recommendation:
           "Jaga hidrasi dan pilih jam lari lebih sejuk bila melakukan durasi serupa.",
       };
@@ -886,8 +931,9 @@ export function buildSessionAutoReview(options: {
       plannedVsActualText,
       driftNote:
         decoupling !== null
-          ? `Stabilitas detak jantung baik (pergeseran paruh kedua hanya ${decoupling}%).`
+          ? `Stabilitas detak jantung baik (kenaikan paruh akhir hanya ${decoupling}%).`
           : null,
+      weatherNote,
       recommendation:
         "Fondasi aerobik bekerja optimal. Pertahankan usaha ringan seperti ini di hari santai berikutnya.",
     };
@@ -902,6 +948,7 @@ export function buildSessionAutoReview(options: {
       verdictBadge: "Lebih Pendek dari Rencana",
       plannedVsActualText,
       driftNote: null,
+      weatherNote,
       recommendation:
         "Jika berhenti lebih awal karena lelah atau tidak nyaman, catat Skala Usaha jujur agar rencana otomatis menjaga pemulihan.",
     };
@@ -916,6 +963,7 @@ export function buildSessionAutoReview(options: {
       cleanHr && targetHr
         ? `Rata-rata ${cleanHr} denyut/menit vs sasaran Zona ${targetHr.zoneNumber} (${targetHr.minBpm}–${targetHr.maxBpm} denyut/menit).`
         : null,
+    weatherNote,
     recommendation:
       "Pastikan sesi berikutnya berupa Lari Santai atau Istirahat penuh agar otot menyerap rangsangan latihan.",
   };

@@ -375,9 +375,13 @@ export async function activateRecoveryPause(options: {
 
   if (eligible.length > 0) {
     const ids = eligible.map((s) => s.id);
+    const recoveryTag =
+      reason === "sick"
+        ? "[Jeda Pemulihan] Dijeda sementara karena sakit."
+        : "[Jeda Pemulihan] Dijeda sementara untuk pemulihan cedera.";
     const { error: pauseErr } = await supabase
       .from("sessions")
-      .update({ status: "skipped" })
+      .update({ status: "skipped", purpose: recoveryTag })
       .in("id", ids)
       .eq("user_id", userId);
 

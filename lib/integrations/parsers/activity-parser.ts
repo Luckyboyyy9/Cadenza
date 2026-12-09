@@ -4,10 +4,29 @@ import { z } from "zod";
 import { hashSha256Hex } from "@/lib/auth/token-crypto";
 import {
   computeAerobicDecoupling,
+  extractActivityTelemetrySplits,
   type TelemetrySplitSample,
 } from "@/lib/training/match";
 
 export const MAX_ACTIVITY_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+
+const fiveKmSplitSchema = z.object({
+  kmLabel: z.string(),
+  durationS: z.number().int().positive(),
+  paceSecPerKm: z.number().int().positive(),
+});
+
+export const telemetrySummarySchema = z.object({
+  firstHalfPaceSecPerKm: z.number().int().positive().nullable(),
+  secondHalfPaceSecPerKm: z.number().int().positive().nullable(),
+  fiveKmSplits: z.array(fiveKmSplitSchema),
+  bestEfforts: z.object({
+    d5kS: z.number().int().positive().optional(),
+    d10kS: z.number().int().positive().optional(),
+    d21kS: z.number().int().positive().optional(),
+  }),
+  hasImpossiblePaceSpike: z.boolean(),
+});
 
 export const parsedActivitySchema = z.object({
   provider: z.enum(["fit_file", "gpx_file", "tcx_file"]),
@@ -20,6 +39,7 @@ export const parsedActivitySchema = z.object({
   aerobicDecouplingPct: z.number().min(-50).max(80).nullable(),
   isRunSport: z.boolean(),
   sampleCount: z.number().int().min(0),
+  telemetrySummary: telemetrySummarySchema.nullable().optional(),
 });
 
 export type ParsedActivityResult = z.infer<typeof parsedActivitySchema>;
@@ -206,6 +226,7 @@ async function parseFitBuffer(
     aerobicDecouplingPct: decoupling,
     isRunSport,
     sampleCount: records.length,
+    telemetrySummary: extractActivityTelemetrySplits(samples),
   });
 }
 
@@ -339,6 +360,7 @@ function parseGpxBuffer(
     aerobicDecouplingPct: computeAerobicDecoupling(samples),
     isRunSport,
     sampleCount: points.length,
+    telemetrySummary: extractActivityTelemetrySplits(samples),
   });
 }
 
@@ -473,6 +495,7 @@ function parseTcxBuffer(
     aerobicDecouplingPct: computeAerobicDecoupling(samples),
     isRunSport,
     sampleCount: trackpoints.length,
+    telemetrySummary: extractActivityTelemetrySplits(samples),
   });
 }
 

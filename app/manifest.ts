@@ -34,5 +34,35 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: "maskable",
       },
     ],
+    shortcuts: [
+      {
+        name: "Hari Ini",
+        short_name: "Hari Ini",
+        description: "Lihat sesi latihan hari ini dan jam lari terbaik",
+        url: "/today",
+        icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
+      },
+      {
+        name: "Rencana Latihan",
+        short_name: "Rencana",
+        description: "Buka agenda mingguan dan kalender latihan",
+        url: "/plan",
+        icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
+      },
+      {
+        name: "Progres",
+        short_name: "Progres",
+        description: "Pantau konsistensi, efisiensi, dan rekor pribadi",
+        url: "/progress",
+        icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
+      },
+      {
+        name: "Catat Lari",
+        short_name: "Catat Lari",
+        description: "Catat hasil lari atau Skala Usaha hari ini",
+        url: "/today?shortcut=log",
+        icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
+      },
+    ],
   };
 }

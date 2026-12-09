@@ -99,7 +99,7 @@ Untuk menjaga anggaran performa (JS awal `< 200 KB` & unduhan font minimal), **s
 
 ## 4. PWA & Anti-Pola
 
-- **PWA Visual:** `theme_color` = `#0A0B0F` (`lib/pwa/constants.ts`), ikon maskable 80% safe-zone di `public/icons/`.
+- **PWA Visual:** `theme_color` = `#000000` dan `background_color` = `#000000` (`lib/pwa/constants.ts`, disamakan dengan kanvas `--background` mode gelap agar tidak terjadi kilatan warna saat splash), ikon maskable 80% safe-zone di `public/icons/`.
 - **Anti-Pola (Dilarang):**
   - Menulis nilai hex di komponen JSX/TSX di luar `app/globals.css`.
   - Memakai teks terang/Volt di atas latar terang.
