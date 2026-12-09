@@ -12,7 +12,13 @@ import { matchSession } from "@/lib/training/match";
 import { fetchActivePlanBundle } from "@/services/plan-view.service";
 
 export type ActivityProvider =
-  "strava" | "fit_file" | "gpx_file" | "tcx_file" | "garmin" | "coros";
+  | "strava"
+  | "fit_file"
+  | "gpx_file"
+  | "tcx_file"
+  | "garmin"
+  | "coros"
+  | "intervals_icu";
 
 export interface NormalizedActivityInput {
   provider: ActivityProvider;
@@ -262,6 +268,9 @@ export async function revokePersonalWatchSyncToken(options: {
 }
 
 export interface IntegrationOverviewData {
+  intervalsConnected: boolean;
+  intervalsAthleteId: string | null;
+  intervalsUpdatedAt: string | null;
   stravaConnected: boolean;
   stravaAthleteId: string | null;
   stravaUpdatedAt: string | null;
@@ -299,6 +308,9 @@ export async function fetchIntegrationOverview(
       .limit(8),
   ]);
 
+  const intervals = (integrations ?? []).find(
+    (i) => i.provider === "intervals_icu" && i.status === "active",
+  );
   const strava = (integrations ?? []).find(
     (i) => i.provider === "strava" && i.status === "active",
   );
@@ -307,6 +319,9 @@ export async function fetchIntegrationOverview(
   );
 
   return {
+    intervalsConnected: Boolean(intervals),
+    intervalsAthleteId: intervals?.external_user_id ?? null,
+    intervalsUpdatedAt: intervals?.updated_at ?? null,
     stravaConnected: Boolean(strava),
     stravaAthleteId: strava?.external_user_id ?? null,
     stravaUpdatedAt: strava?.updated_at ?? null,

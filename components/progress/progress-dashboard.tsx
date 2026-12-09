@@ -6,6 +6,7 @@ import {
   Award,
   BarChart3,
   CalendarCheck2,
+  Flame,
   HeartPulse,
   Table2,
   Timer,
@@ -31,6 +32,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
   );
   const [showVolumeTable, setShowVolumeTable] = React.useState(false);
   const [showTrendTable, setShowTrendTable] = React.useState(false);
+  const [showBanisterTable, setShowBanisterTable] = React.useState(false);
   const [showConsistencyTable, setShowConsistencyTable] = React.useState(false);
   const [showPredictionTable, setShowPredictionTable] = React.useState(false);
 
@@ -369,6 +371,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                   <th className="px-3 py-2">Tanggal</th>
                   <th className="px-3 py-2">Jarak</th>
                   <th className="px-3 py-2">Pace</th>
+                  <th className="px-3 py-2">GAP</th>
                   <th className="px-3 py-2">HR</th>
                   <th className="px-3 py-2">Efisiensi</th>
                 </tr>
@@ -384,10 +387,191 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                       {formatPaceSecPerKmId(p.paceSecPerKm)}
                     </td>
                     <td className="px-3 py-2 tabular-nums">
+                      {p.gapSecPerKm
+                        ? formatPaceSecPerKmId(p.gapSecPerKm)
+                        : "—"}
+                    </td>
+                    <td className="px-3 py-2 tabular-nums">
                       {p.avgHr ? `${p.avgHr} bpm` : "—"}
                     </td>
                     <td className="px-3 py-2 tabular-nums">
                       {p.efficiencyFactor ?? "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </BentoCard>
+
+      {/* Chart 2B: Banister Fitness / Fatigue / Form (CTL / ATL / TSB) */}
+      <BentoCard className="space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Flame
+              className="h-4 w-4 text-zone-tempo-strong dark:text-zone-tempo"
+              aria-hidden="true"
+            />
+            <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+              Kebugaran &amp; Kelelahan (CTL / ATL / TSB)
+            </h2>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <StickerChip
+              variant={
+                progress.banister.formState === "fresh"
+                  ? "easy"
+                  : progress.banister.formState === "fatigued"
+                    ? "hard"
+                    : "steady"
+              }
+              className="text-[11px]"
+            >
+              {progress.banister.formLabel}
+            </StickerChip>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowBanisterTable((prev) => !prev)}
+              className="gap-1.5 border border-border"
+            >
+              <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {showBanisterTable ? "Sembunyikan Tabel" : "Tabel Data"}
+              </span>
+            </Button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2.5">
+          <div className="rounded-xl border border-border bg-surface-2 p-2.5 text-center">
+            <span className="block font-mono text-[10px] text-muted uppercase">
+              Kebugaran (CTL)
+            </span>
+            <span className="mt-0.5 block font-mono text-base font-bold text-foreground tabular-nums">
+              {progress.banister.currentCtl.toFixed(1)}
+            </span>
+          </div>
+          <div className="rounded-xl border border-border bg-surface-2 p-2.5 text-center">
+            <span className="block font-mono text-[10px] text-muted uppercase">
+              Kelelahan (ATL)
+            </span>
+            <span className="mt-0.5 block font-mono text-base font-bold text-foreground tabular-nums">
+              {progress.banister.currentAtl.toFixed(1)}
+            </span>
+          </div>
+          <div className="rounded-xl border border-border bg-surface-2 p-2.5 text-center">
+            <span className="block font-mono text-[10px] text-muted uppercase">
+              Form (TSB)
+            </span>
+            <span className="mt-0.5 block font-mono text-base font-bold text-foreground tabular-nums">
+              {progress.banister.currentTsb >= 0
+                ? `+${progress.banister.currentTsb.toFixed(1)}`
+                : progress.banister.currentTsb.toFixed(1)}
+            </span>
+          </div>
+        </div>
+
+        {progress.banister.series.length >= 2 ? (
+          <div className="rounded-xl border border-border bg-surface-2 p-3">
+            {(() => {
+              const pts = progress.banister.series;
+              const maxLoadVal = Math.max(
+                15,
+                ...pts.map((p) => Math.max(p.ctl, p.atl)),
+              );
+              const ctlPath = pts
+                .map((p, idx) => {
+                  const x = 16 + (idx / Math.max(1, pts.length - 1)) * 328;
+                  const y = 104 - (p.ctl / maxLoadVal) * 84;
+                  return `${x.toFixed(1)},${y.toFixed(1)}`;
+                })
+                .join(" ");
+              const atlPath = pts
+                .map((p, idx) => {
+                  const x = 16 + (idx / Math.max(1, pts.length - 1)) * 328;
+                  const y = 104 - (p.atl / maxLoadVal) * 84;
+                  return `${x.toFixed(1)},${y.toFixed(1)}`;
+                })
+                .join(" ");
+              return (
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 360 120"
+                  role="img"
+                  aria-label="Grafik tren beban latihan CTL dan ATL 28 hari"
+                  className="h-32 w-full overflow-visible"
+                >
+                  <title>Grafik CTL vs ATL 28 Hari</title>
+                  <line
+                    x1="16"
+                    y1="104"
+                    x2="344"
+                    y2="104"
+                    className="stroke-border-strong/30"
+                    strokeWidth="1"
+                  />
+                  <polyline
+                    fill="none"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="stroke-secondary"
+                    points={ctlPath}
+                  />
+                  <polyline
+                    fill="none"
+                    strokeWidth="2"
+                    strokeDasharray="4 3"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="stroke-warning-strong dark:stroke-warning"
+                    points={atlPath}
+                  />
+                </svg>
+              );
+            })()}
+            <div className="mt-2 flex flex-wrap items-center gap-4 font-mono text-[11px] text-muted">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-1 w-4 rounded-full bg-secondary" />
+                CTL Kebugaran (42h)
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-1 w-4 rounded-full bg-warning-strong dark:bg-warning" />
+                ATL Kelelahan (7h)
+              </span>
+            </div>
+          </div>
+        ) : null}
+
+        <p className="text-sm leading-relaxed text-foreground">
+          {progress.banister.summary}
+        </p>
+
+        {showBanisterTable ? (
+          <div className="overflow-x-auto rounded-xl border border-border">
+            <table className="w-full text-left font-mono text-xs">
+              <thead className="bg-surface-2 text-muted">
+                <tr>
+                  <th className="px-3 py-2">Tanggal</th>
+                  <th className="px-3 py-2">Beban</th>
+                  <th className="px-3 py-2">CTL</th>
+                  <th className="px-3 py-2">ATL</th>
+                  <th className="px-3 py-2">TSB</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {progress.banister.series.slice(-14).map((row) => (
+                  <tr key={row.date}>
+                    <td className="px-3 py-2">{row.date}</td>
+                    <td className="px-3 py-2 tabular-nums">{row.dailyLoad}</td>
+                    <td className="px-3 py-2 tabular-nums">{row.ctl}</td>
+                    <td className="px-3 py-2 tabular-nums">{row.atl}</td>
+                    <td className="px-3 py-2 tabular-nums">
+                      {row.tsb >= 0 ? `+${row.tsb}` : row.tsb}
                     </td>
                   </tr>
                 ))}

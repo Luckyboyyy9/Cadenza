@@ -11,7 +11,9 @@ import {
   CalendarClock,
   CheckCircle2,
   ClipboardEdit,
+  Download,
   Loader2,
+  Send,
   SkipForward,
   Watch,
 } from "lucide-react";
@@ -29,6 +31,7 @@ import {
   SESSION_TYPE_ZONE_VARIANT,
   TRAINING_UI_COPY,
 } from "@/lib/i18n/training-ui";
+import { isRunningSessionType } from "@/lib/training/dashboard";
 import { getDayOfWeekIso } from "@/lib/training/date";
 import { INTEGRATIONS_UI_COPY } from "@/lib/i18n/integrations";
 import { PWA_UI_COPY } from "@/lib/i18n/pwa";
@@ -54,13 +57,19 @@ import { StepList } from "./step-list";
 import { ActivityImportSheet } from "@/components/integrations/activity-import-sheet";
 import { CoachExplainCard } from "@/components/coach/coach-explain-card";
 import { SessionExercisesSection } from "@/components/exercises/session-exercises-section";
+import { TropicalPaceCalculator } from "./tropical-pace-calculator";
 
 interface SessionDetailViewProps {
   userId: string;
   bundle: SessionDetailBundle;
+  intervalsConnected?: boolean;
 }
 
-export function SessionDetailView({ userId, bundle }: SessionDetailViewProps) {
+export function SessionDetailView({
+  userId,
+  bundle,
+  intervalsConnected = false,
+}: SessionDetailViewProps) {
   const router = useRouter();
   const { isOnline } = usePwa();
   const copy = TRAINING_UI_COPY.detail;
@@ -80,6 +89,7 @@ export function SessionDetailView({ userId, bundle }: SessionDetailViewProps) {
   const [swapOpen, setSwapOpen] = React.useState(false);
   const [skipOpen, setSkipOpen] = React.useState(false);
   const [importOpen, setImportOpen] = React.useState(false);
+  const [pushingWatch, setPushingWatch] = React.useState(false);
 
   // Manual log form state
   const defaultDistKm =
@@ -108,6 +118,29 @@ export function SessionDetailView({ userId, bundle }: SessionDetailViewProps) {
   const dateLabel = `${getShortDayLabelId(dow)}, ${formatIsoDateShortId(session.date)}`;
   const isCompleted = optimisticStatus === "completed";
   const isRace = session.type === "race";
+  const isRunSession = isRunningSessionType(session.type);
+
+  const handlePushToIntervals = async () => {
+    if (pushingWatch) return;
+    setPushingWatch(true);
+    try {
+      const res = await fetch("/api/integrations/intervals/push-workout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId: session.id }),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok) {
+        toast.error(data.error ?? "Gagal mengirim sesi ke jam tangan.");
+        return;
+      }
+      toast.success(
+        "Workout dikirim ke kalender Intervals.icu! Jam Garmin/COROS Anda akan sinkron otomatis.",
+      );
+    } finally {
+      setPushingWatch(false);
+    }
+  };
 
   const enqueueQuickCompleteOffline = async () => {
     await enqueueOfflineMutation({
@@ -431,6 +464,82 @@ export function SessionDetailView({ userId, bundle }: SessionDetailViewProps) {
           </h3>
           <StepList steps={session.structure} />
         </BentoCard>
+      ) : null}
+
+      {/* Export structured workout (.FIT / .ZWO) + Push to Garmin/COROS via Intervals.icu */}
+      {isRunSession ? (
+        <BentoCard className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Watch className="h-4 w-4 text-secondary" aria-hidden="true" />
+              <h3 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+                Ekspor Workout ke Jam Tangan
+              </h3>
+            </div>
+            <span className="font-mono text-[11px] text-muted">
+              Garmin · COROS · Intervals
+            </span>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <a
+              href={`/api/sessions/${session.id}/workout?format=fit`}
+              download
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3.5 py-2 font-sans text-xs font-semibold text-foreground hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Unduh .FIT</span>
+            </a>
+            <a
+              href={`/api/sessions/${session.id}/workout?format=zwo`}
+              download
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3.5 py-2 font-sans text-xs font-semibold text-foreground hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Unduh .ZWO</span>
+            </a>
+
+            {intervalsConnected ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={pushingWatch}
+                onClick={handlePushToIntervals}
+                className="min-h-[44px] gap-1.5"
+              >
+                {pushingWatch ? (
+                  <Loader2
+                    className="h-3.5 w-3.5 animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>Kirim ke Jam (Intervals)</span>
+              </Button>
+            ) : (
+              <Link
+                href="/profile"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border px-3 py-2 font-sans text-xs font-semibold text-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              >
+                <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Hubungkan Intervals.icu di Profil</span>
+              </Link>
+            )}
+          </div>
+        </BentoCard>
+      ) : null}
+
+      {/* Tropical Heat & Humidity Pace Calculator */}
+      {isRunSession &&
+      session.targetPaceLowS !== null &&
+      session.targetPaceHighS !== null ? (
+        <TropicalPaceCalculator
+          fastSecPerKm={session.targetPaceLowS}
+          slowSecPerKm={session.targetPaceHighS}
+          targetRpe={session.targetRpe}
+        />
       ) : null}
 
       {/* Phase 5.2 Coach Explanation (Firewall-protected LLM / Template + DB cache) */}

@@ -27,6 +27,7 @@ import {
 import type { IntegrationOverviewData } from "@/services/activity-import.service";
 import { BentoCard } from "@/components/ui/bento-card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { StickerChip } from "@/components/ui/sticker-chip";
 import { Toaster, toast } from "@/components/ui/toast";
 import { ActivityImportSheet } from "./activity-import-sheet";
@@ -55,6 +56,8 @@ export function IntegrationsHub({
     null,
   );
   const [copiedToken, setCopiedToken] = React.useState(false);
+  const [intervalsApiKey, setIntervalsApiKey] = React.useState("");
+  const [intervalsAthleteId, setIntervalsAthleteId] = React.useState("");
 
   const stravaBannerHandledRef = React.useRef(false);
   React.useEffect(() => {
@@ -159,6 +162,85 @@ export function IntegrationsHub({
     }
   };
 
+  const handleIntervalsConnect = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isBusy) return;
+    if (intervalsApiKey.trim().length < 6) {
+      toast.error("Masukkan API Key Intervals.icu minimal 6 karakter.");
+      return;
+    }
+    setIsBusy(true);
+    try {
+      const res = await fetch("/api/integrations/intervals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          apiKey: intervalsApiKey.trim(),
+          athleteId: intervalsAthleteId.trim() || undefined,
+        }),
+      });
+      const data = (await res.json()) as {
+        importedCount?: number;
+        matchedCount?: number;
+        error?: string;
+      };
+      if (!res.ok) {
+        toast.error(data.error ?? "Gagal menghubungkan Intervals.icu.");
+        return;
+      }
+      setIntervalsApiKey("");
+      toast.success(
+        `Intervals.icu terhubung! ${data.importedCount ?? 0} aktivitas (${data.matchedCount ?? 0} cocok).`,
+      );
+      router.refresh();
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleIntervalsSync = async () => {
+    if (isBusy) return;
+    setIsBusy(true);
+    try {
+      const res = await fetch("/api/integrations/intervals", {
+        method: "PUT",
+      });
+      const data = (await res.json()) as {
+        importedCount?: number;
+        matchedCount?: number;
+        error?: string;
+      };
+      if (!res.ok) {
+        toast.error(data.error ?? "Gagal sinkronisasi Intervals.icu.");
+        return;
+      }
+      toast.success(
+        `Intervals.icu tersinkron: ${data.importedCount ?? 0} aktivitas (${data.matchedCount ?? 0} cocok).`,
+      );
+      router.refresh();
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleIntervalsDisconnect = async () => {
+    if (isBusy) return;
+    setIsBusy(true);
+    try {
+      const res = await fetch("/api/integrations/intervals", {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        toast.error("Gagal memutus Intervals.icu.");
+        return;
+      }
+      toast.success("Koneksi Intervals.icu diputuskan.");
+      router.refresh();
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <Toaster />
@@ -190,6 +272,97 @@ export function IntegrationsHub({
           <FileUp className="h-4 w-4" aria-hidden="true" />
           <span>{copy.importCard.cta}</span>
         </Button>
+      </BentoCard>
+
+      {/* 1B. Automatic Watch Sync via Intervals.icu (Garmin / COROS / Suunto - Free) */}
+      <BentoCard className="space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <StickerChip variant="easy" className="gap-1.5">
+            <Watch className="h-3.5 w-3.5" aria-hidden="true" />
+            {copy.intervals.badge}
+          </StickerChip>
+          {overview.intervalsConnected && overview.intervalsAthleteId ? (
+            <span className="inline-flex items-center gap-1 rounded-lg bg-zone-easy px-2 py-0.5 font-mono text-[11px] font-bold text-ink">
+              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+              {copy.intervals.connectedStatus(overview.intervalsAthleteId)}
+            </span>
+          ) : null}
+        </div>
+
+        <div>
+          <h2 className="font-display text-base font-bold text-foreground">
+            {copy.intervals.title}
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-muted">
+            {copy.intervals.subtitle}
+          </p>
+        </div>
+
+        {overview.intervalsConnected ? (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={isBusy}
+              onClick={handleIntervalsSync}
+              className="gap-1.5"
+            >
+              {isBusy ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span>{copy.intervals.syncNowBtn}</span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={isBusy}
+              onClick={handleIntervalsDisconnect}
+              className="gap-1.5 border border-border text-danger"
+            >
+              <Unlink className="h-4 w-4" aria-hidden="true" />
+              <span>{copy.intervals.disconnectBtn}</span>
+            </Button>
+          </div>
+        ) : (
+          <form onSubmit={handleIntervalsConnect} className="space-y-3">
+            <p className="rounded-xl border border-border bg-surface-2 p-3 text-[11px] leading-relaxed text-muted">
+              {copy.intervals.guideHint}
+            </p>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <Input
+                type="password"
+                label={copy.intervals.apiKeyLabel}
+                placeholder="Tempel API Key Intervals.icu"
+                value={intervalsApiKey}
+                onChange={(e) => setIntervalsApiKey(e.target.value)}
+                autoComplete="off"
+              />
+              <Input
+                type="text"
+                label={copy.intervals.athleteIdLabel}
+                placeholder="Contoh: i12345 (kosongkan = 0)"
+                value={intervalsAthleteId}
+                onChange={(e) => setIntervalsAthleteId(e.target.value)}
+                autoComplete="off"
+              />
+            </div>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={isBusy}
+              className="w-full gap-2 sm:w-auto"
+            >
+              {isBusy ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Link2 className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span>{copy.intervals.connectBtn}</span>
+            </Button>
+          </form>
+        )}
       </BentoCard>
 
       {/* 2. Personal Auto-Sync Token (Shortcuts / Watch Bridge) */}

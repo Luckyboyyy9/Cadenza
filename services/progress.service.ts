@@ -25,7 +25,7 @@ export async function fetchUserProgressBundle(
     supabase
       .from("activities")
       .select(
-        "id, provider, matched_session_id, started_at, distance_m, moving_time_s, avg_hr, trimp, aerobic_decoupling_pct",
+        "id, provider, matched_session_id, started_at, distance_m, moving_time_s, avg_hr, elevation_m, trimp, aerobic_decoupling_pct",
       )
       .eq("user_id", userId)
       .order("started_at", { ascending: false })
@@ -40,6 +40,7 @@ export async function fetchUserProgressBundle(
     distanceM: a.distance_m,
     movingTimeS: a.moving_time_s,
     avgHr: a.avg_hr,
+    elevationM: a.elevation_m,
     trimp: a.trimp !== null ? Number(a.trimp) : null,
     aerobicDecouplingPct:
       a.aerobic_decoupling_pct !== null

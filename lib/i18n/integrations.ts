@@ -28,6 +28,20 @@ export const INTEGRATIONS_UI_COPY = {
       "Salin token ini sekarang. Demi keamanan, token polos hanya ditampilkan sekali.",
     endpointLabel: "Endpoint POST",
   },
+  intervals: {
+    badge: "GARMIN / COROS GRATIS",
+    title: "Sambungkan Intervals.icu",
+    subtitle:
+      "Jalur otomatis 100% gratis tanpa langganan Strava: sinkronisasi lari dari Garmin Connect, COROS, Polar, & Suunto langsung masuk dan jadwal terstruktur bisa dikirim ke jam.",
+    guideHint:
+      "Masuk ke intervals.icu/settings (gratis), sambungkan Garmin/COROS Anda di sana, lalu salin API Key dari bagian Developer Settings.",
+    apiKeyLabel: "API Key Intervals.icu",
+    athleteIdLabel: "Athlete ID (opsional, default 0)",
+    connectBtn: "Hubungkan Intervals.icu",
+    syncNowBtn: "Sinkronkan Sekarang",
+    disconnectBtn: "Putuskan Intervals.icu",
+    connectedStatus: (athleteId: string) => `Aktif (Atlet ${athleteId})`,
+  },
   strava: {
     badge: "STRAVA OTOMATIS",
     title: "Sambungkan Akun Strava",
@@ -62,5 +76,6 @@ export const INTEGRATIONS_UI_COPY = {
     tcx_file: "File .TCX",
     garmin: "Garmin Bridge",
     coros: "COROS Bridge",
+    intervals_icu: "Intervals.icu",
   } as Record<string, string>,
 } as const;

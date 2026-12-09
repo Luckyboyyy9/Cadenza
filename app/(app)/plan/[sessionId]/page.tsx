@@ -18,7 +18,16 @@ export default async function SessionDetailPage(props: {
 
   const { sessionId } = await props.params;
   const supabase = await createClient();
-  const bundle = await fetchSessionDetailBundle(supabase, user.id, sessionId);
+  const [bundle, { data: intervalsRow }] = await Promise.all([
+    fetchSessionDetailBundle(supabase, user.id, sessionId),
+    supabase
+      .from("integrations")
+      .select("id")
+      .eq("user_id", user.id)
+      .eq("provider", "intervals_icu")
+      .eq("status", "active")
+      .maybeSingle(),
+  ]);
 
   if (!bundle) {
     notFound();
@@ -31,6 +40,7 @@ export default async function SessionDetailPage(props: {
         key={`${bundle.session.id}-${bundle.session.status}-${bundle.logs.length}`}
         userId={user.id}
         bundle={bundle}
+        intervalsConnected={Boolean(intervalsRow)}
       />
       <BottomNav activePath="/plan" />
     </AppShell>

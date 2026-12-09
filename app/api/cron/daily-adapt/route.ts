@@ -3,6 +3,7 @@ import { timingSafeEqualStrings } from "@/lib/auth/token-crypto";
 import { createAdminClient } from "@/lib/db/admin";
 import { getVapidConfig, sendWebPushToUser } from "@/lib/push/web-push";
 import { evaluateAndApplyAdaptation } from "@/services/adaptation.service";
+import { syncIntervalsRecentActivities } from "@/services/intervals-sync.service";
 
 function isAuthorizedCronRequest(request: Request): boolean {
   const expected = (process.env.CRON_SECRET ?? "").trim();
@@ -62,11 +63,35 @@ async function handleCron(request: Request) {
 
   let evaluatedCount = 0;
   let adaptedCount = 0;
+  let intervalsSyncedUsers = 0;
   let remindersSent = 0;
   let failedCount = 0;
 
+  const { data: activeIntervals } = await admin
+    .from("integrations")
+    .select("user_id")
+    .eq("provider", "intervals_icu")
+    .eq("status", "active");
+
+  const intervalsUserSet = new Set(
+    (activeIntervals ?? []).map((row) => row.user_id),
+  );
+
   for (const userId of uniqueUserIds) {
     try {
+      if (intervalsUserSet.has(userId)) {
+        try {
+          await syncIntervalsRecentActivities({
+            supabase: admin,
+            userId,
+            daysBack: 7,
+          });
+          intervalsSyncedUsers += 1;
+        } catch {
+          // Keep cron running for adaptation/push even if one external API fetch fails
+        }
+      }
+
       const result = await evaluateAndApplyAdaptation({
         supabase: admin,
         userId,
@@ -126,6 +151,7 @@ async function handleCron(request: Request) {
   return NextResponse.json({
     ok: true,
     usersEvaluated: evaluatedCount,
+    intervalsSyncedUsers,
     plansAdapted: adaptedCount,
     remindersSent,
     failures: failedCount,

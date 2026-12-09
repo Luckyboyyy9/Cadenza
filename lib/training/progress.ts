@@ -4,6 +4,7 @@ import type {
   DbSessionRow,
 } from "@/lib/training/dashboard";
 import { isRunningSessionType } from "@/lib/training/dashboard";
+import { addDaysIso } from "@/lib/training/date";
 import {
   predictRaceTimeRange,
   resolveTrainingZones,
@@ -18,6 +19,7 @@ export interface ProgressActivityInput {
   distanceM: number;
   movingTimeS: number;
   avgHr: number | null;
+  elevationM?: number | null;
   trimp: number | null;
   aerobicDecouplingPct: number | null;
 }
@@ -37,8 +39,27 @@ export interface EasyEfficiencyPoint {
   provider: string;
   distanceKm: number;
   paceSecPerKm: number;
+  gapSecPerKm: number | null;
   avgHr: number | null;
   efficiencyFactor: number | null; // meters/min per bpm
+}
+
+export interface BanisterLoadPoint {
+  date: string;
+  dailyLoad: number;
+  ctl: number; // 42-day Chronic Training Load (Fitness)
+  atl: number; // 7-day Acute Training Load (Fatigue)
+  tsb: number; // Training Stress Balance (Form = CTL - ATL)
+}
+
+export interface BanisterFitnessSnapshot {
+  series: BanisterLoadPoint[];
+  currentCtl: number;
+  currentAtl: number;
+  currentTsb: number;
+  formState: "fresh" | "optimal" | "fatigued";
+  formLabel: string;
+  summary: string;
 }
 
 export interface ConsistencyWeekPoint {
@@ -54,6 +75,7 @@ export interface ProgressBundle {
   volumeSummary: string;
   easyTrend: EasyEfficiencyPoint[];
   easyTrendSummary: string;
+  banister: BanisterFitnessSnapshot;
   consistency: ConsistencyWeekPoint[];
   consistencyPctOverall: number;
   consistencySummary: string;
@@ -61,6 +83,25 @@ export interface ProgressBundle {
   predictionSummary: string;
   totalActivitiesSynced: number;
   totalRunKm: number;
+}
+
+/**
+ * Approximates Grade-Adjusted Pace (GAP) in seconds per kilometer using
+ * metabolic uphill energy cost scaling (~3.3% equivalent distance per 1% grade).
+ */
+export function computeGradeAdjustedPaceSecPerKm(options: {
+  distanceM: number;
+  movingTimeS: number;
+  elevationM?: number | null;
+}): number | null {
+  if (options.distanceM < 300 || options.movingTimeS <= 0) return null;
+  const elev = options.elevationM ?? 0;
+  if (elev <= 0) {
+    return Math.round(options.movingTimeS / (options.distanceM / 1000));
+  }
+  const avgGrade = Math.min(0.2, elev / options.distanceM);
+  const equivalentKm = (options.distanceM / 1000) * (1 + avgGrade * 3.3);
+  return Math.round(options.movingTimeS / equivalentKm);
 }
 
 export function formatPaceSecPerKmId(secPerKm: number): string {
@@ -195,6 +236,11 @@ export function computeEasyPaceHrTrend(options: {
     if (distM < 1000 || durS < 180) continue;
 
     const paceSecPerKm = Math.round(durS / (distM / 1000));
+    const gapSecPerKm = computeGradeAdjustedPaceSecPerKm({
+      distanceM: distM,
+      movingTimeS: durS,
+      elevationM: act?.elevationM ?? null,
+    });
     const avgHr = act?.avgHr ?? null;
     const metersPerMin = distM / (durS / 60);
     const efficiencyFactor =
@@ -208,6 +254,7 @@ export function computeEasyPaceHrTrend(options: {
       provider: act?.provider ?? "manual",
       distanceKm: Math.round((distM / 1000) * 10) / 10,
       paceSecPerKm,
+      gapSecPerKm,
       avgHr,
       efficiencyFactor,
     });
@@ -221,6 +268,11 @@ export function computeEasyPaceHrTrend(options: {
     for (const act of sorted.slice(-10)) {
       if (act.distanceM < 1000 || act.movingTimeS < 180) continue;
       const paceSecPerKm = Math.round(act.movingTimeS / (act.distanceM / 1000));
+      const gapSecPerKm = computeGradeAdjustedPaceSecPerKm({
+        distanceM: act.distanceM,
+        movingTimeS: act.movingTimeS,
+        elevationM: act.elevationM ?? null,
+      });
       const metersPerMin = act.distanceM / (act.movingTimeS / 60);
       points.push({
         date: act.startedAt.slice(0, 10),
@@ -228,6 +280,7 @@ export function computeEasyPaceHrTrend(options: {
         provider: act.provider,
         distanceKm: Math.round((act.distanceM / 1000) * 10) / 10,
         paceSecPerKm,
+        gapSecPerKm,
         avgHr: act.avgHr,
         efficiencyFactor:
           act.avgHr && act.avgHr > 40
@@ -269,6 +322,107 @@ export function computeEasyPaceHrTrend(options: {
   }
 
   return { points: points.slice(-12), summary };
+}
+
+/**
+ * Pure Banister impulse-response model tracking 42-day Chronic Training Load (Fitness/CTL),
+ * 7-day Acute Training Load (Fatigue/ATL), and Training Stress Balance (Form/TSB).
+ */
+export function computeBanisterFitnessSeries(options: {
+  activities: ProgressActivityInput[];
+  logs: DbSessionLogSummary[];
+  sessions: DbSessionRow[];
+  todayIso: string;
+}): BanisterFitnessSnapshot {
+  const { activities, logs, sessions, todayIso } = options;
+  const loadByDate = new Map<string, number>();
+
+  const addLoad = (dateIso: string, load: number) => {
+    if (!dateIso || load <= 0) return;
+    loadByDate.set(dateIso, (loadByDate.get(dateIso) ?? 0) + load);
+  };
+
+  const matchedSessionIds = new Set<string>();
+  for (const act of activities) {
+    const dateIso = act.startedAt.slice(0, 10);
+    const load =
+      act.trimp !== null && act.trimp > 0
+        ? Math.round(act.trimp)
+        : Math.round((act.movingTimeS / 60) * 1.15);
+    addLoad(dateIso, load);
+    if (act.matchedSessionId) {
+      matchedSessionIds.add(act.matchedSessionId);
+    }
+  }
+
+  const sessionDateById = new Map<string, string>();
+  for (const s of sessions) {
+    sessionDateById.set(s.id, s.date);
+  }
+
+  for (const log of logs) {
+    if (matchedSessionIds.has(log.sessionId)) continue;
+    const dateIso = sessionDateById.get(log.sessionId);
+    if (!dateIso) continue;
+    const mins = (log.actualDurationS ?? 1800) / 60;
+    const rpe = log.rpe ?? 5;
+    addLoad(dateIso, Math.round(mins * rpe * 0.22));
+  }
+
+  const totalWarmupDays = 56;
+  const startIso = addDaysIso(todayIso, -(totalWarmupDays - 1));
+  let ctl = 0;
+  let atl = 0;
+  const allPoints: BanisterLoadPoint[] = [];
+
+  for (let i = 0; i < totalWarmupDays; i++) {
+    const dayIso = addDaysIso(startIso, i);
+    const dailyLoad = loadByDate.get(dayIso) ?? 0;
+    ctl = ctl + (dailyLoad - ctl) / 42;
+    atl = atl + (dailyLoad - atl) / 7;
+    const tsb = ctl - atl;
+    allPoints.push({
+      date: dayIso,
+      dailyLoad: Math.round(dailyLoad),
+      ctl: Math.round(ctl * 10) / 10,
+      atl: Math.round(atl * 10) / 10,
+      tsb: Math.round(tsb * 10) / 10,
+    });
+  }
+
+  const latest = allPoints[allPoints.length - 1] ?? {
+    ctl: 0,
+    atl: 0,
+    tsb: 0,
+  };
+
+  let formState: BanisterFitnessSnapshot["formState"] = "optimal";
+  let formLabel = "Bangun Optimal";
+  let summary =
+    "Beban latihan seimbang antara kebugaran aerobik (CTL) dan pemulihan jangka pendek (ATL).";
+
+  if (loadByDate.size === 0) {
+    summary =
+      "Catat sesi selesai atau sinkronkan jam tangan untuk mulai memetakan kurva kebugaran (CTL), kelelahan (ATL), dan form (TSB).";
+  } else if (latest.tsb >= 5) {
+    formState = "fresh";
+    formLabel = "Segar Siap Lomba";
+    summary = `Form positif (+${latest.tsb.toFixed(1)} TSB): otot pulih baik dan siap menghadapi sesi berkualitas atau hari lomba.`;
+  } else if (latest.tsb < -15) {
+    formState = "fatigued";
+    formLabel = "Lelah Berlebih";
+    summary = `Beban kelelahan tinggi (${latest.tsb.toFixed(1)} TSB): jaga easy run benar-benar santai agar adaptasi tidak berbalik menjadi kelelahan.`;
+  }
+
+  return {
+    series: allPoints.slice(-28),
+    currentCtl: latest.ctl,
+    currentAtl: latest.atl,
+    currentTsb: latest.tsb,
+    formState,
+    formLabel,
+    summary,
+  };
 }
 
 export function computeConsistencyMatrix(options: {
@@ -364,6 +518,13 @@ export function buildProgressBundle(options: {
       activities: options.activities,
     });
 
+  const banister = computeBanisterFitnessSeries({
+    activities: options.activities,
+    logs: options.logs,
+    sessions: options.sessions,
+    todayIso: options.todayIso,
+  });
+
   const {
     points: consistency,
     overallPct: consistencyPctOverall,
@@ -428,6 +589,7 @@ export function buildProgressBundle(options: {
     volumeSummary,
     easyTrend,
     easyTrendSummary,
+    banister,
     consistency,
     consistencyPctOverall,
     consistencySummary,
