@@ -180,6 +180,7 @@ export function IntegrationsHub({
         }),
       });
       const data = (await res.json()) as {
+        totalFetchedFromIntervals?: number;
         importedCount?: number;
         matchedCount?: number;
         error?: string;
@@ -189,9 +190,15 @@ export function IntegrationsHub({
         return;
       }
       setIntervalsApiKey("");
-      toast.success(
-        `Intervals.icu terhubung! ${data.importedCount ?? 0} aktivitas (${data.matchedCount ?? 0} cocok).`,
-      );
+      if ((data.importedCount ?? 0) === 0) {
+        toast.info(
+          "Terhubung ke Intervals.icu, namun belum ada aktivitas lari ditemukan. Klik DOWNLOAD OLD DATA di kotak Garmin pada intervals.icu, lalu tekan Sinkronkan Sekarang.",
+        );
+      } else {
+        toast.success(
+          `Intervals.icu terhubung! ${data.importedCount ?? 0} aktivitas (${data.matchedCount ?? 0} cocok).`,
+        );
+      }
       router.refresh();
     } finally {
       setIsBusy(false);
@@ -206,6 +213,7 @@ export function IntegrationsHub({
         method: "PUT",
       });
       const data = (await res.json()) as {
+        totalFetchedFromIntervals?: number;
         importedCount?: number;
         matchedCount?: number;
         error?: string;
@@ -214,9 +222,15 @@ export function IntegrationsHub({
         toast.error(data.error ?? "Gagal sinkronisasi Intervals.icu.");
         return;
       }
-      toast.success(
-        `Intervals.icu tersinkron: ${data.importedCount ?? 0} aktivitas (${data.matchedCount ?? 0} cocok).`,
-      );
+      if ((data.importedCount ?? 0) === 0) {
+        toast.info(
+          "Belum ada aktivitas lari baru di Intervals.icu (6 bulan terakhir). Pastikan di intervals.icu > Connections > Garmin Anda sudah klik DOWNLOAD OLD DATA.",
+        );
+      } else {
+        toast.success(
+          `Intervals.icu tersinkron: ${data.importedCount ?? 0} aktivitas (${data.matchedCount ?? 0} cocok).`,
+        );
+      }
       router.refresh();
     } finally {
       setIsBusy(false);

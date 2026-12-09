@@ -32,17 +32,23 @@ const intervalsEventResponseSchema = z.object({
 export type IntervalsAthlete = z.infer<typeof intervalsAthleteSchema>;
 export type IntervalsActivity = z.infer<typeof intervalsActivitySchema>;
 
-const RUN_ACTIVITY_TYPES = new Set([
-  "run",
-  "virtualrun",
-  "trailrun",
-  "trackrun",
-  "treadmill",
+const EXCLUDED_NON_RUN = new Set([
+  "ride",
+  "virtualride",
+  "ebikeride",
+  "swim",
+  "walk",
+  "hike",
+  "weighttraining",
+  "workout",
+  "yoga",
 ]);
 
 export function isIntervalsRunType(type?: string | null): boolean {
   if (!type) return false;
-  return RUN_ACTIVITY_TYPES.has(type.trim().toLowerCase());
+  const normalized = type.trim().toLowerCase();
+  if (EXCLUDED_NON_RUN.has(normalized)) return false;
+  return normalized.includes("run") || normalized === "treadmill";
 }
 
 function buildBasicAuthHeader(apiKey: string): string {

@@ -54,7 +54,7 @@ export async function PUT() {
     const summary = await syncIntervalsRecentActivities({
       supabase,
       userId: user.id,
-      daysBack: 56,
+      daysBack: 180,
     });
     return NextResponse.json({ ok: true, ...summary });
   } catch (err) {

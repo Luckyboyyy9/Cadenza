@@ -22,6 +22,7 @@ import { parseSessionSteps } from "@/services/plan-view.service";
 export interface IntervalsSyncSummary {
   athleteId: string;
   athleteName: string | null;
+  totalFetchedFromIntervals: number;
   importedCount: number;
   newlyImportedCount: number;
   matchedCount: number;
@@ -75,7 +76,7 @@ export async function connectIntervalsIcu(options: {
   const syncResult = await syncIntervalsRecentActivities({
     supabase: options.supabase,
     userId: options.userId,
-    daysBack: 56,
+    daysBack: 180,
     skipPushNotifications: true,
   });
 
@@ -199,6 +200,7 @@ export async function syncIntervalsRecentActivities(options: {
 
   return {
     athleteId,
+    totalFetchedFromIntervals: activities.length,
     importedCount,
     newlyImportedCount,
     matchedCount,
