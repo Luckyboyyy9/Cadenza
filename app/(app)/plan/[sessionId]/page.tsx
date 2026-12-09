@@ -1,5 +1,9 @@
 import { notFound, redirect } from "next/navigation";
 import { createClient, getAuthenticatedUser } from "@/lib/db/server";
+import {
+  getSessionHeartRateTarget,
+  resolveTrainingZones,
+} from "@/lib/training/zones";
 import { fetchSessionDetailBundle } from "@/services/plan-view.service";
 import { AppShell } from "@/components/pwa/app-shell";
 import { AppHeader } from "@/components/ui/app-header";
@@ -33,6 +37,23 @@ export default async function SessionDetailPage(props: {
     notFound();
   }
 
+  const trainingZones = resolveTrainingZones({
+    goal: bundle.goal
+      ? {
+          distanceM: bundle.goal.distanceM,
+          targetTimeS: bundle.goal.targetTimeS ?? undefined,
+        }
+      : undefined,
+    hrMax: bundle.userHr?.hrMax ?? undefined,
+    hrRest: bundle.userHr?.hrRest ?? undefined,
+    customHrZones: bundle.userHr?.hrZones,
+    hrZonesSource: bundle.userHr?.hrZonesSource,
+  });
+  const hrTarget = getSessionHeartRateTarget(
+    bundle.session.type,
+    trainingZones,
+  );
+
   return (
     <AppShell>
       <AppHeader title="Detail Sesi" />
@@ -40,6 +61,7 @@ export default async function SessionDetailPage(props: {
         key={`${bundle.session.id}-${bundle.session.status}-${bundle.logs.length}`}
         userId={user.id}
         bundle={bundle}
+        hrTarget={hrTarget}
         intervalsConnected={Boolean(intervalsRow)}
       />
       <BottomNav activePath="/plan" />

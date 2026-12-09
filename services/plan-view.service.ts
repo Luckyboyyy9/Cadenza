@@ -263,6 +263,8 @@ export interface SessionDetailBundle {
     startedAt: string;
   } | null;
   exercisesBundle: SessionExercisesBundle;
+  goal: ActivePlanBundle["goal"];
+  userHr?: ActivePlanBundle["userHr"];
 }
 
 export async function fetchSessionDetailBundle(
@@ -343,6 +345,8 @@ export async function fetchSessionDetailBundle(
         }
       : null,
     exercisesBundle,
+    goal: bundle.goal,
+    userHr: bundle.userHr,
   };
 }
 

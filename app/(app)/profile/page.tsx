@@ -1,8 +1,13 @@
-import { ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { HeartPulse, ShieldCheck } from "lucide-react";
 import { redirect } from "next/navigation";
 import { createClient, getAuthenticatedUser } from "@/lib/db/server";
 import { maskEmail } from "@/lib/auth/security";
 import { getStravaConfig } from "@/lib/integrations/strava/client";
+import {
+  computeHeartRateZones,
+  parseCustomHeartRateZones,
+} from "@/lib/training/zones";
 import { fetchIntegrationOverview } from "@/services/activity-import.service";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { IntegrationsHub } from "@/components/integrations/integrations-hub";
@@ -29,8 +34,24 @@ export default async function ProfilePage(props: {
 
   const searchParams = await props.searchParams;
   const supabase = await createClient();
-  const overview = await fetchIntegrationOverview(supabase, user.id);
+  const [overview, { data: latestFitness }] = await Promise.all([
+    fetchIntegrationOverview(supabase, user.id),
+    supabase
+      .from("fitness_snapshots")
+      .select("hr_max, hr_rest, hr_zones, hr_zones_source")
+      .eq("user_id", user.id)
+      .order("captured_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
   const stravaConfig = getStravaConfig();
+
+  const hrZones =
+    parseCustomHeartRateZones(latestFitness?.hr_zones) ??
+    computeHeartRateZones({
+      hrMax: latestFitness?.hr_max ?? undefined,
+      hrRest: latestFitness?.hr_rest ?? undefined,
+    }).zones;
 
   return (
     <AppShell>
@@ -58,6 +79,68 @@ export default async function ProfilePage(props: {
             </div>
 
             <SignOutButton />
+          </BentoCard>
+
+          <BentoCard className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-semibold">
+                <HeartPulse
+                  className="h-4 w-4 text-zone-hard-strong dark:text-zone-hard"
+                  aria-hidden="true"
+                />
+                <span>Zona Detak Jantung Jam Tangan</span>
+              </div>
+              <span className="rounded-md border border-border bg-surface-2 px-2 py-0.5 font-sans text-[11px] font-semibold text-muted">
+                {latestFitness?.hr_zones_source === "smartwatch_intervals"
+                  ? "Intervals.icu"
+                  : latestFitness?.hr_zones_source === "custom"
+                    ? "Kustom Smartwatch"
+                    : "Estimasi"}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="rounded-xl border border-border bg-surface-2 px-3 py-2">
+                <p className="text-[11px] text-muted">Zona 2 · Santai</p>
+                <p className="mt-0.5 font-mono font-bold text-foreground tabular-nums">
+                  {hrZones.easy.minBpm}–{hrZones.easy.maxBpm} denyut/menit
+                </p>
+              </div>
+              <div className="rounded-xl border border-border bg-surface-2 px-3 py-2">
+                <p className="text-[11px] text-muted">Zona 3 · Stabil</p>
+                <p className="mt-0.5 font-mono font-bold text-foreground tabular-nums">
+                  {hrZones.marathon.minBpm}–{hrZones.marathon.maxBpm}{" "}
+                  denyut/menit
+                </p>
+              </div>
+              <div className="rounded-xl border border-border bg-surface-2 px-3 py-2">
+                <p className="text-[11px] text-muted">Zona 4 · Tempo</p>
+                <p className="mt-0.5 font-mono font-bold text-foreground tabular-nums">
+                  {hrZones.threshold.minBpm}–{hrZones.threshold.maxBpm}{" "}
+                  denyut/menit
+                </p>
+              </div>
+              <div className="rounded-xl border border-border bg-surface-2 px-3 py-2">
+                <p className="text-[11px] text-muted">Zona 5 · Cepat</p>
+                <p className="mt-0.5 font-mono font-bold text-foreground tabular-nums">
+                  {hrZones.interval.minBpm}–{hrZones.interval.maxBpm}{" "}
+                  denyut/menit
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+              <span className="text-muted tabular-nums">
+                Detak Maksimal {latestFitness?.hr_max ?? "—"} · Istirahat{" "}
+                {latestFitness?.hr_rest ?? "—"}
+              </span>
+              <Link
+                href="/onboarding"
+                className="font-semibold text-primary hover:underline"
+              >
+                Sesuaikan Zona →
+              </Link>
+            </div>
           </BentoCard>
 
           <NotificationPermissionCard />

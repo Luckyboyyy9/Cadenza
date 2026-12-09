@@ -75,11 +75,8 @@ async function syncWatchHrZonesFromIntervals(options: {
       return;
     }
 
-    // Preserve explicit custom overrides only if watch returned no explicit zones
-    if (
-      latestSnapshot?.hr_zones_source === "custom" &&
-      !mapped.isWatchDerived
-    ) {
+    // Never overwrite explicit custom smartwatch zones edited/saved by the user
+    if (latestSnapshot?.hr_zones_source === "custom") {
       return;
     }
 

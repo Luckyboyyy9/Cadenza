@@ -222,4 +222,36 @@ describe("Prompt 1.3 — generatePlan() Matrix & Validation Guarantee", () => {
       }
     });
   }
+
+  it("ramps safely without Rule 1 spikes when low 10 km/wk baseline has 5 km / 10 km floors", () => {
+    const input: PlanInput = {
+      goal: { distanceM: 10_000 },
+      fitness: {
+        weeklyKm4w: 10,
+        longestRunM: 10_000,
+        hrMax: 216,
+        hrRest: 51,
+        guidanceMode: "heart_rate",
+        easyPaceSecPerKm: 525,
+      },
+      availability: {
+        daysAvailable: [0, 1, 3, 5],
+        longRunDay: 0,
+        maxMinutesByDay: { 1: 60, 3: 60, 5: 60 },
+        runsPerWeek: 4,
+      },
+      prefs: {
+        riskTolerance: "normal",
+        strength: true,
+        mobility: true,
+        minRunDistanceM: 5_000,
+        minLongRunDistanceM: 10_000,
+      },
+      startDate: "2026-12-09",
+      blockWeeks: 10,
+    };
+
+    const plan = generatePlan(input);
+    expect(validatePlan(plan, input).violations).toEqual([]);
+  });
 });

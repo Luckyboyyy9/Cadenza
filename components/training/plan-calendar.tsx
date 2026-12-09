@@ -41,7 +41,7 @@ interface PlanCalendarProps {
   trainingZones?: TrainingZones | null;
 }
 
-type WeekFilterKey = "all" | "easy" | "speed" | "long_run" | "rest";
+type WeekFilterKey = "all" | "easy" | "speed" | "long_run" | "support" | "rest";
 
 const DOT_CLASS: Record<ZoneStyleVariant, string> = {
   easy: "bg-zone-easy-strong dark:bg-zone-easy",
@@ -62,6 +62,7 @@ interface DayScheduleGroup {
   hasEasy: boolean;
   hasSpeed: boolean;
   hasLongRun: boolean;
+  hasSupportOnly: boolean;
   isRestOnly: boolean;
 }
 
@@ -138,6 +139,11 @@ export function PlanCalendar({
           s.type === "race",
       );
       const hasLongRun = nonRest.some((s) => s.type === "long_run");
+      const hasSupportOnly =
+        !hasEasy &&
+        !hasSpeed &&
+        !hasLongRun &&
+        nonRest.some((s) => s.type === "strength" || s.type === "mobility");
       const isRestOnly = !primarySession || primarySession.type === "rest";
 
       return {
@@ -149,6 +155,7 @@ export function PlanCalendar({
         hasEasy,
         hasSpeed,
         hasLongRun,
+        hasSupportOnly,
         isRestOnly,
       };
     });
@@ -160,6 +167,7 @@ export function PlanCalendar({
       easy: sevenDayGroups.filter((d) => d.hasEasy).length,
       speed: sevenDayGroups.filter((d) => d.hasSpeed).length,
       long_run: sevenDayGroups.filter((d) => d.hasLongRun).length,
+      support: sevenDayGroups.filter((d) => d.hasSupportOnly).length,
       rest: sevenDayGroups.filter((d) => d.isRestOnly).length,
     };
   }, [sevenDayGroups]);
@@ -170,6 +178,8 @@ export function PlanCalendar({
     if (weekFilter === "speed") return sevenDayGroups.filter((d) => d.hasSpeed);
     if (weekFilter === "long_run")
       return sevenDayGroups.filter((d) => d.hasLongRun);
+    if (weekFilter === "support")
+      return sevenDayGroups.filter((d) => d.hasSupportOnly);
     return sevenDayGroups.filter((d) => d.isRestOnly);
   }, [sevenDayGroups, weekFilter]);
 
@@ -391,6 +401,14 @@ export function PlanCalendar({
                     id: "long_run",
                     label: `Long Run (${filterCounts.long_run})`,
                   },
+                  ...(filterCounts.support > 0
+                    ? [
+                        {
+                          id: "support" as const,
+                          label: `Kekuatan (${filterCounts.support})`,
+                        },
+                      ]
+                    : []),
                   { id: "rest", label: `Istirahat (${filterCounts.rest})` },
                 ] as const
               ).map((item) => {

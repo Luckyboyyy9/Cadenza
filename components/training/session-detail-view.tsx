@@ -38,7 +38,7 @@ import { PWA_UI_COPY } from "@/lib/i18n/pwa";
 import { enqueueOfflineMutation } from "@/lib/pwa/offline-db";
 import { usePwa } from "@/components/pwa/pwa-provider";
 import type { SessionDetailBundle } from "@/services/plan-view.service";
-import type { FeelingRating } from "@/types/training";
+import type { FeelingRating, HeartRateRange } from "@/types/training";
 import {
   logSessionManualAction,
   quickCompleteAction,
@@ -62,12 +62,14 @@ import { TropicalPaceCalculator } from "./tropical-pace-calculator";
 interface SessionDetailViewProps {
   userId: string;
   bundle: SessionDetailBundle;
+  hrTarget?: HeartRateRange | null;
   intervalsConnected?: boolean;
 }
 
 export function SessionDetailView({
   userId,
   bundle,
+  hrTarget = null,
   intervalsConnected = false,
 }: SessionDetailViewProps) {
   const router = useRouter();
@@ -413,7 +415,22 @@ export function SessionDetailView({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-border bg-surface-2 p-3">
+            <div
+              className={`grid gap-2.5 rounded-xl border border-border bg-surface-2 p-3 ${
+                hrTarget ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-2"
+              }`}
+            >
+              {hrTarget ? (
+                <div>
+                  <span className="block font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                    Target Detak Jantung
+                  </span>
+                  <span className="mt-0.5 block font-mono text-sm font-bold text-foreground tabular-nums">
+                    Zona {hrTarget.zoneNumber}: {hrTarget.minBpm}–
+                    {hrTarget.maxBpm} denyut/menit
+                  </span>
+                </div>
+              ) : null}
               <div>
                 <span className="block font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
                   {copy.paceTargetLabel}

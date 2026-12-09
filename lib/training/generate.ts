@@ -440,13 +440,6 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
   const trainWeeksCount = Math.max(1, totalWeeks - taperWeeksCount);
 
   const peakCapKm = getGoalPeakVolumeCapKm(input.goal.distanceM, level);
-  const initialKm =
-    input.fitness.weeklyKm4w > 0
-      ? Math.min(input.fitness.weeklyKm4w, peakCapKm)
-      : level === "beginner"
-        ? 9
-        : 18;
-
   const growth = GROWTH_RATE[input.prefs.riskTolerance];
   const runDays = pickRunDays(
     input.availability.daysAvailable,
@@ -637,10 +630,33 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
 
   const weeks: PlannedWeek[] = [];
   let lastHardDate: string | null = null;
+  let lastActualNonCutbackKm: number | null =
+    input.fitness.weeklyKm4w > 0 ? input.fitness.weeklyKm4w : null;
 
   for (const meta of weeklyPlanMeta) {
     const isFinalRaceWeek = hasRace && meta.weekIndex === totalWeeks;
-    const weekTargetM = Math.round(meta.targetKm * 1000);
+    let safeMetaTargetKm = meta.targetKm;
+    if (
+      !meta.isCutback &&
+      meta.phase !== "taper" &&
+      lastActualNonCutbackKm !== null
+    ) {
+      const maxAllowedKm =
+        Math.floor(
+          Math.max(
+            lastActualNonCutbackKm * (1 + maxWeek1IncreasePct) + 0.2,
+            lastActualNonCutbackKm < 20 ? lastActualNonCutbackKm + 3.0 : 0,
+          ) * 10,
+        ) / 10;
+      safeMetaTargetKm = Math.min(safeMetaTargetKm, maxAllowedKm);
+    } else if (meta.isCutback && weeks.length > 0) {
+      const prevActualKm = weeks[weeks.length - 1]!.targetKm;
+      safeMetaTargetKm = Math.min(
+        safeMetaTargetKm,
+        roundKm(Math.max(6, prevActualKm - 0.5)),
+      );
+    }
+    const weekTargetM = Math.round(safeMetaTargetKm * 1000);
     const sessions: PlannedSession[] = [];
 
     // Determine effective run days for this week
@@ -759,7 +775,11 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
       weekDayDates.length >= 2;
 
     let nonAnchorDays = allNonAnchorDays;
-    if (effectiveMinRunM > 0 && allNonAnchorDays.length > 0) {
+    const weekCanSupportRunFloor =
+      effectiveMinRunM > 0 &&
+      weekTargetM >=
+        effectiveMinRunM * 2 + (isFinalRaceWeek ? 0 : plannedLongRunM);
+    if (weekCanSupportRunFloor && allNonAnchorDays.length > 0) {
       const remainingForRegularM = isFinalRaceWeek
         ? weekTargetM
         : Math.max(effectiveMinRunM, weekTargetM - plannedLongRunM);
@@ -813,8 +833,11 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
     }
 
     // Distribute remaining weekly distance across non-anchor days
+    const minSlotDistForFloorM = weekCanSupportRunFloor
+      ? effectiveMinRunM
+      : 2_000;
     const nonAnchorTotalM = Math.max(
-      nonAnchorDays.length * Math.max(2_000, effectiveMinRunM),
+      nonAnchorDays.length * minSlotDistForFloorM,
       isFinalRaceWeek
         ? Math.round(weekTargetM * 0.6)
         : weekTargetM - plannedLongRunM,
@@ -885,10 +908,9 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
           : Number.POSITIVE_INFINITY;
 
       const constrainedMaxM = Math.min(slotMaxByAvailM, slotMaxBySpikeM);
-      const distFloorM =
-        effectiveMinRunM > 0
-          ? Math.min(effectiveMinRunM, constrainedMaxM)
-          : 1_000;
+      const distFloorM = weekCanSupportRunFloor
+        ? Math.min(effectiveMinRunM, constrainedMaxM)
+        : 1_000;
       const distM = roundTo100m(
         Math.max(distFloorM, Math.min(slotTargetBaseM, constrainedMaxM)),
       );
@@ -1154,11 +1176,16 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
         .reduce((acc, s) => acc + s.plannedDistanceM, 0) / 1000,
     );
 
+    const finalWeekTargetKm = actualRunKm > 0 ? actualRunKm : safeMetaTargetKm;
+    if (!meta.isCutback && meta.phase !== "taper") {
+      lastActualNonCutbackKm = finalWeekTargetKm;
+    }
+
     weeks.push({
       weekIndex: meta.weekIndex,
       startDate: meta.startDate,
       phase: meta.phase,
-      targetKm: actualRunKm > 0 ? actualRunKm : meta.targetKm,
+      targetKm: finalWeekTargetKm,
       isCutback: meta.isCutback,
       sessions,
     });

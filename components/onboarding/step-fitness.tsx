@@ -323,7 +323,7 @@ export function StepFitness({
               label="Detak jantung maksimal"
               value={hrMax}
               min={155}
-              max={215}
+              max={225}
               step={1}
               unitLabel="denyut/menit"
               valueText={`${hrMax} denyut per menit`}

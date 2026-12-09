@@ -16,8 +16,8 @@ interface ExerciseIllustrationProps {
 
 /**
  * Displays real human athlete start & peak demonstration photos
- * with smooth crossfade + subtle living transition (no stickmen SVGs)
- * and user Pause/Play control respecting prefers-reduced-motion.
+ * with unoptimized eager rendering (zero dark blank boxes inside drawers)
+ * and smooth crossfade + Pause/Play control respecting prefers-reduced-motion.
  */
 export function ExerciseIllustration({
   slug,
@@ -29,7 +29,13 @@ export function ExerciseIllustration({
 }: ExerciseIllustrationProps) {
   const [frame, setFrame] = React.useState<0 | 1>(0);
   const [isPlaying, setIsPlaying] = React.useState(autoPlay);
-  const [failed, setFailed] = React.useState(false);
+  const [loadedPeakSlug, setLoadedPeakSlug] = React.useState<string | null>(
+    null,
+  );
+  const [failedSlug, setFailedSlug] = React.useState<string | null>(null);
+
+  const frame1Loaded = loadedPeakSlug === slug;
+  const failed = failedSlug === slug;
 
   React.useEffect(() => {
     if (!isPlaying || failed) return;
@@ -56,6 +62,8 @@ export function ExerciseIllustration({
     );
   }
 
+  const showPeak = frame === 1 && frame1Loaded;
+
   return (
     <div
       className={`group relative overflow-hidden rounded-xl border border-border bg-surface-3 ${className}`}
@@ -65,9 +73,12 @@ export function ExerciseIllustration({
         alt={`Demonstrasi ${name} — posisi awal`}
         fill
         sizes={sizes}
-        onError={() => setFailed(true)}
-        className={`object-cover object-center transition-[opacity,transform] duration-500 ease-out ${
-          frame === 0 ? "scale-100 opacity-100" : "scale-[1.03] opacity-0"
+        unoptimized
+        loading="eager"
+        decoding="async"
+        onError={() => setFailedSlug(slug)}
+        className={`object-cover object-center transition-transform duration-500 ease-out ${
+          showPeak ? "scale-[1.02]" : "scale-100"
         }`}
       />
       <Image
@@ -75,9 +86,12 @@ export function ExerciseIllustration({
         alt={`Demonstrasi ${name} — posisi puncak`}
         fill
         sizes={sizes}
-        onError={() => setFailed(true)}
+        unoptimized
+        loading="eager"
+        decoding="async"
+        onLoad={() => setLoadedPeakSlug(slug)}
         className={`object-cover object-center transition-[opacity,transform] duration-500 ease-out ${
-          frame === 1 ? "scale-[1.03] opacity-100" : "scale-100 opacity-0"
+          showPeak ? "scale-[1.03] opacity-100" : "scale-100 opacity-0"
         }`}
       />
 
