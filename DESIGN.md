@@ -1,3 +1,14 @@
+# Catatan Perubahan: Prompt 0.2
+
+- **Tipografi**: Unbounded untuk judul pendek dan angka (bobot 700). Plus Jakarta Sans untuk elemen antarmuka. JetBrains Mono untuk metrik dan data.
+- **Warna & Kontras (Light Mode)**:
+  - Danger diubah dari `#E5344F` menjadi `#D1203A` agar teks putih memadai.
+  - Teks di atas warna Bubblegum, Success, Tangerine, Aqua, dan Warning selalu menggunakan **Ink**.
+  - Volt `#C6FF3D` tidak boleh dipakai sebagai _outline_ atau ikon penanda tunggal (kontras terlalu rendah); selalu pakai sebagai isi/fill yang dibatasi Ink.
+  - Grafik zona _non-teks_ memakai varian `--zone-*-strong`.
+- **Warna & Kontras (Dark Mode)**:
+  - Secondary (Hyper Violet) diubah dari `#7B5CFF` menjadi `#7654FF` agar teks putih lebih mudah dibaca.
+
 # DESIGN.md — Design System Cadenza (Edisi Gen Z)
 
 > Versi 0.2. Menggantikan versi 0.1 (palet krem-oranye yang lebih tenang). Arah baru: **neo-pop athletic** — berani, playful, energik, tapi tetap terbaca dan aman dipakai.
