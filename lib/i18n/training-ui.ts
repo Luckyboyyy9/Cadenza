@@ -86,7 +86,7 @@ export const TRAINING_UI_COPY = {
     heroCompletedCta: "Lihat ringkasan sesi",
     streakLabel: "Streak Aman",
     streakUnit: "mg",
-    levelTitle: "Cadenza Level",
+    consistencyTitle: "Konsistensi Sesi",
     coachTitle: "Catatan Coach",
     weekStripTitle: "Ritme 7 Hari",
     weekVolumeTitle: "Progres Minggu Ini",

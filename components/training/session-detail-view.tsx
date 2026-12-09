@@ -45,6 +45,7 @@ import {
 } from "@/app/(app)/plan/[sessionId]/actions";
 import { BentoCard } from "@/components/ui/bento-card";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Sheet } from "@/components/ui/sheet";
 import { StickerChip } from "@/components/ui/sticker-chip";
 import { Toaster, toast } from "@/components/ui/toast";
@@ -758,23 +759,14 @@ export function SessionDetailView({ userId, bundle }: SessionDetailViewProps) {
             </p>
           </div>
 
-          <div>
-            <label
-              htmlFor="move-target-date"
-              className="mb-1 block font-mono text-xs font-semibold text-muted"
-            >
-              Tanggal tujuan
-            </label>
-            <input
-              id="move-target-date"
-              type="date"
-              min={plan.startDate}
-              max={plan.endDate}
-              value={targetDate}
-              onChange={(e) => setTargetDate(e.target.value)}
-              className="min-h-[48px] w-full rounded-xl border border-border bg-surface-2 px-3.5 py-2 font-mono text-base font-semibold text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-            />
-          </div>
+          <DatePicker
+            id="move-target-date"
+            label="Tanggal tujuan"
+            minDate={plan.startDate}
+            maxDate={plan.endDate}
+            value={targetDate}
+            onChange={(dateIso) => setTargetDate(dateIso)}
+          />
 
           <Button
             type="submit"

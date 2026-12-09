@@ -1,6 +1,7 @@
 import { Calendar, Flag, Timer } from "lucide-react";
 import { ONBOARDING_COPY } from "@/lib/i18n/onboarding";
 import type { OnboardingPayload } from "@/lib/training/onboarding-schema";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   DurationInputs,
   RangeSliderField,
@@ -96,17 +97,15 @@ export function StepGoal({ data, minRaceDateIso, onChange }: StepGoalProps) {
             >
               {copy.raceDateLabel}
             </label>
-            <p id="race-date-hint" className="mt-1 text-xs text-muted">
+            <p id="race-date-hint" className="mt-1 mb-3 text-xs text-muted">
               {copy.raceDateHint}
             </p>
-            <input
+            <DatePicker
               id="race-date-input"
-              type="date"
-              min={minRaceDateIso}
+              minDate={minRaceDateIso}
               value={data.raceDate ?? minRaceDateIso}
-              aria-describedby="race-date-hint"
-              onChange={(e) => onChange({ raceDate: e.target.value })}
-              className="mt-3 min-h-[48px] w-full rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 font-mono text-base font-semibold text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              ariaDescribedBy="race-date-hint"
+              onChange={(dateIso) => onChange({ raceDate: dateIso })}
             />
           </div>
         ) : (

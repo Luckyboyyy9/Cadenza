@@ -1,12 +1,12 @@
-# Catatan Perubahan: Prompt 0.2 & 0.3 (Palet 1B — Volt × Azure KORA)
+# Catatan Perubahan: Penyelarasan KORA (Fase 6 — Cyan × Violet KORA)
 
-- **Arah Visual v0.3 (1B — Volt × Azure KORA):** Mengadopsi arsitektur permukaan bertingkat KORA Level 0–Level 3 (Dark Mode: OLED Black `#000000` → `#0D0D11` → `#141419` → `#1C1C24`; Light Mode: Crisp Cool Slate `#F8FAFC` → `#FFFFFF` → `#F1F5F9` → `#E2E8F0`) agar tampilan segar, bersih, dan bebas kesan template AI.
-- **Palet Utama & Aksen:**
-  - **Dark Mode:** Primary **Electric Volt (`#C6FF3D`, teks `#060804`)**, Secondary **Electric Cyan KORA (`#00D1FF`, teks `#060804`)**, Danger `#DC2626` (teks putih).
-  - **Light Mode:** Primary **Deep Ocean KORA (`#0369A1`, teks putih)**, Secondary **Deep Teal (`#0F766E`, teks putih)**, Danger `#DC2626` (teks putih), sedangkan **Volt (`#C6FF3D`)** dipakai khusus sebagai ketukan/badge berteks Ink `#0F172A` (tidak pernah dipakai sebagai teks di latar putih).
-- **Disiplin Radius KORA:** Tombol & input `12 px` (`rounded-xl`), kartu `20 px` (`rounded-[20px]`), badge/chip kompak `rounded-md` / `rounded-full`.
-- **Tanpa Emoticon/Emoji:** Seluruh UI dan pesan coach hanya memakai ikon Lucide.
-- **Tipografi:** Unbounded untuk judul pendek dan angka hero (bobot 700), Plus Jakarta Sans untuk antarmuka, JetBrains Mono (`tabular-nums`) untuk pace/jarak/durasi.
+- **Arah Visual v0.4 (KORA Authentic Light & Dark):**
+  - **Dark Mode:** OLED Black bertingkat (`#000000` → `#0D0D11` → `#141419` → `#1C1C24`), Primary **Electric Cyan (`#00D1FF`, teks `#060804`)**, Secondary **Royal Violet (`#7C3AED`, teks putih)**, Accent Badge (`--volt`) **Sky Azure (`#38BDF8`, teks `#060804`)**.
+  - **Light Mode:** Cool Ice-Slate (`#F8FAFC` → `#FFFFFF` → `#F1F5F9` → `#E2E8F0`), Primary **Deep Ocean (`#0369A1`, teks putih)**, Secondary **Royal Violet (`#7C3AED`, teks putih)**, Accent Badge **Sky Azure (`#38BDF8`, teks `#0F172A`)**.
+- **Tipografi Seragam:** Plus Jakarta Sans untuk seluruh judul/display dan UI; JetBrains Mono (`tabular-nums`) untuk pace/jarak/durasi.
+- **Komponen Reusable KORA:** Memakai `CustomDropdown`, `DatePicker`, `Input`, `Button`, dan `BentoCard` seragam di seluruh form, profil, dan analitik.
+- **Tanpa Sistem Level/XP:** Kartu Level/XP dihapus dan digantikan metrik konsistensi sesi & analitik efisiensi pace/HR pada `/today` dan `/progress`.
+- **Aset Gerakan:** Foto demonstrasi posisi awal/akhir dari domain publik `yuhonas/free-exercise-db` (`Unlicense`) disimpan lokal di `public/exercises/`.
 
 # DESIGN.md — Design System Cadenza (Edisi Gen Z)
 

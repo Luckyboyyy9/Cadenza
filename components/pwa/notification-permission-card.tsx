@@ -1,10 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { Bell, BellOff, BellRing, Loader2, Send, X } from "lucide-react";
+import { Bell, BellOff, BellRing, Clock, Loader2, Send, X } from "lucide-react";
 import { COACH_UI_COPY } from "@/lib/i18n/coach-exercises";
 import { BentoCard } from "@/components/ui/bento-card";
 import { Button } from "@/components/ui/button";
+import { CustomDropdown } from "@/components/ui/custom-dropdown";
 import { toast } from "@/components/ui/toast";
 
 interface NotificationPermissionCardProps {
@@ -306,7 +307,7 @@ export function NotificationPermissionCard({
         </div>
 
         {activeEndpoint ? (
-          <span className="text-zone-easy-fg rounded-full bg-zone-easy px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase">
+          <span className="rounded-full bg-zone-easy px-2.5 py-0.5 font-mono text-[10px] font-bold text-ink uppercase">
             {copy.enabledBadge}
           </span>
         ) : null}
@@ -328,25 +329,27 @@ export function NotificationPermissionCard({
         </p>
       ) : (
         <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="space-y-1.5">
             <label
               htmlFor="push-reminder-hour"
-              className="text-xs font-medium text-foreground"
+              className="block text-xs font-medium text-foreground"
             >
               {copy.hourLabel}
             </label>
-            <select
+            <CustomDropdown
               id="push-reminder-hour"
-              value={reminderHour}
-              onChange={(e) => handleHourChange(Number(e.target.value))}
-              className="min-h-[44px] rounded-xl border border-border bg-surface-2 px-3 py-1.5 font-mono text-xs font-semibold text-foreground"
-            >
-              {REMINDER_HOURS.map((h) => (
-                <option key={h} value={h}>
-                  {String(h).padStart(2, "0")}:00
-                </option>
-              ))}
-            </select>
+              size="sm"
+              ariaLabel={copy.hourLabel}
+              icon={<Clock className="h-3.5 w-3.5" />}
+              value={String(reminderHour)}
+              onChange={(val) => handleHourChange(Number(val))}
+              className="max-w-[200px]"
+              options={REMINDER_HOURS.map((h) => ({
+                value: String(h),
+                label: `${String(h).padStart(2, "0")}:00`,
+                subtitle: h < 12 ? "Pagi" : "Sore / Malam",
+              }))}
+            />
           </div>
 
           <div className="flex flex-wrap gap-2">

@@ -7,6 +7,7 @@ import {
   importUploadedActivityFile,
   upsertActivityAndMatch,
 } from "@/services/activity-import.service";
+import { evaluateAndApplyAdaptation } from "@/services/adaptation.service";
 
 const jsonIngestSchema = z.object({
   provider: z.enum(["garmin", "coros"]).default("garmin"),
@@ -77,6 +78,11 @@ export async function POST(request: Request) {
         buffer,
       });
 
+      await evaluateAndApplyAdaptation({
+        supabase: admin,
+        userId: integration.user_id,
+      }).catch(() => {});
+
       return NextResponse.json({ ok: true, ...res });
     }
 
@@ -107,6 +113,11 @@ export async function POST(request: Request) {
         isRunSport: parsed.data.isRunSport,
       },
     });
+
+    await evaluateAndApplyAdaptation({
+      supabase: admin,
+      userId: integration.user_id,
+    }).catch(() => {});
 
     return NextResponse.json({ ok: true, ...res });
   } catch (err: unknown) {

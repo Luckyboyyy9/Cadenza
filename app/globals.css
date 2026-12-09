@@ -3,7 +3,7 @@
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
 @theme {
-  --font-display: var(--font-display), "sans-serif";
+  --font-display: var(--font-sans), "sans-serif";
   --font-sans: var(--font-sans), "sans-serif";
   --font-mono: var(--font-mono), "monospace";
 
@@ -97,9 +97,9 @@
 
   --primary: #0369a1;
   --on-primary: #ffffff;
-  --secondary: #0f766e;
+  --secondary: #7c3aed;
   --on-secondary: #ffffff;
-  --volt: #c6ff3d;
+  --volt: #38bdf8;
   --highlight: #ff5caa;
   --aqua: #00b8c4;
   --aqua-strong: #007a82;
@@ -137,7 +137,7 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  /* Dark Mode — KORA True OLED Pitch Black + Electric Volt + Electric Cyan */
+  /* Dark Mode — KORA True OLED Pitch Black + Electric Cyan + Electric Violet */
   --background: #000000;
   --surface: #0d0d11;
   --surface-2: #141419;
@@ -149,11 +149,11 @@
   --muted: #94a3b8;
   --ink: #060804;
 
-  --primary: #c6ff3d;
+  --primary: #00d1ff;
   --on-primary: #060804;
-  --secondary: #00d1ff;
-  --on-secondary: #060804;
-  --volt: #c6ff3d;
+  --secondary: #7c3aed;
+  --on-secondary: #ffffff;
+  --volt: #38bdf8;
   --highlight: #ff5caa;
   --aqua: #00d1ff;
   --aqua-strong: #00d1ff;
@@ -190,4 +190,19 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+body {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(at 45% 0%, rgba(3, 105, 161, 0.05) 0px, transparent 58%),
+    radial-gradient(at 95% 95%, rgba(124, 58, 237, 0.04) 0px, transparent 55%);
+  color: var(--foreground);
+}
+
+[data-theme="dark"] body {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(at 50% 0%, rgba(0, 209, 255, 0.05) 0px, transparent 62%),
+    radial-gradient(at 100% 100%, rgba(124, 58, 237, 0.04) 0px, transparent 58%);
 }

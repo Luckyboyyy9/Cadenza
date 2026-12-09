@@ -11,7 +11,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref,
   ) => {
     const baseStyles =
-      "inline-flex cursor-pointer items-center justify-center rounded-xl font-sans font-semibold transition-all duration-150 active:translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50";
+      "inline-flex cursor-pointer items-center justify-center rounded-xl font-sans font-semibold transition-[transform,opacity,box-shadow] duration-150 active:translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50";
 
     // Min touch target >= 44px across all sizes
     let sizeStyles = "min-h-[48px] px-5 py-2.5 text-sm";

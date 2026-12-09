@@ -3,8 +3,8 @@ import {
   buildCoachBubbleLines,
   buildMonthGrid,
   buildTodayDashboard,
-  computeCadenzaLevel,
   computeSafeWeeklyStreak,
+  computeSessionConsistency,
   type DbPlanWeekRow,
   type DbSessionRow,
 } from "@/lib/training/dashboard";
@@ -101,21 +101,15 @@ describe("dashboard logic", () => {
     expect(streakWithCurrentDone).toBe(3);
   });
 
-  it("computes Cadenza Level from planned completions without rewarding extra mileage", () => {
-    const level = computeCadenzaLevel({
+  it("computes session consistency accurately from elapsed planned sessions", () => {
+    const summary = computeSessionConsistency({
       sessions: sampleSessions,
-      logs: [
-        {
-          sessionId: "s1",
-          actualDistanceM: 25_000, // unplanned over-distance should not multiply XP
-          actualDurationS: 7200,
-          rpe: 5,
-          feeling: "good",
-        },
-      ],
+      todayIso: "2026-12-09",
     });
-    expect(level.levelName).toBe("Warm-up");
-    expect(level.xp).toBe(3 * 25 + 10);
+    expect(summary.completedSessions).toBe(3);
+    expect(summary.elapsedSessions).toBe(4);
+    expect(summary.consistencyPct).toBe(75);
+    expect(summary.statusLabel).toBe("Terjaga");
   });
 
   it("builds Today dashboard with todaySession, 7-day WeekStrip, and race countdown", () => {

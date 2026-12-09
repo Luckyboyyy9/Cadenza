@@ -19,7 +19,7 @@ export function ShellModeToggle({ compact = false }: { compact?: boolean }) {
         aria-pressed={resolvedShell === "web"}
         onClick={() => setShellPreference("web")}
         title={copy.descriptionWeb}
-        className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg px-2.5 font-sans text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
+        className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg px-2.5 font-sans text-xs font-semibold focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
           resolvedShell === "web"
             ? "bg-primary text-on-primary"
             : "text-muted hover:text-foreground"
@@ -37,7 +37,7 @@ export function ShellModeToggle({ compact = false }: { compact?: boolean }) {
         aria-pressed={resolvedShell === "webapp"}
         onClick={() => setShellPreference("webapp")}
         title={copy.descriptionWebApp}
-        className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg px-2.5 font-sans text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
+        className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg px-2.5 font-sans text-xs font-semibold focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
           resolvedShell === "webapp"
             ? "bg-primary text-on-primary"
             : "text-muted hover:text-foreground"

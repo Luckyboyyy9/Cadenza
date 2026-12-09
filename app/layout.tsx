@@ -1,20 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Unbounded, Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
+import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import { PWA_THEME_COLOR } from "@/lib/pwa/constants";
 import { PwaProvider } from "@/components/pwa/pwa-provider";
 import "./globals.css";
 
-const unbounded = Unbounded({
-  subsets: ["latin"],
-  variable: "--font-display",
-  weight: ["600", "700", "800"],
-  display: "swap",
-});
-
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
   variable: "--font-sans",
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500", "600", "700", "800"],
   display: "swap",
 });
 
@@ -65,7 +58,7 @@ export default function RootLayout({
     <html
       lang="id"
       suppressHydrationWarning
-      className={`${unbounded.variable} ${jakarta.variable} ${jetbrains.variable}`}
+      className={`${jakarta.variable} ${jetbrains.variable}`}
     >
       <head>
         <script

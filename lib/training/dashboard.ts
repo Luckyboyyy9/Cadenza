@@ -50,11 +50,11 @@ export interface WeekStripDay {
   status: SessionStatus | "rest" | "upcoming" | "missed";
 }
 
-export interface CadenzaLevelProgress {
-  levelName: "Warm-up" | "Groove" | "Flow" | "Crescendo";
-  xp: number;
-  nextLevelXp: number;
-  progressPct: number;
+export interface SessionConsistencySummary {
+  completedSessions: number;
+  elapsedSessions: number;
+  consistencyPct: number;
+  statusLabel: "Terjaga" | "Perlu Fokus" | "Baru Mulai";
 }
 
 export interface TodayDashboardData {
@@ -66,7 +66,7 @@ export interface TodayDashboardData {
   weekTargetKm: number;
   weekProgressPct: number;
   streakWeeks: number;
-  level: CadenzaLevelProgress;
+  consistency: SessionConsistencySummary;
   coachMessages: string[];
   raceDaysRemaining: number | null;
 }
@@ -166,54 +166,45 @@ export function computeSafeWeeklyStreak(options: {
 }
 
 /**
- * Computes Cadenza Level purely from planned session completions & RPE logs.
- * Never rewards unscheduled extra mileage (DESIGN.md Section 5.1).
+ * Computes factual session consistency (completed vs scheduled up to today)
+ * without gamified XP or rewarding unscheduled mileage.
  */
-export function computeCadenzaLevel(options: {
+export function computeSessionConsistency(options: {
   sessions: DbSessionRow[];
-  logs: DbSessionLogSummary[];
-}): CadenzaLevelProgress {
-  const completedSessions = options.sessions.filter(
-    (s) => s.status === "completed",
+  todayIso: string;
+}): SessionConsistencySummary {
+  const activeElapsed = options.sessions.filter(
+    (s) => s.type !== "rest" && s.date <= options.todayIso,
   );
-  const logWithRpeCount = options.logs.filter((l) => l.rpe !== null).length;
+  const completedSessions = activeElapsed.filter(
+    (s) => s.status === "completed",
+  ).length;
+  const elapsedSessions = activeElapsed.length;
 
-  let xp = 0;
-  for (const s of completedSessions) {
-    xp += s.type === "mobility" || s.type === "strength" ? 15 : 25;
+  if (elapsedSessions === 0) {
+    return {
+      completedSessions: 0,
+      elapsedSessions: 0,
+      consistencyPct: 0,
+      statusLabel: "Baru Mulai",
+    };
   }
-  xp += logWithRpeCount * 10;
 
-  if (xp < 150) {
-    return {
-      levelName: "Warm-up",
-      xp,
-      nextLevelXp: 150,
-      progressPct: Math.min(100, Math.round((xp / 150) * 100)),
-    };
-  }
-  if (xp < 450) {
-    return {
-      levelName: "Groove",
-      xp,
-      nextLevelXp: 450,
-      progressPct: Math.min(100, Math.round(((xp - 150) / 300) * 100)),
-    };
-  }
-  if (xp < 900) {
-    return {
-      levelName: "Flow",
-      xp,
-      nextLevelXp: 900,
-      progressPct: Math.min(100, Math.round(((xp - 450) / 450) * 100)),
-    };
-  }
+  const consistencyPct = Math.round(
+    (completedSessions / elapsedSessions) * 100,
+  );
+  const statusLabel =
+    consistencyPct >= 70
+      ? "Terjaga"
+      : completedSessions === 0
+        ? "Baru Mulai"
+        : "Perlu Fokus";
 
   return {
-    levelName: "Crescendo",
-    xp,
-    nextLevelXp: 1200,
-    progressPct: 100,
+    completedSessions,
+    elapsedSessions,
+    consistencyPct,
+    statusLabel,
   };
 }
 
@@ -369,7 +360,7 @@ export function buildTodayDashboard(options: {
       : 0;
 
   const streakWeeks = computeSafeWeeklyStreak({ weeks, sessions, todayIso });
-  const level = computeCadenzaLevel({ sessions, logs });
+  const consistency = computeSessionConsistency({ sessions, todayIso });
   const coachMessages = buildCoachBubbleLines({
     todaySession,
     recentLogs: logs.slice(0, 5),
@@ -388,7 +379,7 @@ export function buildTodayDashboard(options: {
     weekTargetKm,
     weekProgressPct,
     streakWeeks,
-    level,
+    consistency,
     coachMessages,
     raceDaysRemaining,
   };

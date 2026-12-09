@@ -1,0 +1,575 @@
+"use client";
+
+import * as React from "react";
+import {
+  Activity,
+  Award,
+  BarChart3,
+  CalendarCheck2,
+  HeartPulse,
+  Table2,
+  Timer,
+} from "lucide-react";
+import {
+  formatPaceSecPerKmId,
+  formatTimeHmsId,
+  type ProgressBundle,
+} from "@/lib/training/progress";
+import { BentoCard } from "@/components/ui/bento-card";
+import { Button } from "@/components/ui/button";
+import { CustomDropdown } from "@/components/ui/custom-dropdown";
+import { StatBlock } from "@/components/ui/stat-block";
+import { StickerChip } from "@/components/ui/sticker-chip";
+
+interface ProgressDashboardProps {
+  progress: ProgressBundle;
+}
+
+export function ProgressDashboard({ progress }: ProgressDashboardProps) {
+  const [windowWeeks, setWindowWeeks] = React.useState<"all" | "4" | "8">(
+    "all",
+  );
+  const [showVolumeTable, setShowVolumeTable] = React.useState(false);
+  const [showTrendTable, setShowTrendTable] = React.useState(false);
+  const [showConsistencyTable, setShowConsistencyTable] = React.useState(false);
+  const [showPredictionTable, setShowPredictionTable] = React.useState(false);
+
+  const visibleVolume = React.useMemo(() => {
+    if (windowWeeks === "4") return progress.weeklyVolume.slice(-4);
+    if (windowWeeks === "8") return progress.weeklyVolume.slice(-8);
+    return progress.weeklyVolume;
+  }, [progress.weeklyVolume, windowWeeks]);
+
+  const maxVolumeKm = Math.max(
+    10,
+    ...visibleVolume.map((w) => Math.max(w.plannedKm, w.actualKm)),
+  );
+
+  // Compute SVG polyline coordinates for easy pace trend
+  const trendPoints = progress.easyTrend;
+  const paces = trendPoints.map((p) => p.paceSecPerKm);
+  const minPace = paces.length > 0 ? Math.min(...paces) - 10 : 300;
+  const maxPace = paces.length > 0 ? Math.max(...paces) + 10 : 420;
+  const paceSpan = Math.max(20, maxPace - minPace);
+
+  const hrValues = trendPoints
+    .map((p) => p.avgHr)
+    .filter((v): v is number => v !== null);
+  const minHr = hrValues.length > 0 ? Math.min(...hrValues) - 8 : 120;
+  const maxHr = hrValues.length > 0 ? Math.max(...hrValues) + 8 : 175;
+  const hrSpan = Math.max(15, maxHr - minHr);
+
+  return (
+    <div className="space-y-4">
+      {/* KPI Summary Strip */}
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+        <BentoCard variant="inset" className="p-4">
+          <StatBlock
+            label="Konsistensi"
+            value={`${progress.consistencyPctOverall}`}
+            unit="%"
+          />
+        </BentoCard>
+        <BentoCard variant="inset" className="p-4">
+          <StatBlock
+            label="Aktivitas Jam"
+            value={`${progress.totalActivitiesSynced}`}
+            unit="sesi"
+          />
+        </BentoCard>
+        <BentoCard variant="inset" className="p-4">
+          <StatBlock
+            label="Total Jarak"
+            value={progress.totalRunKm.toFixed(1).replace(".", ",")}
+            unit="km"
+          />
+        </BentoCard>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-mono text-xs font-semibold text-muted uppercase">
+          Rentang Analisis
+        </span>
+        <CustomDropdown
+          size="sm"
+          align="right"
+          ariaLabel="Pilih rentang minggu analisis"
+          className="max-w-[200px]"
+          value={windowWeeks}
+          onChange={(val) => setWindowWeeks(val as "all" | "4" | "8")}
+          options={[
+            { value: "all", label: "Semua Minggu (maks 12)" },
+            { value: "8", label: "8 Minggu Terakhir" },
+            { value: "4", label: "4 Minggu Terakhir" },
+          ]}
+        />
+      </div>
+
+      {/* Chart 1: Weekly Volume (Planned vs Actual) */}
+      <BentoCard className="space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <BarChart3 className="h-4 w-4 text-primary" aria-hidden="true" />
+            <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+              Volume Mingguan (Rencana vs Aktual)
+            </h2>
+          </div>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setShowVolumeTable((prev) => !prev)}
+            className="gap-1.5 border border-border"
+          >
+            <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{showVolumeTable ? "Sembunyikan Tabel" : "Tabel Data"}</span>
+          </Button>
+        </div>
+
+        {visibleVolume.length > 0 ? (
+          <div className="rounded-xl border border-border bg-surface-2 p-3">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 360 150"
+              role="img"
+              aria-label="Grafik perbandingan volume lari mingguan rencana dan aktual"
+              className="h-40 w-full overflow-visible"
+            >
+              <title>Volume Mingguan Rencana vs Aktual</title>
+              <line
+                x1="12"
+                y1="122"
+                x2="348"
+                y2="122"
+                className="stroke-border-strong/40"
+                strokeWidth="1.5"
+              />
+              {visibleVolume.map((w, idx) => {
+                const slotW = 336 / Math.max(1, visibleVolume.length);
+                const groupX = 12 + idx * slotW + slotW * 0.18;
+                const barW = Math.min(18, Math.max(7, slotW * 0.28));
+                const planH = Math.round((w.plannedKm / maxVolumeKm) * 96);
+                const actualH = Math.round((w.actualKm / maxVolumeKm) * 96);
+
+                return (
+                  <g key={w.weekIndex}>
+                    <rect
+                      x={groupX}
+                      y={122 - planH}
+                      width={barW}
+                      height={Math.max(2, planH)}
+                      rx="3"
+                      className="fill-surface-3 stroke-border-strong/30"
+                      strokeWidth="1"
+                    />
+                    <rect
+                      x={groupX + barW + 3}
+                      y={122 - actualH}
+                      width={barW}
+                      height={Math.max(2, actualH)}
+                      rx="3"
+                      className="fill-primary"
+                    />
+                    <text
+                      x={groupX + barW}
+                      y="138"
+                      textAnchor="middle"
+                      className="fill-muted font-mono text-[9px]"
+                    >
+                      M{w.weekIndex}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+
+            <div className="mt-2 flex flex-wrap items-center gap-4 font-mono text-[11px] text-muted">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-2.5 w-2.5 rounded-xs border border-border-strong/30 bg-surface-3" />
+                Target Rencana (km)
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-2.5 w-2.5 rounded-xs bg-primary" />
+                Aktual Tercatat (km)
+              </span>
+            </div>
+          </div>
+        ) : null}
+
+        <p className="text-sm leading-relaxed text-foreground">
+          {progress.volumeSummary}
+        </p>
+
+        {showVolumeTable && visibleVolume.length > 0 ? (
+          <div className="overflow-x-auto rounded-xl border border-border">
+            <table className="w-full text-left font-mono text-xs">
+              <thead className="bg-surface-2 text-muted">
+                <tr>
+                  <th className="px-3 py-2">Minggu</th>
+                  <th className="px-3 py-2">Fase</th>
+                  <th className="px-3 py-2">Target</th>
+                  <th className="px-3 py-2">Aktual</th>
+                  <th className="px-3 py-2">Kepatuhan</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {visibleVolume.map((w) => (
+                  <tr key={w.weekIndex}>
+                    <td className="px-3 py-2 font-bold">M{w.weekIndex}</td>
+                    <td className="px-3 py-2 uppercase">{w.phase}</td>
+                    <td className="px-3 py-2 tabular-nums">
+                      {w.plannedKm.toFixed(1)} km
+                    </td>
+                    <td className="px-3 py-2 tabular-nums">
+                      {w.actualKm.toFixed(1)} km
+                    </td>
+                    <td className="px-3 py-2 tabular-nums">
+                      {w.adherencePct}%
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </BentoCard>
+
+      {/* Chart 2: Easy Pace & HR Efficiency Trend */}
+      <BentoCard className="space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <HeartPulse className="h-4 w-4 text-secondary" aria-hidden="true" />
+            <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+              Tren Pace Easy &amp; Detak Jantung
+            </h2>
+          </div>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setShowTrendTable((prev) => !prev)}
+            className="gap-1.5 border border-border"
+          >
+            <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{showTrendTable ? "Sembunyikan Tabel" : "Tabel Data"}</span>
+          </Button>
+        </div>
+
+        {trendPoints.length > 0 ? (
+          <div className="rounded-xl border border-border bg-surface-2 p-3">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 360 140"
+              role="img"
+              aria-label="Grafik tren pace easy dan rata-rata detak jantung"
+              className="h-36 w-full overflow-visible"
+            >
+              <title>Tren Pace Easy dan Detak Jantung</title>
+              <line
+                x1="16"
+                y1="112"
+                x2="344"
+                y2="112"
+                className="stroke-border-strong/30"
+                strokeWidth="1"
+              />
+              {trendPoints.length >= 2 ? (
+                <polyline
+                  fill="none"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="stroke-primary"
+                  points={trendPoints
+                    .map((p, idx) => {
+                      const x =
+                        16 + (idx / Math.max(1, trendPoints.length - 1)) * 328;
+                      // Faster pace (smaller sec/km) sits higher on the chart
+                      const norm = 1 - (p.paceSecPerKm - minPace) / paceSpan;
+                      const y = 104 - norm * 84;
+                      return `${x.toFixed(1)},${y.toFixed(1)}`;
+                    })
+                    .join(" ")}
+                />
+              ) : null}
+
+              {trendPoints.filter((p) => p.avgHr !== null).length >= 2 ? (
+                <polyline
+                  fill="none"
+                  strokeWidth="2.5"
+                  strokeDasharray="4 3"
+                  strokeLinecap="round"
+                  className="stroke-secondary"
+                  points={trendPoints
+                    .map((p, idx) => {
+                      if (p.avgHr === null) return null;
+                      const x =
+                        16 + (idx / Math.max(1, trendPoints.length - 1)) * 328;
+                      const norm = (p.avgHr - minHr) / hrSpan;
+                      const y = 104 - norm * 84;
+                      return `${x.toFixed(1)},${y.toFixed(1)}`;
+                    })
+                    .filter((pt): pt is string => pt !== null)
+                    .join(" ")}
+                />
+              ) : null}
+
+              {trendPoints.map((p, idx) => {
+                const x =
+                  trendPoints.length === 1
+                    ? 180
+                    : 16 + (idx / (trendPoints.length - 1)) * 328;
+                const norm = 1 - (p.paceSecPerKm - minPace) / paceSpan;
+                const y = 104 - norm * 84;
+                return (
+                  <circle
+                    key={`${p.date}-${idx}`}
+                    cx={x}
+                    cy={y}
+                    r="4"
+                    className="fill-primary stroke-surface"
+                    strokeWidth="2"
+                  />
+                );
+              })}
+            </svg>
+
+            <div className="mt-2 flex flex-wrap items-center gap-4 font-mono text-[11px] text-muted">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-1 w-4 rounded-full bg-primary" />
+                Pace Easy (lebih tinggi = lebih cepat)
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-1 w-4 rounded-full bg-secondary" />
+                Detak Jantung Rata-rata (bpm)
+              </span>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2.5 rounded-xl border border-border bg-surface-2 p-3 text-xs text-muted">
+            <Activity className="h-4 w-4 shrink-0 text-primary" />
+            <span>
+              Unggah file .FIT/.GPX/.TCX atau hubungkan Strava untuk merekam HR
+              dan pace secara otomatis.
+            </span>
+          </div>
+        )}
+
+        <p className="text-sm leading-relaxed text-foreground">
+          {progress.easyTrendSummary}
+        </p>
+
+        {showTrendTable && trendPoints.length > 0 ? (
+          <div className="overflow-x-auto rounded-xl border border-border">
+            <table className="w-full text-left font-mono text-xs">
+              <thead className="bg-surface-2 text-muted">
+                <tr>
+                  <th className="px-3 py-2">Tanggal</th>
+                  <th className="px-3 py-2">Jarak</th>
+                  <th className="px-3 py-2">Pace</th>
+                  <th className="px-3 py-2">HR</th>
+                  <th className="px-3 py-2">Efisiensi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {trendPoints.map((p, i) => (
+                  <tr key={`${p.date}-${i}`}>
+                    <td className="px-3 py-2">{p.date}</td>
+                    <td className="px-3 py-2 tabular-nums">
+                      {p.distanceKm.toFixed(1)} km
+                    </td>
+                    <td className="px-3 py-2 tabular-nums">
+                      {formatPaceSecPerKmId(p.paceSecPerKm)}
+                    </td>
+                    <td className="px-3 py-2 tabular-nums">
+                      {p.avgHr ? `${p.avgHr} bpm` : "—"}
+                    </td>
+                    <td className="px-3 py-2 tabular-nums">
+                      {p.efficiencyFactor ?? "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </BentoCard>
+
+      {/* Chart 3: 12-Week Consistency Matrix */}
+      <BentoCard className="space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <CalendarCheck2
+              className="h-4 w-4 text-zone-easy-strong dark:text-zone-easy"
+              aria-hidden="true"
+            />
+            <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+              Konsistensi 12 Minggu
+            </h2>
+          </div>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setShowConsistencyTable((prev) => !prev)}
+            className="gap-1.5 border border-border"
+          >
+            <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>
+              {showConsistencyTable ? "Sembunyikan Tabel" : "Tabel Data"}
+            </span>
+          </Button>
+        </div>
+
+        <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+          {progress.consistency.map((w) => {
+            const tileClass =
+              w.tier === "high"
+                ? "border-zone-easy-strong/50 bg-zone-easy/15 text-foreground"
+                : w.tier === "mid"
+                  ? "border-warning-strong/50 bg-warning/15 text-foreground"
+                  : w.tier === "low"
+                    ? "border-danger/50 bg-danger/15 text-foreground"
+                    : "border-border bg-surface-2 text-muted";
+
+            return (
+              <div
+                key={w.weekIndex}
+                className={`rounded-xl border p-2.5 text-center ${tileClass}`}
+              >
+                <span className="block font-mono text-[10px] font-bold uppercase">
+                  M{w.weekIndex}
+                </span>
+                <span className="mt-0.5 block font-mono text-sm font-bold tabular-nums">
+                  {w.tier === "upcoming" ? "—" : `${w.pct}%`}
+                </span>
+                <span className="block font-mono text-[10px] text-muted tabular-nums">
+                  {w.completedCount}/{w.totalActiveCount}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+
+        <p className="text-sm leading-relaxed text-foreground">
+          {progress.consistencySummary}
+        </p>
+
+        {showConsistencyTable ? (
+          <div className="overflow-x-auto rounded-xl border border-border">
+            <table className="w-full text-left font-mono text-xs">
+              <thead className="bg-surface-2 text-muted">
+                <tr>
+                  <th className="px-3 py-2">Minggu</th>
+                  <th className="px-3 py-2">Selesai</th>
+                  <th className="px-3 py-2">Total Sesi</th>
+                  <th className="px-3 py-2">Skor</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {progress.consistency.map((w) => (
+                  <tr key={w.weekIndex}>
+                    <td className="px-3 py-2 font-bold">M{w.weekIndex}</td>
+                    <td className="px-3 py-2 tabular-nums">
+                      {w.completedCount}
+                    </td>
+                    <td className="px-3 py-2 tabular-nums">
+                      {w.totalActiveCount}
+                    </td>
+                    <td className="px-3 py-2 tabular-nums">
+                      {w.tier === "upcoming" ? "Mendatang" : `${w.pct}%`}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </BentoCard>
+
+      {/* Chart 4: Race Time Predictions */}
+      <BentoCard className="space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Award className="h-4 w-4 text-primary" aria-hidden="true" />
+            <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+              Prediksi Rentang Waktu Lomba
+            </h2>
+          </div>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setShowPredictionTable((prev) => !prev)}
+            className="gap-1.5 border border-border"
+          >
+            <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>
+              {showPredictionTable ? "Sembunyikan Tabel" : "Tabel Data"}
+            </span>
+          </Button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          {progress.predictions.map((pred) => (
+            <div
+              key={pred.label}
+              className="rounded-xl border border-border bg-surface-2 p-3"
+            >
+              <div className="flex items-center justify-between gap-1">
+                <StickerChip variant="volt" className="px-2 py-0.5 text-[10px]">
+                  {pred.label}
+                </StickerChip>
+                <Timer className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+              </div>
+              <p className="mt-2 font-mono text-sm font-bold text-foreground tabular-nums">
+                {formatTimeHmsId(pred.optimisticTimeS)} –{" "}
+                {formatTimeHmsId(pred.conservativeTimeS)}
+              </p>
+              <p className="mt-0.5 font-mono text-[10px] text-muted tabular-nums">
+                Tengah {formatTimeHmsId(pred.expectedTimeS)}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        <p className="text-sm leading-relaxed text-foreground">
+          {progress.predictionSummary}
+        </p>
+
+        {showPredictionTable ? (
+          <div className="overflow-x-auto rounded-xl border border-border">
+            <table className="w-full text-left font-mono text-xs">
+              <thead className="bg-surface-2 text-muted">
+                <tr>
+                  <th className="px-3 py-2">Jarak</th>
+                  <th className="px-3 py-2">Rentang Optimistis</th>
+                  <th className="px-3 py-2">Rentang Konservatif</th>
+                  <th className="px-3 py-2">Model</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {progress.predictions.map((pred) => (
+                  <tr key={pred.label}>
+                    <td className="px-3 py-2 font-bold">{pred.label}</td>
+                    <td className="px-3 py-2 tabular-nums">
+                      {formatTimeHmsId(pred.optimisticTimeS)}
+                    </td>
+                    <td className="px-3 py-2 tabular-nums">
+                      {formatTimeHmsId(pred.conservativeTimeS)}
+                    </td>
+                    <td className="px-3 py-2">{pred.model}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </BentoCard>
+    </div>
+  );
+}

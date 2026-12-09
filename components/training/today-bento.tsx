@@ -231,33 +231,42 @@ export function TodayBento({
           <BentoCard className="flex flex-col justify-between gap-2">
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-[11px] font-bold tracking-wider text-muted uppercase">
-                {copy.levelTitle}
+                {copy.consistencyTitle}
               </span>
               <Sparkles className="h-4 w-4 text-secondary" aria-hidden="true" />
             </div>
 
             <div>
               <p className="font-display text-lg font-bold text-foreground">
-                {dashboard.level.levelName}
+                {dashboard.consistency.statusLabel}
               </p>
               <p className="font-mono text-[11px] text-muted tabular-nums">
-                {dashboard.level.xp} / {dashboard.level.nextLevelXp} XP
+                {dashboard.consistency.completedSessions} /{" "}
+                {dashboard.consistency.elapsedSessions} sesi (
+                {dashboard.consistency.consistencyPct}%)
               </p>
             </div>
 
             <div
               role="progressbar"
-              aria-label={`Progress ${copy.levelTitle}`}
-              aria-valuenow={dashboard.level.progressPct}
+              aria-label={`Progress ${copy.consistencyTitle}`}
+              aria-valuenow={dashboard.consistency.consistencyPct}
               aria-valuemin={0}
               aria-valuemax={100}
               className="h-2 w-full overflow-hidden rounded-full bg-surface-3"
             >
               <div
-                style={{ width: `${dashboard.level.progressPct}%` }}
-                className="h-full rounded-full bg-secondary transition-all"
+                style={{ width: `${dashboard.consistency.consistencyPct}%` }}
+                className="h-full rounded-full bg-primary transition-all"
               />
             </div>
+
+            <Link
+              href="/progress"
+              className="font-sans text-[11px] font-semibold text-primary hover:underline"
+            >
+              Lihat tren pace &amp; HR →
+            </Link>
           </BentoCard>
         </div>
       </div>

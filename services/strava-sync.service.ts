@@ -17,6 +17,7 @@ import {
   type StravaWebhookEvent,
 } from "@/lib/integrations/strava/client";
 import { upsertActivityAndMatch } from "@/services/activity-import.service";
+import { evaluateAndApplyAdaptation } from "@/services/adaptation.service";
 
 const BACKFILL_DAYS = 56; // 8 weeks per Prompt 4.1
 
@@ -255,6 +256,11 @@ export async function processStravaWebhookEvent(
     userId,
     activity: toNormalizedStravaActivity(detail),
   });
+
+  await evaluateAndApplyAdaptation({
+    supabase: admin,
+    userId,
+  }).catch(() => {});
 
   return { status: "activity_synced" };
 }
