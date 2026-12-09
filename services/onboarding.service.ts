@@ -180,6 +180,10 @@ export async function persistOnboardingPlan({
       distance_m: input.goal.distanceM,
       race_date: input.goal.raceDate ?? null,
       target_time_s: input.goal.targetTimeS ?? null,
+      surface: input.goal.surface ?? "road",
+      event_name: input.goal.eventName ?? null,
+      elevation_gain_m: input.goal.elevationGainM ?? null,
+      secondary_races: toRecordJson(input.goal.secondaryRaces ?? []),
       status: "active",
     })
     .select("id")

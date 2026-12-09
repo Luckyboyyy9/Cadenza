@@ -142,9 +142,23 @@ export function StepSummary({ summary }: StepSummaryProps) {
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-xs font-medium text-muted">
-              Program Lari Terpersonalisasi
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-xs font-medium text-muted">
+                {summary.eventName
+                  ? summary.eventName
+                  : "Program Lari Terpersonalisasi"}
+              </p>
+              <span className="rounded-md border border-border bg-surface-2 px-2 py-0.5 text-[11px] font-semibold text-foreground uppercase">
+                {summary.surface === "trail"
+                  ? `Trail${summary.elevationGainM ? ` · +${summary.elevationGainM}m D+` : ""}`
+                  : "Road"}
+              </span>
+              {summary.secondaryRacesCount > 0 ? (
+                <span className="rounded-md border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                  +{summary.secondaryRacesCount} Lomba Sisipan
+                </span>
+              ) : null}
+            </div>
             <p className="mt-1 text-3xl font-bold tracking-tight text-foreground tabular-nums sm:text-4xl">
               Target {distanceKmLabel}
             </p>

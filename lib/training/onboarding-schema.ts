@@ -21,10 +21,24 @@ export const BENCHMARK_DISTANCE_METERS = {
   "21k": 21_097,
 } as const;
 
+export const secondaryRaceSchema = z.object({
+  id: z.string().min(1).max(64),
+  name: z.string().min(2).max(120),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal YYYY-MM-DD."),
+  distanceM: z.number().int().min(1000).max(200_000),
+  priority: z.enum(["tune_up", "fun_run"]),
+  surface: z.enum(["road", "trail"]),
+  elevationGainM: z.number().int().min(0).max(20_000).optional(),
+});
+
 export const onboardingGoalSchema = z
   .object({
     distancePreset: z.enum(["5k", "10k", "21k", "42k", "custom"]),
-    customDistanceKm: z.number().min(1).max(100),
+    customDistanceKm: z.number().min(1).max(170),
+    surface: z.enum(["road", "trail"]).optional(),
+    eventId: z.string().max(80).optional(),
+    eventName: z.string().max(120).optional(),
+    elevationGainM: z.number().int().min(0).max(20_000).optional(),
     hasRaceDate: z.boolean(),
     raceDate: z.string().optional(),
     blockWeeks: z.union([
@@ -35,6 +49,7 @@ export const onboardingGoalSchema = z
     ]),
     hasTargetTime: z.boolean(),
     targetTimeS: z.number().int().min(180).max(43_200).optional(),
+    secondaryRaces: z.array(secondaryRaceSchema).max(3).optional(),
   })
   .superRefine((data, ctx) => {
     if (
@@ -196,16 +211,40 @@ export function validateOnboardingDates(
   payload: OnboardingPayload,
   todayIso: string,
 ): string | null {
-  if (!payload.hasRaceDate || !payload.raceDate) {
-    return null;
+  if (payload.hasRaceDate && payload.raceDate) {
+    const deltaDays = diffDaysIso(todayIso, payload.raceDate);
+    if (deltaDays < 14) {
+      return "Tanggal lomba minimal 14 hari dari hari ini agar progres latihan tetap aman.";
+    }
+    if (deltaDays > 540) {
+      return "Tanggal lomba maksimal 18 bulan ke depan. Untuk persiapan awal, gunakan blok latihan dulu.";
+    }
   }
-  const deltaDays = diffDaysIso(todayIso, payload.raceDate);
-  if (deltaDays < 14) {
-    return "Tanggal lomba minimal 14 hari dari hari ini agar progres latihan tetap aman.";
+
+  const secondary = payload.secondaryRaces ?? [];
+  for (let i = 0; i < secondary.length; i += 1) {
+    const sec = secondary[i];
+    if (diffDaysIso(todayIso, sec.date) < 0) {
+      return `Lomba sisipan "${sec.name}" tidak boleh di masa lalu.`;
+    }
+    if (payload.hasRaceDate && payload.raceDate) {
+      const daysBeforeMain = diffDaysIso(sec.date, payload.raceDate);
+      if (daysBeforeMain < 5) {
+        return `Lomba sisipan "${sec.name}" harus minimal 5 hari sebelum Lomba Utama agar pemulihan cukup.`;
+      }
+    } else {
+      const maxWindowDays = payload.blockWeeks * 7 - 1;
+      if (diffDaysIso(todayIso, sec.date) > maxWindowDays) {
+        return `Lomba sisipan "${sec.name}" harus berada di dalam durasi blok ${payload.blockWeeks} minggu.`;
+      }
+    }
+    for (let j = i + 1; j < secondary.length; j += 1) {
+      if (Math.abs(diffDaysIso(sec.date, secondary[j].date)) < 4) {
+        return `Jarak antara "${sec.name}" dan "${secondary[j].name}" minimal 4 hari.`;
+      }
+    }
   }
-  if (deltaDays > 540) {
-    return "Tanggal lomba maksimal 18 bulan ke depan. Untuk persiapan awal, gunakan blok latihan dulu.";
-  }
+
   return null;
 }
 
@@ -241,6 +280,14 @@ export function toPlanInput(
       targetTimeS:
         payload.hasTargetTime && payload.targetTimeS
           ? payload.targetTimeS
+          : undefined,
+      surface: payload.surface ?? "road",
+      eventName: payload.eventName?.trim() || undefined,
+      elevationGainM:
+        payload.surface === "trail" ? payload.elevationGainM : undefined,
+      secondaryRaces:
+        payload.secondaryRaces && payload.secondaryRaces.length > 0
+          ? payload.secondaryRaces
           : undefined,
     },
     fitness: {
@@ -281,6 +328,10 @@ export interface OnboardingPlanSummary {
   startDate: string;
   endDate: string;
   goalDistanceM: number;
+  surface: "road" | "trail";
+  eventName?: string;
+  elevationGainM?: number;
+  secondaryRacesCount: number;
   runsPerWeek: number;
   peakWeekKm: number;
   level: GeneratedPlan["level"];
@@ -315,6 +366,10 @@ export function summarizePlanPreview(
     startDate: plan.startDate,
     endDate: plan.endDate,
     goalDistanceM: input.goal.distanceM,
+    surface: input.goal.surface ?? "road",
+    eventName: input.goal.eventName,
+    elevationGainM: input.goal.elevationGainM,
+    secondaryRacesCount: input.goal.secondaryRaces?.length ?? 0,
     runsPerWeek: input.availability.runsPerWeek,
     peakWeekKm: Math.round(peakWeekKm * 10) / 10,
     level: plan.level,

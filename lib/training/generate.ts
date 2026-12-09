@@ -440,10 +440,25 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
     easyPaceSecPerKm: input.fitness.easyPaceSecPerKm,
     guidanceMode: input.fitness.guidanceMode,
   });
+  const isTrail = input.goal.surface === "trail";
+  const secondaryRaces = (input.goal.secondaryRaces ?? [])
+    .slice()
+    .sort((a, b) => a.date.localeCompare(b.date));
+
   const warnings: string[] = [];
   if (zones.trainingMode === "heart_rate" && zones.zones.easy.targetHr) {
     warnings.push(
       `Panduan utama lari santai memakai Detak Jantung Zona 2 (${zones.zones.easy.targetHr.minBpm}–${zones.zones.easy.targetHr.maxBpm} denyut/menit). Tidak masalah jika kecepatan melambat di cuaca panas agar napas dan jantung tetap tenang.`,
+    );
+  }
+  if (isTrail) {
+    warnings.push(
+      "Target lomba Trail memprioritaskan waktu gerak di kaki (Time on Feet), kekuatan tanjakan, dan kontrol detak jantung daripada pace rata-rata di aspal.",
+    );
+  }
+  if (secondaryRaces.length > 0) {
+    warnings.push(
+      `Terpasang ${secondaryRaces.length} lomba sisipan dengan penyesuaian beban (mini-taper & hari pemulihan) sebelum ${input.goal.eventName ?? "Lomba Utama"}.`,
     );
   }
 
@@ -672,11 +687,24 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
 
   const weeks: PlannedWeek[] = [];
   let lastHardDate: string | null = null;
+  let lastTuneUpRaceDate: string | null = null;
   let lastActualNonCutbackKm: number | null =
     input.fitness.weeklyKm4w > 0 ? input.fitness.weeklyKm4w : null;
 
   for (const meta of weeklyPlanMeta) {
+    const weekEndIso = addDaysIso(meta.startDate, 6);
     const isFinalRaceWeek = hasRace && meta.weekIndex === totalWeeks;
+    const weekSecondaryRace = !isFinalRaceWeek
+      ? secondaryRaces.find(
+          (r) => r.date >= meta.startDate && r.date <= weekEndIso,
+        )
+      : undefined;
+    const isSecondaryTuneUp = weekSecondaryRace?.priority === "tune_up";
+    const hasWeekRace = isFinalRaceWeek || Boolean(weekSecondaryRace);
+    const weekRaceDate = isFinalRaceWeek
+      ? input.goal.raceDate
+      : weekSecondaryRace?.date;
+
     let safeMetaTargetKm = meta.targetKm;
     if (
       !meta.isCutback &&
@@ -698,6 +726,12 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
         roundKm(Math.max(6, prevActualKm - 0.5)),
       );
     }
+
+    if (isSecondaryTuneUp && !meta.isCutback && meta.phase !== "taper") {
+      // Mini-taper (~20% volume buffer) so legs stay fresh for B-Race
+      safeMetaTargetKm = roundKm(Math.max(6, safeMetaTargetKm * 0.8));
+    }
+
     const weekTargetM = Math.round(safeMetaTargetKm * 1000);
     const sessions: PlannedSession[] = [];
 
@@ -716,13 +750,19 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
             )
           : [];
     }
-    if (isFinalRaceWeek && input.goal.raceDate) {
-      const raceDow = getDayOfWeekIso(input.goal.raceDate);
+    if (hasWeekRace && weekRaceDate) {
+      const raceDow = getDayOfWeekIso(weekRaceDate);
       if (!weekRunDays.includes(raceDow)) {
-        weekRunDays = [
-          ...weekRunDays.slice(0, Math.max(1, weekRunDays.length - 1)),
-          raceDow,
-        ].sort((a, b) => a - b);
+        const longIdx = weekRunDays.indexOf(effectiveLongRunDay);
+        if (longIdx >= 0) {
+          weekRunDays[longIdx] = raceDow;
+          weekRunDays.sort((a, b) => a - b);
+        } else {
+          weekRunDays = [
+            ...weekRunDays.slice(0, Math.max(1, weekRunDays.length - 1)),
+            raceDow,
+          ].sort((a, b) => a - b);
+        }
       }
     }
 
@@ -730,10 +770,8 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
       .map((dow) => ({
         dow,
         date:
-          isFinalRaceWeek &&
-          input.goal.raceDate &&
-          dow === getDayOfWeekIso(input.goal.raceDate)
-            ? input.goal.raceDate
+          hasWeekRace && weekRaceDate && dow === getDayOfWeekIso(weekRaceDate)
+            ? weekRaceDate
             : getDateForDayInWeek(meta.startDate, dow),
       }))
       .sort((a, b) => a.date.localeCompare(b.date));
@@ -765,10 +803,11 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
       continue;
     }
 
-    // Anchor session: race day (final week) or long run
-    const anchorIdx = isFinalRaceWeek
-      ? weekDayDates.findIndex((d) => d.date === input.goal.raceDate)
-      : weekDayDates.findIndex((d) => d.dow === effectiveLongRunDay);
+    // Anchor session: race day (final week or secondary race) or long run
+    const anchorIdx =
+      hasWeekRace && weekRaceDate
+        ? weekDayDates.findIndex((d) => d.date === weekRaceDate)
+        : weekDayDates.findIndex((d) => d.dow === effectiveLongRunDay);
     const safeAnchorIdx = anchorIdx >= 0 ? anchorIdx : weekDayDates.length - 1;
     const anchorDay = weekDayDates[safeAnchorIdx];
 
@@ -822,14 +861,14 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
       Math.floor((effectiveWeekTargetM * 0.36 + 40) / 100) * 100,
     );
     let desiredLongM =
-      !isFinalRaceWeek && effectiveMinLongM > 0
+      !hasWeekRace && effectiveMinLongM > 0
         ? Math.max(
             targetLongCapM,
             Math.min(effectiveMinLongM, maxSafeShareForFloorM),
           )
         : targetLongCapM;
     if (
-      !isFinalRaceWeek &&
+      !hasWeekRace &&
       effectiveMinRunM > 0 &&
       effectiveMinLongM > 0 &&
       allNonAnchorDays.length > 0
@@ -848,21 +887,24 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
     }
     const plannedLongRunM = isFinalRaceWeek
       ? input.goal.distanceM
-      : roundTo100m(desiredLongM);
+      : weekSecondaryRace
+        ? weekSecondaryRace.distanceM
+        : roundTo100m(desiredLongM);
 
     // Pick quality day(s) respecting Rule 4 (no adjacent hard days) & Rule 7 (beginner >= W5)
     const canDoQuality =
       !(level === "beginner" && meta.weekIndex < 5) &&
       !meta.isCutback &&
+      !isSecondaryTuneUp &&
       weekDayDates.length >= 2;
 
     let nonAnchorDays = allNonAnchorDays;
     const weekCanSupportRunFloor =
       effectiveMinRunM > 0 &&
       effectiveWeekTargetM >=
-        effectiveMinRunM * 2 + (isFinalRaceWeek ? 0 : plannedLongRunM);
+        effectiveMinRunM * 2 + (hasWeekRace ? 0 : plannedLongRunM);
     if (weekCanSupportRunFloor && allNonAnchorDays.length > 0) {
-      const remainingForRegularM = isFinalRaceWeek
+      const remainingForRegularM = hasWeekRace
         ? effectiveWeekTargetM
         : Math.max(effectiveMinRunM, effectiveWeekTargetM - plannedLongRunM);
       const maxSlotsForFloor = Math.max(
@@ -894,11 +936,18 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
         if (qualityDayIndices.length >= maxQualityDays) break;
         const candidateDate = nonAnchorDays[i].date;
 
-        // Avoid adjacent to anchor if anchor is race/hard, and avoid adjacent to lastHardDate
+        // Avoid adjacent to anchor if anchor is race/hard, avoid within 4 days after B-Race, and avoid adjacent to lastHardDate
         const gapFromAnchor = Math.abs(
           diffDaysIso(candidateDate, anchorDay.date),
         );
         if (isFinalRaceWeek && gapFromAnchor <= 2) continue;
+        if (weekSecondaryRace && gapFromAnchor <= 3) continue;
+        if (
+          lastTuneUpRaceDate &&
+          diffDaysIso(lastTuneUpRaceDate, candidateDate) <= 4
+        ) {
+          continue;
+        }
         if (lastHardDate && diffDaysIso(lastHardDate, candidateDate) <= 1) {
           continue;
         }
@@ -920,8 +969,10 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
       : 2_000;
     const nonAnchorTotalM = Math.max(
       nonAnchorDays.length * minSlotDistForFloorM,
-      isFinalRaceWeek
-        ? Math.round(effectiveWeekTargetM * 0.6)
+      hasWeekRace
+        ? isSecondaryTuneUp
+          ? Math.round(effectiveWeekTargetM * 0.72)
+          : Math.round(effectiveWeekTargetM * 0.65)
         : effectiveWeekTargetM - plannedLongRunM,
     );
     const perDayBaseM =
@@ -954,15 +1005,18 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
         : 0;
 
     // Determine TID workout style: Pyramidal in Base/Build -> Polarized in Peak for 5K/10K
+    // For Trail races, emphasize uphill power/hill_strides during Build/Peak!
     const isShortRace = input.goal.distanceM <= 12_000;
     const primaryQualityType: "tempo" | "interval" | "hill_strides" =
       level === "beginner"
         ? "tempo"
         : meta.phase === "taper"
           ? "hill_strides"
-          : meta.phase === "peak" && isShortRace
-            ? "interval"
-            : "tempo";
+          : isTrail && (meta.phase === "build" || meta.phase === "peak")
+            ? "hill_strides"
+            : meta.phase === "peak" && isShortRace
+              ? "interval"
+              : "tempo";
 
     for (let i = 0; i < nonAnchorDays.length; i++) {
       const slot = nonAnchorDays[i];
@@ -1023,13 +1077,17 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
               ? "Lari Cepat (Interval)"
               : sessionQualityType === "tempo"
                 ? "Lari Tempo"
-                : "Lari Santai + Strides",
+                : isTrail
+                  ? "Lari Santai + Latihan Tanjakan"
+                  : "Lari Santai + Strides",
           purpose:
             sessionQualityType === "interval"
               ? "Meningkatkan kapasitas aerobik puncak dan kecepatan spesifik lomba."
               : sessionQualityType === "tempo"
                 ? "Meningkatkan ambang laktat agar pace target terasa lebih terkontrol."
-                : "Menjaga ketajaman neuromuskular tanpa menambah kelelahan.",
+                : isTrail
+                  ? "Melatih kekuatan otot dorong di tanjakan trail dengan napas dan detak jantung tetap terjaga."
+                  : "Menjaga ketajaman neuromuskular tanpa menambah kelelahan.",
           plannedDistanceM: distM,
           plannedDurationS: durationS,
           structure: buildQualityStructure(
@@ -1079,42 +1137,87 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
       runHistory.push({ date: slot.date, distanceM: distM });
     }
 
-    // Add anchor session (Long Run or Race Day)
+    // Add anchor session (Long Run, Secondary Race, or Main Race Day)
     const racePaceSec =
       input.goal.distanceM >= 35_000
         ? zones.zones.marathon.fastSecPerKm
         : zones.zones.threshold.slowSecPerKm;
+    const isHardAnchorRace =
+      isFinalRaceWeek || weekSecondaryRace?.priority === "tune_up";
     const anchorDurationS = isFinalRaceWeek
-      ? Math.round((plannedLongRunM / 1000) * racePaceSec)
-      : Math.round((plannedLongRunM / 1000) * easyAvgPace);
+      ? Math.round(
+          (plannedLongRunM / 1000) *
+            (isTrail ? Math.round(racePaceSec * 1.35) : racePaceSec),
+        )
+      : weekSecondaryRace
+        ? Math.round(
+            (plannedLongRunM / 1000) *
+              (weekSecondaryRace.priority === "tune_up"
+                ? Math.round(
+                    racePaceSec *
+                      (weekSecondaryRace.surface === "trail" ? 1.3 : 1.05),
+                  )
+                : easyAvgPace),
+          )
+        : Math.round(
+            (plannedLongRunM / 1000) *
+              (isTrail ? Math.round(easyAvgPace * 1.15) : easyAvgPace),
+          );
+
+    const anchorTitle = isFinalRaceWeek
+      ? input.goal.eventName
+        ? `Lomba Utama: ${input.goal.eventName}`
+        : `Hari Lomba ${(input.goal.distanceM / 1000).toFixed(input.goal.distanceM % 1000 === 0 ? 0 : 1)}K`
+      : weekSecondaryRace
+        ? weekSecondaryRace.priority === "tune_up"
+          ? `Lomba Uji Coba: ${weekSecondaryRace.name}`
+          : `Lomba Santai: ${weekSecondaryRace.name}`
+        : isTrail
+          ? "Long Run Trail (Time on Feet)"
+          : "Long Run Santai";
+
+    const anchorPurpose = isFinalRaceWeek
+      ? isTrail
+        ? "Eksekusi strategi energi, power hiking di tanjakan, dan kontrol turunan di hari lomba utama."
+        : "Eksekusi strategi pacing terkontrol dan nikmati hasil latihan."
+      : weekSecondaryRace
+        ? weekSecondaryRace.priority === "tune_up"
+          ? "Uji kesiapan fisik, strategi hidrasi, dan kontrol detak jantung menjelang Lomba Utama."
+          : "Nikmati suasana lomba dengan intensitas santai tanpa memicu kelelahan berlebih."
+        : isTrail
+          ? "Membangun ketahanan otot untuk jalur menanjak/turunan, teknik power hiking di tanjakan curam, dan manajemen energi."
+          : "Meningkatkan daya tahan aerobik dan ketahanan otot untuk jarak lomba.";
 
     sessions.push({
-      id: `w${meta.weekIndex}-${anchorDay.date}-${isFinalRaceWeek ? "race" : "long_run"}`,
+      id: `w${meta.weekIndex}-${anchorDay.date}-${hasWeekRace ? "race" : "long_run"}`,
       weekIndex: meta.weekIndex,
       date: anchorDay.date,
       dayOfWeek: anchorDay.dow,
-      type: isFinalRaceWeek ? "race" : "long_run",
-      title: isFinalRaceWeek
-        ? `Hari Lomba ${(input.goal.distanceM / 1000).toFixed(input.goal.distanceM % 1000 === 0 ? 0 : 1)}K`
-        : "Long Run Santai",
-      purpose: isFinalRaceWeek
-        ? "Eksekusi strategi pacing terkontrol dan nikmati hasil latihan."
-        : "Meningkatkan daya tahan aerobik dan ketahanan otot untuk jarak lomba.",
+      type: hasWeekRace ? "race" : "long_run",
+      title: anchorTitle,
+      purpose: anchorPurpose,
       plannedDistanceM: plannedLongRunM,
       plannedDurationS: anchorDurationS,
       structure: [],
-      targetPaceLowS: isFinalRaceWeek
+      targetPaceLowS: isHardAnchorRace
         ? racePaceSec
         : zones.zones.easy.fastSecPerKm,
-      targetPaceHighS: isFinalRaceWeek
-        ? Math.round(racePaceSec * 1.04)
+      targetPaceHighS: isHardAnchorRace
+        ? Math.round(racePaceSec * 1.06)
         : zones.zones.easy.slowSecPerKm,
-      targetRpe: isFinalRaceWeek ? 8 : 4,
-      isHard: isFinalRaceWeek,
+      targetRpe: isFinalRaceWeek
+        ? 8
+        : weekSecondaryRace?.priority === "tune_up"
+          ? level === "beginner"
+            ? 7
+            : 8
+          : 4,
+      isHard: isHardAnchorRace,
       status: "scheduled",
       movedFrom: null,
     });
-    if (isFinalRaceWeek) lastHardDate = anchorDay.date;
+    if (isHardAnchorRace) lastHardDate = anchorDay.date;
+    if (isSecondaryTuneUp) lastTuneUpRaceDate = anchorDay.date;
     runHistory.push({ date: anchorDay.date, distanceM: plannedLongRunM });
 
     // Optional Strength & Mobility placement: prefer pairing onto safe Easy Run days first
@@ -1180,9 +1283,12 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
           date: slot.candidateDate,
           dayOfWeek: slot.dow,
           type: "strength",
-          title: "Latihan Kekuatan & Core",
-          purpose:
-            "Meningkatkan kekuatan otot pinggul, betis, dan core untuk mencegah cedera lari.",
+          title: isTrail
+            ? "Latihan Kekuatan & Stabilitas Trail"
+            : "Latihan Kekuatan & Core",
+          purpose: isTrail
+            ? "Melatih kekuatan eksentrik paha depan, betis, dan stabilitas pergelangan kaki untuk turunan & jalur tidak rata."
+            : "Meningkatkan kekuatan otot pinggul, betis, dan core untuk mencegah cedera lari.",
           plannedDistanceM: 0,
           plannedDurationS: 1_800,
           structure: [],
@@ -1262,7 +1368,11 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
     );
 
     const finalWeekTargetKm = actualRunKm > 0 ? actualRunKm : safeMetaTargetKm;
-    if (!meta.isCutback && meta.phase !== "taper") {
+    if (
+      !meta.isCutback &&
+      meta.phase !== "taper" &&
+      (!isSecondaryTuneUp || lastActualNonCutbackKm === null)
+    ) {
       lastActualNonCutbackKm = finalWeekTargetKm;
     }
 

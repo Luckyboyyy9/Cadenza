@@ -124,11 +124,29 @@ export interface PlannedWeek {
   sessions: PlannedSession[];
 }
 
+export type RaceSurface = "road" | "trail";
+
+export type SecondaryRacePriority = "tune_up" | "fun_run";
+
+export interface SecondaryRaceInput {
+  id: string;
+  name: string;
+  date: string; // YYYY-MM-DD
+  distanceM: number;
+  surface: RaceSurface;
+  elevationGainM?: number;
+  priority: SecondaryRacePriority;
+}
+
 export interface PlanInput {
   goal: {
     distanceM: number;
     raceDate?: string; // YYYY-MM-DD
     targetTimeS?: number;
+    surface?: RaceSurface;
+    elevationGainM?: number;
+    eventName?: string;
+    secondaryRaces?: SecondaryRaceInput[];
   };
   fitness: {
     weeklyKm4w: number;

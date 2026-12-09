@@ -74,6 +74,18 @@ export default async function PlanPage() {
               logs={bundle.logs}
               raceDate={bundle.goal?.raceDate ?? null}
               trainingZones={trainingZones}
+              goalMeta={
+                bundle.goal
+                  ? {
+                      surface: bundle.goal.surface,
+                      eventName: bundle.goal.eventName,
+                      elevationGainM: bundle.goal.elevationGainM,
+                      secondaryRaces: bundle.goal.secondaryRaces,
+                      planStartDate: bundle.plan.startDate,
+                      planEndDate: bundle.plan.endDate,
+                    }
+                  : null
+              }
             />
           </div>
         </>

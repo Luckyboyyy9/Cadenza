@@ -255,9 +255,13 @@ export type Database = {
         Row: {
           created_at: string;
           distance_m: number;
+          elevation_gain_m: number | null;
+          event_name: string | null;
           id: string;
           race_date: string | null;
+          secondary_races: NonNullable<Json>;
           status: string;
+          surface: string;
           target_time_s: number | null;
           user_id: string;
         };
@@ -265,18 +269,26 @@ export type Database = {
         Insert: {
           created_at?: string;
           distance_m: number;
+          elevation_gain_m?: number | null;
+          event_name?: string | null;
           id?: string;
           race_date?: string | null;
+          secondary_races?: NonNullable<Json>;
           status?: string;
+          surface?: string;
           target_time_s?: number | null;
           user_id: string;
         };
         Update: {
           created_at?: string;
           distance_m?: number;
+          elevation_gain_m?: number | null;
+          event_name?: string | null;
           id?: string;
           race_date?: string | null;
+          secondary_races?: NonNullable<Json>;
           status?: string;
+          surface?: string;
           target_time_s?: number | null;
           user_id?: string;
         };

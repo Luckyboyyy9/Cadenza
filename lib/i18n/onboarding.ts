@@ -43,13 +43,28 @@ export const ONBOARDING_COPY = {
     },
   ],
   goal: {
+    surfaceTitle: "Medan lomba utama",
+    surfaceModes: {
+      road: {
+        label: "Lari Jalan Raya (Road)",
+        desc: "Aspal atau lintasan datar seperti Maraton & 10K kota.",
+      },
+      trail: {
+        label: "Lari Lintas Alam (Trail)",
+        desc: "Jalur gunung, tanjakan/turunan curam, dan fokus Time on Feet.",
+      },
+    },
+    eventCatalogLabel: "Pilih event populer Indonesia (opsional)",
+    eventCatalogPlaceholder: "Cari atau pilih event lari...",
+    eventCatalogCustomOption: "Target Pribadi / Event Lainnya",
+    elevationGainLabel: "Perkiraan total tanjakan / Elevation Gain (meter)",
     distanceTitle: "Jarak target",
     presets: [
       { id: "5k", label: "5K", hint: "Cepat & seru", km: 5 },
       { id: "10k", label: "10K", hint: "Fondasi solid", km: 10 },
       { id: "21k", label: "21K", hint: "Half Marathon", km: 21.1 },
       { id: "42k", label: "42K", hint: "Full Marathon", km: 42.2 },
-      { id: "custom", label: "Custom", hint: "Atur sendiri", km: 15 },
+      { id: "custom", label: "Custom", hint: "Hingga 170K Ultra", km: 50 },
     ] as const,
     customKmLabel: "Jarak pilihan kamu (km)",
     dateSectionTitle: "Punya tanggal lomba?",
@@ -60,6 +75,9 @@ export const ONBOARDING_COPY = {
     raceDateLabel: "Tanggal lomba",
     raceDateHint: "Minimal 2 minggu dari hari ini agar ada progres yang aman.",
     blockWeeksLabel: "Durasi blok latihan",
+    secondaryRacesTitle: "Punya lomba uji coba sebelum lomba utama? (opsional)",
+    secondaryRacesHint:
+      "Cadenza otomatis mengatur penurunan beban (mini-taper) dan pemulihan sebelum dan sesudah lomba uji coba.",
     targetTimeToggle: "Punya target waktu finis?",
     targetTimeHint:
       "Opsional. Membantu estimasi pace lomba — tidak memaksa latihan terlalu keras sejak hari pertama.",

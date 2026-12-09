@@ -164,3 +164,24 @@ Setiap adaptasi disimpan di `adaptations` dengan alasan dan dapat diurungkan.
 - Screening PAR-Q ringkas saat onboarding; jawaban "ya" pada pertanyaan kardiovaskular/nyeri dada/pingsan → sarankan konsultasi dokter sebelum melanjutkan.
 - Jangan pernah memberi diagnosis, dosis obat, atau rencana penurunan berat badan ekstrem.
 - Pengguna di bawah 18 tahun: tampilkan panduan khusus atau batasi fitur (belum didukung di MVP).
+
+---
+
+## 10. Periodisasi Multi-Race (Lomba Utama + Lomba Sisipan)
+
+- **Lomba Utama (A-Race):** Sasaran utama di akhir blok dengan fase penuh (`Base → Build → Peak → Taper`).
+- **Lomba Uji Coba (B-Race, `tune_up`):**
+  - Wajib berjarak minimal `5 hari` sebelum Lomba Utama dan minimal `4 hari` dari lomba sisipan lain.
+  - Minggu pelaksanaan mendapat **mini-taper ~20% penurunan volume** untuk menjaga kesegaran kaki tanpa memicu drop baseline pada `RULE_01`.
+  - Tidak ada sesi kualitas keras dalam `3 hari` sebelum lomba maupun `4 hari` setelah lomba (`RULE_04` & `RULE_09`).
+  - Menggantikan slot `Long Run` akhir pekan dengan sesi `race` (`isHard: true`, dikecualikan dari `RULE_07` dan `RULE_08`).
+- **Lomba Santai (C-Race, `fun_run`):**
+  - Tanpa penurunan volume khusus; menggantikan slot akhir pekan dengan sesi `race` berintensitas terkontrol (`isHard: false`, Skala Usaha 4).
+
+## 11. Metodologi Lari Jalan Raya (Road) vs Lintas Alam (Trail)
+
+- **Road (`surface = 'road'`):** Fokus pada konsistensi pace target, ambang laktat (`Tempo`), dan kapasitas aerobik (`Interval`) sesuai jarak lomba.
+- **Trail (`surface = 'trail'`):**
+  - Memprioritaskan **Time on Feet** (waktu gerak di kaki) serta kontrol detak jantung/Skala Usaha di atas pace aspal rata-rata.
+  - Di fase `Build` dan `Peak`, sesi kualitas memprioritaskan `hill_strides` (latihan tanjakan terkontrol) untuk membangun daya dorong vertikal aman.
+  - Latihan kekuatan difokuskan pada stabilitas pergelangan kaki dan kontrol otot eksentrik (paha depan & betis) untuk menaklukkan jalur turunan curam.

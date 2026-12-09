@@ -1,6 +1,28 @@
-import { Calendar, Flag, Timer } from "lucide-react";
+"use client";
+
+import * as React from "react";
+import {
+  Calendar,
+  Flag,
+  Mountain,
+  Plus,
+  Route,
+  Timer,
+  Trash2,
+  Trophy,
+} from "lucide-react";
 import { ONBOARDING_COPY } from "@/lib/i18n/onboarding";
+import {
+  findIndonesianEventById,
+  getIndonesianEventsBySurface,
+} from "@/lib/training/indonesia-events";
 import type { OnboardingPayload } from "@/lib/training/onboarding-schema";
+import type { RaceSurface, SecondaryRacePriority } from "@/types/training";
+import { Button } from "@/components/ui/button";
+import {
+  CustomDropdown,
+  type DropdownOption,
+} from "@/components/ui/custom-dropdown";
 import { DatePicker } from "@/components/ui/date-picker";
 import {
   DurationInputs,
@@ -10,17 +32,295 @@ import {
 
 interface StepGoalProps {
   data: OnboardingPayload;
+  todayIso: string;
   minRaceDateIso: string;
   onChange: (patch: Partial<OnboardingPayload>) => void;
 }
 
 const BLOCK_WEEK_OPTIONS = [8, 10, 12, 16] as const;
 
-export function StepGoal({ data, minRaceDateIso, onChange }: StepGoalProps) {
+function mapDistanceKmToGoalPatch(
+  km: number,
+): Pick<OnboardingPayload, "distancePreset" | "customDistanceKm"> {
+  if (Math.abs(km - 5) < 0.05) {
+    return { distancePreset: "5k", customDistanceKm: 5 };
+  }
+  if (Math.abs(km - 10) < 0.05) {
+    return { distancePreset: "10k", customDistanceKm: 10 };
+  }
+  if (Math.abs(km - 21.1) < 0.25) {
+    return { distancePreset: "21k", customDistanceKm: 21.1 };
+  }
+  if (Math.abs(km - 42.2) < 0.35) {
+    return { distancePreset: "42k", customDistanceKm: 42.2 };
+  }
+  return {
+    distancePreset: "custom",
+    customDistanceKm: Math.min(170, Math.max(1, Math.round(km))),
+  };
+}
+
+export function StepGoal({
+  data,
+  todayIso,
+  minRaceDateIso,
+  onChange,
+}: StepGoalProps) {
   const copy = ONBOARDING_COPY.goal;
+  const activeSurface: RaceSurface = data.surface ?? "road";
+  const eventsForSurface = React.useMemo(
+    () => getIndonesianEventsBySurface(activeSurface),
+    [activeSurface],
+  );
+  const selectedEvent = React.useMemo(
+    () => (data.eventId ? findIndonesianEventById(data.eventId) : undefined),
+    [data.eventId],
+  );
+
+  const eventOptions: DropdownOption[] = React.useMemo(
+    () => [
+      {
+        value: "__custom__",
+        label: copy.eventCatalogCustomOption,
+        subtitle: "Atur jarak & nama target sendiri",
+      },
+      ...eventsForSurface.map((ev) => {
+        const kmLabels = ev.distances.map(
+          (d) => Math.round((d.distanceM / 1000) * 10) / 10,
+        );
+        const maxElev = ev.distances.reduce(
+          (max, d) => Math.max(max, d.elevationGainM ?? 0),
+          0,
+        );
+        return {
+          value: ev.id,
+          label: ev.name,
+          subtitle: `${ev.location} · ${ev.typicalMonth} · ${kmLabels.join("/")} km${maxElev > 0 ? ` · hingga +${maxElev}m` : ""}`,
+        };
+      }),
+    ],
+    [copy.eventCatalogCustomOption, eventsForSurface],
+  );
+
+  const [showAddSecondary, setShowAddSecondary] = React.useState(false);
+  const [secEventPick, setSecEventPick] = React.useState("__custom__");
+  const [secName, setSecName] = React.useState("");
+  const [secDate, setSecDate] = React.useState(todayIso);
+  const [secDistanceKm, setSecDistanceKm] = React.useState(10);
+  const [secPriority, setSecPriority] =
+    React.useState<SecondaryRacePriority>("tune_up");
+  const [secError, setSecError] = React.useState("");
+
+  const allEventOptions: DropdownOption[] = React.useMemo(
+    () => [
+      {
+        value: "__custom__",
+        label: "Input nama lomba sendiri",
+        subtitle: "Road atau Trail bebas",
+      },
+      ...getIndonesianEventsBySurface("road")
+        .concat(getIndonesianEventsBySurface("trail"))
+        .map((ev) => ({
+          value: ev.id,
+          label: `${ev.name} (${ev.surface === "trail" ? "Trail" : "Road"})`,
+          subtitle: `${ev.location} · ${ev.distances.map((d) => Math.round((d.distanceM / 1000) * 10) / 10).join("/")} km`,
+        })),
+    ],
+    [],
+  );
+
+  const secondaryRaces = data.secondaryRaces ?? [];
+
+  const handleSelectSurface = (nextSurface: RaceSurface) => {
+    if (nextSurface === activeSurface) return;
+    onChange({
+      surface: nextSurface,
+      eventId: undefined,
+      eventName: undefined,
+      elevationGainM: nextSurface === "trail" ? 1200 : undefined,
+    });
+  };
+
+  const handleSelectEvent = (val: string) => {
+    if (val === "__custom__") {
+      onChange({
+        eventId: undefined,
+        eventName: undefined,
+      });
+      return;
+    }
+    const ev = findIndonesianEventById(val);
+    if (!ev) return;
+    const defaultOpt =
+      ev.distances.find(
+        (d) => d.distanceM >= 10_000 && d.distanceM <= 42_200,
+      ) ?? ev.distances[0];
+    const defaultKm = defaultOpt ? defaultOpt.distanceM / 1000 : 10;
+    const distPatch = mapDistanceKmToGoalPatch(defaultKm);
+    onChange({
+      surface: ev.surface,
+      eventId: ev.id,
+      eventName: ev.name,
+      elevationGainM: defaultOpt?.elevationGainM,
+      ...distPatch,
+    });
+  };
+
+  const handleAddSecondaryRace = () => {
+    setSecError("");
+    const trimmed = secName.trim();
+    if (trimmed.length < 2) {
+      setSecError("Masukkan nama lomba sisipan minimal 2 karakter.");
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(secDate)) {
+      setSecError("Pilih tanggal lomba sisipan.");
+      return;
+    }
+    if (secDate < todayIso) {
+      setSecError("Tanggal lomba sisipan tidak boleh di masa lalu.");
+      return;
+    }
+    const pickedEvent =
+      secEventPick !== "__custom__"
+        ? findIndonesianEventById(secEventPick)
+        : undefined;
+
+    const newItem = {
+      id: `sec-${secDate}-${Math.random().toString(36).slice(2, 6)}`,
+      name: trimmed,
+      date: secDate,
+      distanceM: Math.round(Math.min(170, Math.max(3, secDistanceKm)) * 1000),
+      priority: secPriority,
+      surface: pickedEvent?.surface ?? activeSurface,
+      elevationGainM: pickedEvent?.distances[0]?.elevationGainM,
+    };
+
+    onChange({
+      secondaryRaces: [...secondaryRaces, newItem].sort((a, b) =>
+        a.date.localeCompare(b.date),
+      ),
+    });
+    setSecName("");
+    setSecEventPick("__custom__");
+    setShowAddSecondary(false);
+  };
 
   return (
     <div className="space-y-5">
+      {/* 1. Medan Lomba (Road vs Trail) */}
+      <section aria-labelledby="goal-surface-heading" className="space-y-3">
+        <h2
+          id="goal-surface-heading"
+          className="font-mono text-xs font-bold tracking-wider text-muted uppercase"
+        >
+          {copy.surfaceTitle}
+        </h2>
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <SelectableCard
+            selected={activeSurface === "road"}
+            title={copy.surfaceModes.road.label}
+            description={copy.surfaceModes.road.desc}
+            icon={<Route className="h-4 w-4" />}
+            onSelect={() => handleSelectSurface("road")}
+          />
+          <SelectableCard
+            selected={activeSurface === "trail"}
+            title={copy.surfaceModes.trail.label}
+            description={copy.surfaceModes.trail.desc}
+            icon={<Mountain className="h-4 w-4" />}
+            onSelect={() => handleSelectSurface("trail")}
+          />
+        </div>
+
+        {/* Indonesian Running Event Catalog */}
+        <div className="space-y-2 rounded-2xl border border-border bg-surface p-4">
+          <label
+            htmlFor="indonesian-event-dropdown"
+            className="block font-sans text-xs font-semibold text-foreground"
+          >
+            {copy.eventCatalogLabel}
+          </label>
+          <CustomDropdown
+            id="indonesian-event-dropdown"
+            searchable
+            searchPlaceholder="Cari Borobudur, Maybank, Rinjani, BTS..."
+            placeholder={copy.eventCatalogPlaceholder}
+            value={data.eventId ?? "__custom__"}
+            options={eventOptions}
+            onChange={handleSelectEvent}
+            ariaLabel={copy.eventCatalogLabel}
+          />
+          {selectedEvent ? (
+            <div className="mt-2 rounded-xl border border-border bg-surface-2 p-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold text-foreground">
+                  {selectedEvent.name}
+                </span>
+                <span className="text-muted">
+                  {selectedEvent.location} · {selectedEvent.typicalMonth}
+                </span>
+              </div>
+              <p className="mt-1 text-muted">{selectedEvent.terrainNote}</p>
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {selectedEvent.distances.map((opt) => {
+                  const dKm = Math.round((opt.distanceM / 1000) * 10) / 10;
+                  const currentKm =
+                    data.distancePreset === "custom"
+                      ? data.customDistanceKm
+                      : data.distancePreset === "5k"
+                        ? 5
+                        : data.distancePreset === "10k"
+                          ? 10
+                          : data.distancePreset === "21k"
+                            ? 21.1
+                            : 42.2;
+                  const active = Math.abs(currentKm - dKm) < 0.35;
+                  return (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      onClick={() =>
+                        onChange({
+                          ...mapDistanceKmToGoalPatch(dKm),
+                          ...(typeof opt.elevationGainM === "number"
+                            ? { elevationGainM: opt.elevationGainM }
+                            : {}),
+                        })
+                      }
+                      className={`min-h-[36px] cursor-pointer rounded-lg border px-2.5 text-xs font-semibold tabular-nums transition-colors ${
+                        active
+                          ? "border-primary bg-primary text-on-primary"
+                          : "border-border bg-surface text-foreground hover:bg-surface-3"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
+          {activeSurface === "trail" ? (
+            <div className="pt-2">
+              <RangeSliderField
+                id="trail-elevation-gain"
+                label={copy.elevationGainLabel}
+                value={data.elevationGainM ?? 1200}
+                min={200}
+                max={9500}
+                step={100}
+                unitLabel="m D+"
+                valueText={`+${data.elevationGainM ?? 1200} meter`}
+                onChange={(val) => onChange({ elevationGainM: val })}
+              />
+            </div>
+          ) : null}
+        </div>
+      </section>
+
+      {/* 2. Jarak Target */}
       <section aria-labelledby="goal-distance-heading" className="space-y-3">
         <h2
           id="goal-distance-heading"
@@ -53,7 +353,7 @@ export function StepGoal({ data, minRaceDateIso, onChange }: StepGoalProps) {
             label={copy.customKmLabel}
             value={data.customDistanceKm}
             min={3}
-            max={60}
+            max={170}
             step={1}
             unitLabel="km"
             valueText={`${data.customDistanceKm} kilometer`}
@@ -62,6 +362,7 @@ export function StepGoal({ data, minRaceDateIso, onChange }: StepGoalProps) {
         ) : null}
       </section>
 
+      {/* 3. Tanggal Lomba Utama */}
       <section aria-labelledby="goal-date-heading" className="space-y-3">
         <h2
           id="goal-date-heading"
@@ -137,6 +438,200 @@ export function StepGoal({ data, minRaceDateIso, onChange }: StepGoalProps) {
         )}
       </section>
 
+      {/* 4. Multi-Race / Lomba Sisipan (B-Race & C-Race) */}
+      <section className="space-y-3 rounded-2xl border border-border bg-surface p-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="flex items-center gap-1.5 font-sans text-sm font-semibold text-foreground">
+              <Trophy className="h-4 w-4 text-primary" aria-hidden="true" />
+              <span>{copy.secondaryRacesTitle}</span>
+            </h2>
+            <p className="mt-1 text-xs text-muted">{copy.secondaryRacesHint}</p>
+          </div>
+          {secondaryRaces.length < 3 && !showAddSecondary ? (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setShowAddSecondary(true)}
+              className="min-h-[44px] px-3 text-xs"
+            >
+              <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+              <span>Tambah Lomba</span>
+            </Button>
+          ) : null}
+        </div>
+
+        {secondaryRaces.length > 0 ? (
+          <ul className="space-y-2">
+            {secondaryRaces.map((race) => (
+              <li
+                key={race.id}
+                className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-2 px-3 py-2.5"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-foreground">
+                    {race.name}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-muted tabular-nums">
+                    {race.date} ·{" "}
+                    {Math.round((race.distanceM / 1000) * 10) / 10} km ·{" "}
+                    {race.priority === "tune_up"
+                      ? "Uji Coba (Mini-Taper)"
+                      : "Lomba Santai"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label={`Hapus ${race.name}`}
+                  onClick={() =>
+                    onChange({
+                      secondaryRaces: secondaryRaces.filter(
+                        (r) => r.id !== race.id,
+                      ),
+                    })
+                  }
+                  className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-muted hover:text-danger focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+
+        {showAddSecondary ? (
+          <div className="space-y-3 rounded-xl border border-border bg-surface-2 p-3.5">
+            <CustomDropdown
+              searchable
+              searchPlaceholder="Cari event atau pilih input sendiri..."
+              placeholder="Pilih dari event Indonesia atau input sendiri"
+              value={secEventPick}
+              options={allEventOptions}
+              onChange={(val) => {
+                setSecEventPick(val);
+                if (val !== "__custom__") {
+                  const ev = findIndonesianEventById(val);
+                  if (ev) {
+                    setSecName(ev.name);
+                    setSecDistanceKm(
+                      ev.distances[0]
+                        ? Math.round((ev.distances[0].distanceM / 1000) * 10) /
+                            10
+                        : 10,
+                    );
+                  }
+                }
+              }}
+              ariaLabel="Pilih lomba sisipan dari daftar event"
+            />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="sec-race-name"
+                  className="mb-1 block text-xs font-semibold text-foreground"
+                >
+                  Nama Lomba
+                </label>
+                <input
+                  id="sec-race-name"
+                  type="text"
+                  value={secName}
+                  onChange={(e) => setSecName(e.target.value)}
+                  placeholder="Mis. Semarang 10K"
+                  className="min-h-[44px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="sec-race-km"
+                  className="mb-1 block text-xs font-semibold text-foreground"
+                >
+                  Jarak (km)
+                </label>
+                <input
+                  id="sec-race-km"
+                  type="number"
+                  min={3}
+                  max={170}
+                  step={0.5}
+                  value={secDistanceKm}
+                  onChange={(e) => setSecDistanceKm(Number(e.target.value))}
+                  className="min-h-[44px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="sec-race-date"
+                className="mb-1 block text-xs font-semibold text-foreground"
+              >
+                Tanggal Lomba Sisipan
+              </label>
+              <DatePicker
+                id="sec-race-date"
+                minDate={todayIso}
+                value={secDate}
+                onChange={setSecDate}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                aria-pressed={secPriority === "tune_up"}
+                onClick={() => setSecPriority("tune_up")}
+                className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-colors ${
+                  secPriority === "tune_up"
+                    ? "border-primary bg-primary text-on-primary"
+                    : "border-border bg-surface text-foreground hover:bg-surface-3"
+                }`}
+              >
+                Uji Coba (Mini-Taper)
+              </button>
+              <button
+                type="button"
+                aria-pressed={secPriority === "fun_run"}
+                onClick={() => setSecPriority("fun_run")}
+                className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-colors ${
+                  secPriority === "fun_run"
+                    ? "border-primary bg-primary text-on-primary"
+                    : "border-border bg-surface text-foreground hover:bg-surface-3"
+                }`}
+              >
+                Lomba Santai
+              </button>
+            </div>
+
+            {secError ? (
+              <p className="text-xs font-medium text-danger">{secError}</p>
+            ) : null}
+
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setShowAddSecondary(false);
+                  setSecError("");
+                }}
+                className="min-h-[44px]"
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                onClick={handleAddSecondaryRace}
+                className="min-h-[44px]"
+              >
+                Simpan Lomba
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </section>
+
+      {/* 5. Target Waktu Finis */}
       <section className="rounded-2xl border border-border bg-surface p-4">
         <div className="flex items-start justify-between gap-3">
           <div>

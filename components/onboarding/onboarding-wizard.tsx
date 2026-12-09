@@ -86,6 +86,11 @@ export function OnboardingWizard({
   const [formData, setFormData] = React.useState<OnboardingPayload>({
     distancePreset: "10k",
     customDistanceKm: 15,
+    surface: "road",
+    eventId: undefined,
+    eventName: undefined,
+    elevationGainM: undefined,
+    secondaryRaces: [],
     hasRaceDate: false,
     raceDate: defaultRaceDateIso,
     blockWeeks: 10,
@@ -160,10 +165,7 @@ export function OnboardingWizard({
       if (!parsed.success) {
         return parsed.error.issues[0]?.message ?? "Periksa target lombamu.";
       }
-      if (formData.hasRaceDate) {
-        return validateOnboardingDates(formData, todayIso);
-      }
-      return null;
+      return validateOnboardingDates(formData, todayIso);
     }
 
     if (step === 1) {
@@ -366,6 +368,7 @@ export function OnboardingWizard({
         {step === 0 ? (
           <StepGoal
             data={formData}
+            todayIso={todayIso}
             minRaceDateIso={minRaceDateIso}
             onChange={patchData}
           />

@@ -22,11 +22,14 @@ import {
   fetchSessionExercises,
   type SessionExercisesBundle,
 } from "@/services/exercises.service";
+import { secondaryRaceSchema } from "@/lib/training/onboarding-schema";
 import type {
   CustomHeartRateZones,
   HrZonesSource,
   PlanInput,
+  RaceSurface,
   RiskTolerance,
+  SecondaryRaceInput,
   SessionStatus,
   SessionStep,
   SessionType,
@@ -102,6 +105,10 @@ export interface ActivePlanBundle {
     distanceM: number;
     raceDate: string | null;
     targetTimeS: number | null;
+    surface: RaceSurface;
+    eventName: string | null;
+    elevationGainM: number | null;
+    secondaryRaces: SecondaryRaceInput[];
   } | null;
   weeks: DbPlanWeekRow[];
   sessions: DbSessionRow[];
@@ -149,7 +156,9 @@ export async function fetchActivePlanBundle(
   ] = await Promise.all([
     supabase
       .from("goals")
-      .select("id, distance_m, race_date, target_time_s")
+      .select(
+        "id, distance_m, race_date, target_time_s, surface, event_name, elevation_gain_m, secondary_races",
+      )
       .eq("id", planRow.goal_id)
       .eq("user_id", userId)
       .maybeSingle(),
@@ -222,6 +231,24 @@ export async function fetchActivePlanBundle(
           distanceM: goalRow.distance_m,
           raceDate: goalRow.race_date,
           targetTimeS: goalRow.target_time_s,
+          surface: goalRow.surface === "trail" ? "trail" : "road",
+          eventName: goalRow.event_name ?? null,
+          elevationGainM: goalRow.elevation_gain_m ?? null,
+          secondaryRaces: Array.isArray(goalRow.secondary_races)
+            ? goalRow.secondary_races
+                .map((item) => {
+                  const obj =
+                    item && typeof item === "object"
+                      ? (item as Record<string, unknown>)
+                      : {};
+                  return secondaryRaceSchema.safeParse({
+                    ...obj,
+                    surface: obj.surface === "trail" ? "trail" : "road",
+                  });
+                })
+                .filter((res) => res.success)
+                .map((res) => res.data)
+            : [],
         }
       : null,
     weeks,
@@ -486,6 +513,10 @@ export async function fetchPlanValidationContext(
       distanceM: bundle.goal.distanceM,
       raceDate: bundle.goal.raceDate ?? undefined,
       targetTimeS: bundle.goal.targetTimeS ?? undefined,
+      surface: bundle.goal.surface,
+      eventName: bundle.goal.eventName ?? undefined,
+      elevationGainM: bundle.goal.elevationGainM ?? undefined,
+      secondaryRaces: bundle.goal.secondaryRaces,
     },
     fitness: fitnessInput,
     availability: {

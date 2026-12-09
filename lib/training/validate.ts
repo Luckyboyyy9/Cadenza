@@ -90,6 +90,14 @@ export function validatePlan(
     .sort((a, b) => a.date.localeCompare(b.date));
 
   // Track baseline volume for Rule 1 and cutback streaks for Rule 2
+  const secondaryRaceDates = new Set(
+    (input.goal.secondaryRaces ?? []).map((r) => r.date),
+  );
+  const tuneUpRaceDates = new Set(
+    (input.goal.secondaryRaces ?? [])
+      .filter((r) => r.priority === "tune_up")
+      .map((r) => r.date),
+  );
   let consecutiveNonCutback = 0;
   let lastNonCutbackKm =
     input.fitness.weeklyKm4w > 0 ? input.fitness.weeklyKm4w : null;
@@ -97,6 +105,13 @@ export function validatePlan(
   for (let i = 0; i < plan.weeks.length; i++) {
     const week = plan.weeks[i];
     const prevWeek = i > 0 ? plan.weeks[i - 1] : null;
+    const isTuneUpWeek = week.sessions.some(
+      (s) => s.type === "race" && tuneUpRaceDates.has(s.date),
+    );
+    const prevWasTuneUpWeek =
+      prevWeek?.sessions.some(
+        (s) => s.type === "race" && tuneUpRaceDates.has(s.date),
+      ) ?? false;
     const runSessions = week.sessions.filter(isRunningSession);
     const weeklyRunMeters = runSessions.reduce(
       (sum, s) => sum + s.plannedDistanceM,
@@ -115,7 +130,7 @@ export function validatePlan(
             lastNonCutbackKm ?? 0,
             input.fitness.weeklyKm4w,
           )
-        : prevWeek && !prevWeek.isCutback
+        : prevWeek && !prevWeek.isCutback && !prevWasTuneUpWeek
           ? prevWeek.targetKm
           : lastNonCutbackKm;
 
@@ -133,10 +148,12 @@ export function validatePlan(
           });
         }
       }
-      lastNonCutbackKm =
-        i === 0 && input.startDate > getMondayOfWeekIso(input.startDate)
-          ? Math.max(effectiveWeekKm, input.fitness.weeklyKm4w)
-          : effectiveWeekKm;
+      if (!isTuneUpWeek || lastNonCutbackKm === null) {
+        lastNonCutbackKm =
+          i === 0 && input.startDate > getMondayOfWeekIso(input.startDate)
+            ? Math.max(effectiveWeekKm, input.fitness.weeklyKm4w)
+            : effectiveWeekKm;
+      }
     }
 
     // RULE 2: Cutback week required at least every 4 weeks (excluding taper)
@@ -227,9 +244,10 @@ export function validatePlan(
       });
     }
 
-    // RULE 7: Beginner cannot receive heavy intervals before week 5
+    // RULE 7: Beginner cannot receive heavy intervals before week 5 (secondary race handled separately)
     if (plan.level === "beginner" && week.weekIndex < 5) {
       for (const s of week.sessions) {
+        if (s.type === "race") continue;
         if (s.type === "interval" || (s.isHard && (s.targetRpe ?? 0) >= 8)) {
           violations.push({
             ruleId: "RULE_07_BEGINNER_EARLY_INTERVALS",
@@ -247,8 +265,7 @@ export function validatePlan(
       if (s.type === "rest") continue;
       const isRaceDay =
         s.type === "race" &&
-        input.goal.raceDate &&
-        s.date === input.goal.raceDate;
+        (s.date === input.goal.raceDate || secondaryRaceDates.has(s.date));
 
       if (
         isRunningSession(s) &&
