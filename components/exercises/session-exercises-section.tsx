@@ -3,6 +3,7 @@
 import * as React from "react";
 import {
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   Dumbbell,
   Library,
@@ -51,20 +52,86 @@ function formatEquipmentList(equipment: string[]): string {
   return equipment.map((e) => EXERCISE_EQUIPMENT_LABELS[e] ?? e).join(", ");
 }
 
-function ExerciseCardRow({ exercise }: { exercise: ExerciseItem }) {
-  const [expanded, setExpanded] = React.useState(false);
-
+function ExerciseGridCard({
+  exercise,
+  onSelect,
+}: {
+  exercise: ExerciseItem;
+  onSelect: (ex: ExerciseItem) => void;
+}) {
   return (
-    <div className="rounded-2xl border border-border bg-surface-2 p-3.5">
-      <div className="flex items-start gap-3">
+    <article className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface-2 transition-colors hover:border-border-strong/30">
+      <div className="p-2.5 pb-0">
         <ExerciseIllustration
           slug={exercise.slug}
           name={exercise.name}
           category={exercise.category}
-          className="h-[74px] w-[104px] shrink-0"
+          className="aspect-[16/10] w-full"
+          sizes="(max-width: 768px) 100vw, 280px"
+        />
+      </div>
+
+      <div className="flex flex-1 flex-col justify-between gap-3 p-3.5">
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <StickerChip
+              variant={
+                exercise.category === "strength" ||
+                exercise.category === "plyometrics"
+                  ? "strength"
+                  : "mobility"
+              }
+              className="px-2 py-0.5 text-[10px]"
+            >
+              {EXERCISE_CATEGORY_LABELS[exercise.category] ?? exercise.category}
+            </StickerChip>
+            <span className="font-sans text-[11px] font-semibold text-muted">
+              {EXERCISE_LEVEL_LABELS[exercise.level] ?? exercise.level}
+            </span>
+          </div>
+
+          <h4 className="line-clamp-2 font-sans text-[15px] leading-snug font-bold tracking-tight text-foreground">
+            {exercise.name}
+          </h4>
+
+          <p className="line-clamp-1 font-sans text-xs text-muted">
+            {formatMuscleList(exercise.muscles)}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onSelect(exercise)}
+          className="flex min-h-[40px] w-full items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3 py-2 font-sans text-xs font-semibold text-foreground transition-colors hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+        >
+          <span className="truncate">Panduan &amp; Keselamatan</span>
+          <ChevronRight
+            className="h-4 w-4 shrink-0 text-muted"
+            aria-hidden="true"
+          />
+        </button>
+      </div>
+    </article>
+  );
+}
+
+function ExerciseCatalogRow({ exercise }: { exercise: ExerciseItem }) {
+  const [expanded, setExpanded] = React.useState(false);
+
+  return (
+    <div className="rounded-2xl border border-border bg-surface-2 p-3">
+      <div className="flex items-center gap-3">
+        <ExerciseIllustration
+          slug={exercise.slug}
+          name={exercise.name}
+          category={exercise.category}
+          className="h-16 w-24 shrink-0"
+          sizes="96px"
+          autoPlay={false}
+          compactControls
         />
 
-        <div className="min-w-0 flex-1 space-y-1.5">
+        <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <StickerChip
               variant={
@@ -77,7 +144,7 @@ function ExerciseCardRow({ exercise }: { exercise: ExerciseItem }) {
             >
               {EXERCISE_CATEGORY_LABELS[exercise.category] ?? exercise.category}
             </StickerChip>
-            <span className="font-mono text-[10px] font-semibold text-muted uppercase">
+            <span className="font-sans text-[11px] font-semibold text-muted">
               {EXERCISE_LEVEL_LABELS[exercise.level] ?? exercise.level}
             </span>
           </div>
@@ -86,7 +153,7 @@ function ExerciseCardRow({ exercise }: { exercise: ExerciseItem }) {
             {exercise.name}
           </h4>
 
-          <p className="font-mono text-[11px] text-muted">
+          <p className="line-clamp-1 font-sans text-xs text-muted">
             {formatMuscleList(exercise.muscles)}
           </p>
         </div>
@@ -95,13 +162,11 @@ function ExerciseCardRow({ exercise }: { exercise: ExerciseItem }) {
       <button
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
-        className="mt-2.5 flex min-h-[40px] w-full items-center justify-between rounded-xl border border-border bg-surface px-3 py-2 text-left text-xs font-semibold text-foreground transition-colors hover:bg-surface-3"
+        className="mt-2.5 flex min-h-[38px] w-full items-center justify-between rounded-xl border border-border bg-surface px-3 py-1.5 font-sans text-xs font-semibold text-foreground transition-colors hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
         aria-expanded={expanded}
       >
-        <span>
-          {expanded
-            ? "Sembunyikan Panduan & Keselamatan"
-            : "Lihat Panduan Gerakan & Keselamatan"}
+        <span className="truncate">
+          {expanded ? "Sembunyikan Panduan" : "Panduan & Keselamatan"}
         </span>
         {expanded ? (
           <ChevronUp
@@ -117,13 +182,15 @@ function ExerciseCardRow({ exercise }: { exercise: ExerciseItem }) {
       </button>
 
       {expanded ? (
-        <div className="mt-2.5 space-y-2.5 border-t border-border pt-2.5 text-xs">
+        <div className="mt-2.5 space-y-2.5 border-t border-border pt-2.5 font-sans text-xs">
           <p className="leading-relaxed text-foreground">
             {exercise.instructions}
           </p>
 
-          <p className="font-mono text-[11px] text-muted">
-            {COACH_UI_COPY.exerciseSection.equipmentPrefix}{" "}
+          <p className="text-xs text-muted">
+            <strong className="font-semibold text-foreground">
+              {COACH_UI_COPY.exerciseSection.equipmentPrefix}{" "}
+            </strong>
             {formatEquipmentList(exercise.equipment)}
           </p>
 
@@ -152,6 +219,8 @@ export function SessionExercisesSection({
 }: SessionExercisesSectionProps) {
   const copy = COACH_UI_COPY.exerciseSection;
   const [sheetOpen, setSheetOpen] = React.useState(false);
+  const [selectedExercise, setSelectedExercise] =
+    React.useState<ExerciseItem | null>(null);
   const [activeCategory, setActiveCategory] =
     React.useState<(typeof CATEGORIES)[number]>("all");
 
@@ -165,7 +234,7 @@ export function SessionExercisesSection({
       : bundle.catalog.filter((ex) => ex.category === activeCategory);
 
   return (
-    <BentoCard className="space-y-3.5">
+    <BentoCard className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2.5">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
@@ -173,11 +242,11 @@ export function SessionExercisesSection({
               className="h-4 w-4 shrink-0 text-secondary"
               aria-hidden="true"
             />
-            <h3 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+            <h3 className="font-sans text-xs font-bold tracking-wider text-muted uppercase">
               {bundle.mode === "primary" ? copy.mainTitle : copy.warmupTitle}
             </h3>
           </div>
-          <p className="mt-1 text-xs leading-relaxed text-muted">
+          <p className="mt-1 font-sans text-xs leading-relaxed text-muted">
             {bundle.mode === "primary"
               ? copy.mainSubtitle
               : copy.warmupSubtitle}
@@ -196,12 +265,93 @@ export function SessionExercisesSection({
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {bundle.recommended.map((exercise) => (
-          <ExerciseCardRow key={exercise.id} exercise={exercise} />
+          <ExerciseGridCard
+            key={exercise.id}
+            exercise={exercise}
+            onSelect={setSelectedExercise}
+          />
         ))}
       </div>
 
+      {/* Single Exercise Detail Sheet with large looping pose demo */}
+      <Sheet
+        open={Boolean(selectedExercise)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedExercise(null);
+        }}
+        title={selectedExercise?.name ?? "Panduan Gerakan"}
+      >
+        {selectedExercise ? (
+          <div className="space-y-4 font-sans">
+            <div className="flex flex-wrap items-center gap-2">
+              <StickerChip
+                variant={
+                  selectedExercise.category === "strength" ||
+                  selectedExercise.category === "plyometrics"
+                    ? "strength"
+                    : "mobility"
+                }
+              >
+                {EXERCISE_CATEGORY_LABELS[selectedExercise.category] ??
+                  selectedExercise.category}
+              </StickerChip>
+              <span className="text-xs font-semibold text-muted">
+                {EXERCISE_LEVEL_LABELS[selectedExercise.level] ??
+                  selectedExercise.level}
+              </span>
+            </div>
+
+            <div>
+              <h3 className="font-display text-xl font-bold tracking-tight text-foreground">
+                {selectedExercise.name}
+              </h3>
+              <p className="mt-1 text-xs text-muted">
+                {formatMuscleList(selectedExercise.muscles)}
+              </p>
+            </div>
+
+            <ExerciseIllustration
+              slug={selectedExercise.slug}
+              name={selectedExercise.name}
+              category={selectedExercise.category}
+              className="aspect-[16/10] w-full"
+              sizes="(max-width: 640px) 100vw, 480px"
+            />
+
+            <div className="space-y-2 rounded-2xl border border-border bg-surface-2 p-3.5 text-xs">
+              <p className="font-semibold text-foreground">Cara Melakukan</p>
+              <p className="leading-relaxed text-foreground">
+                {selectedExercise.instructions}
+              </p>
+              <p className="pt-1 text-muted">
+                <strong className="font-semibold text-foreground">
+                  {copy.equipmentPrefix}{" "}
+                </strong>
+                {formatEquipmentList(selectedExercise.equipment)}
+              </p>
+            </div>
+
+            {selectedExercise.safetyNotes ? (
+              <div className="flex items-start gap-2.5 rounded-2xl border border-warning/35 bg-surface-2 p-3.5 text-xs text-foreground">
+                <ShieldAlert
+                  className="mt-0.5 h-4 w-4 shrink-0 text-warning-strong dark:text-warning"
+                  aria-hidden="true"
+                />
+                <p className="leading-relaxed">
+                  <strong className="font-semibold">
+                    {copy.safetyPrefix}{" "}
+                  </strong>
+                  {selectedExercise.safetyNotes}
+                </p>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </Sheet>
+
+      {/* Full Catalog Sheet */}
       <Sheet
         open={sheetOpen}
         onOpenChange={setSheetOpen}
@@ -212,7 +362,7 @@ export function SessionExercisesSection({
             <h3 className="font-display text-lg font-bold text-foreground">
               {copy.sheetTitle}
             </h3>
-            <p className="mt-1 text-xs leading-relaxed text-muted">
+            <p className="mt-1 font-sans text-xs leading-relaxed text-muted">
               {copy.sheetSubtitle}
             </p>
           </div>
@@ -245,7 +395,7 @@ export function SessionExercisesSection({
 
           <div className="max-h-[55vh] space-y-2.5 overflow-y-auto pr-1">
             {filteredCatalog.map((exercise) => (
-              <ExerciseCardRow key={exercise.id} exercise={exercise} />
+              <ExerciseCatalogRow key={exercise.id} exercise={exercise} />
             ))}
           </div>
         </div>
