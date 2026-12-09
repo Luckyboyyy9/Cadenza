@@ -698,7 +698,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
           </div>
 
           {progress.consistency.length > 0 ? (
-            <div className="grid grid-cols-4 gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {progress.consistency.map((w) => {
                 const tileClass =
                   w.tier === "high"
