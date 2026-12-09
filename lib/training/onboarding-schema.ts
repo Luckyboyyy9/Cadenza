@@ -1,0 +1,289 @@
+import { z } from "zod";
+import { diffDaysIso } from "@/lib/training/date";
+import type {
+  GeneratedPlan,
+  PlanInput,
+  RiskTolerance,
+  TrainingPhase,
+} from "@/types/training";
+
+export const GOAL_DISTANCE_PRESET_METERS = {
+  "5k": 5_000,
+  "10k": 10_000,
+  "21k": 21_097,
+  "42k": 42_195,
+} as const;
+
+export const BENCHMARK_DISTANCE_METERS = {
+  "3k": 3_000,
+  "5k": 5_000,
+  "10k": 10_000,
+  "21k": 21_097,
+} as const;
+
+export const onboardingGoalSchema = z
+  .object({
+    distancePreset: z.enum(["5k", "10k", "21k", "42k", "custom"]),
+    customDistanceKm: z.number().min(1).max(100),
+    hasRaceDate: z.boolean(),
+    raceDate: z.string().optional(),
+    blockWeeks: z.union([
+      z.literal(8),
+      z.literal(10),
+      z.literal(12),
+      z.literal(16),
+    ]),
+    hasTargetTime: z.boolean(),
+    targetTimeS: z.number().int().min(180).max(43_200).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (
+      data.hasRaceDate &&
+      (!data.raceDate || !/^\d{4}-\d{2}-\d{2}$/.test(data.raceDate))
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["raceDate"],
+        message: "Pilih tanggal lomba yang valid (YYYY-MM-DD).",
+      });
+    }
+    if (data.hasTargetTime && typeof data.targetTimeS !== "number") {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["targetTimeS"],
+        message: "Isi target waktu finis jika opsi target waktu diaktifkan.",
+      });
+    }
+  });
+
+export const onboardingFitnessSchema = z
+  .object({
+    fitnessPreset: z.enum(["beginner", "intermediate", "advanced"]),
+    weeklyKm4w: z.number().min(0).max(160),
+    longestRunKm: z.number().min(0).max(50),
+    hasRecentRace: z.boolean(),
+    recentRacePreset: z.enum(["3k", "5k", "10k", "21k"]),
+    recentRaceTimeS: z.number().int().min(180).max(28_800).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.hasRecentRace && typeof data.recentRaceTimeS !== "number") {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["recentRaceTimeS"],
+        message: "Masukkan waktu tempuh lomba atau tes terakhir.",
+      });
+    }
+  });
+
+export const onboardingScheduleSchema = z
+  .object({
+    daysAvailable: z
+      .array(z.number().int().min(0).max(6))
+      .min(2, "Pilih minimal 2 hari tersedia agar ada ruang pemulihan.")
+      .max(6, "Sisakan minimal 1 hari istirahat setiap minggu."),
+    longRunDay: z.number().int().min(0).max(6),
+    weekdayMaxMinutes: z.number().int().min(30).max(180),
+  })
+  .superRefine((data, ctx) => {
+    const uniqueDays = new Set(data.daysAvailable);
+    if (uniqueDays.size !== data.daysAvailable.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["daysAvailable"],
+        message: "Daftar hari tersedia tidak boleh duplikat.",
+      });
+    }
+    if (!uniqueDays.has(data.longRunDay)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["longRunDay"],
+        message: "Hari Long Run harus termasuk di dalam hari yang kamu pilih.",
+      });
+    }
+  });
+
+export const parqSchema = z.object({
+  chestPain: z.boolean(),
+  dizziness: z.boolean(),
+  jointPain: z.boolean(),
+  medicalCondition: z.boolean(),
+});
+
+export const onboardingPrefsParqSchema = z.object({
+  runsPerWeek: z.number().int().min(2).max(6),
+  includeStrength: z.boolean(),
+  includeMobility: z.boolean(),
+  riskTolerance: z.enum(["conservative", "normal", "aggressive"]),
+  parqAnswers: parqSchema,
+  disclaimerAccepted: z.literal(true, {
+    error: "Centang persetujuan non-medis untuk melanjutkan.",
+  }),
+});
+
+export const onboardingPayloadSchema = onboardingGoalSchema
+  .and(onboardingFitnessSchema)
+  .and(onboardingScheduleSchema)
+  .and(onboardingPrefsParqSchema)
+  .superRefine((data, ctx) => {
+    if (data.runsPerWeek > data.daysAvailable.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["runsPerWeek"],
+        message:
+          "Jumlah hari lari per minggu tidak boleh melebihi hari tersedia.",
+      });
+    }
+  });
+
+export type OnboardingPayload = z.infer<typeof onboardingPayloadSchema>;
+export type ParqAnswers = z.infer<typeof parqSchema>;
+
+export function isParqFlagged(answers: ParqAnswers): boolean {
+  return (
+    answers.chestPain ||
+    answers.dizziness ||
+    answers.jointPain ||
+    answers.medicalCondition
+  );
+}
+
+export function resolveGoalDistanceM(payload: {
+  distancePreset: OnboardingPayload["distancePreset"];
+  customDistanceKm: number;
+}): number {
+  if (payload.distancePreset === "custom") {
+    return Math.round(payload.customDistanceKm * 1000);
+  }
+  return GOAL_DISTANCE_PRESET_METERS[payload.distancePreset];
+}
+
+/**
+ * Pure date validation against an explicit reference ISO date (YYYY-MM-DD).
+ * Keeps /lib/training free of Date.now() or new Date() side effects.
+ */
+export function validateOnboardingDates(
+  payload: OnboardingPayload,
+  todayIso: string,
+): string | null {
+  if (!payload.hasRaceDate || !payload.raceDate) {
+    return null;
+  }
+  const deltaDays = diffDaysIso(todayIso, payload.raceDate);
+  if (deltaDays < 14) {
+    return "Tanggal lomba minimal 14 hari dari hari ini agar progres latihan tetap aman.";
+  }
+  if (deltaDays > 540) {
+    return "Tanggal lomba maksimal 18 bulan ke depan. Untuk persiapan awal, gunakan blok latihan dulu.";
+  }
+  return null;
+}
+
+/**
+ * Converts validated onboarding answers into a pure PlanInput contract.
+ * Anchors startDate directly to todayIso so week 1 begins today with zero past dates.
+ */
+export function toPlanInput(
+  payload: OnboardingPayload,
+  todayIso: string,
+): PlanInput {
+  const goalDistanceM = resolveGoalDistanceM(payload);
+  const raceDate =
+    payload.hasRaceDate && payload.raceDate ? payload.raceDate : undefined;
+  const startDate = todayIso;
+
+  const maxMinutesByDay: Partial<Record<number, number>> = {};
+  for (const dow of payload.daysAvailable) {
+    if (dow !== payload.longRunDay) {
+      maxMinutesByDay[dow] = payload.weekdayMaxMinutes;
+    }
+  }
+
+  const flagged = isParqFlagged(payload.parqAnswers);
+  const effectiveRisk: RiskTolerance = flagged
+    ? "conservative"
+    : payload.riskTolerance;
+
+  return {
+    goal: {
+      distanceM: goalDistanceM,
+      raceDate,
+      targetTimeS:
+        payload.hasTargetTime && payload.targetTimeS
+          ? payload.targetTimeS
+          : undefined,
+    },
+    fitness: {
+      weeklyKm4w: payload.weeklyKm4w,
+      longestRunM: Math.round(payload.longestRunKm * 1000),
+      recentRace:
+        payload.hasRecentRace && payload.recentRaceTimeS
+          ? {
+              distanceM: BENCHMARK_DISTANCE_METERS[payload.recentRacePreset],
+              timeS: payload.recentRaceTimeS,
+            }
+          : undefined,
+    },
+    availability: {
+      daysAvailable: [...payload.daysAvailable].sort((a, b) => a - b),
+      longRunDay: payload.longRunDay,
+      maxMinutesByDay,
+      runsPerWeek: Math.min(payload.runsPerWeek, payload.daysAvailable.length),
+    },
+    prefs: {
+      riskTolerance: effectiveRisk,
+      strength: payload.includeStrength,
+      mobility: payload.includeMobility,
+    },
+    startDate,
+    blockWeeks: raceDate ? undefined : payload.blockWeeks,
+  };
+}
+
+export interface OnboardingPlanSummary {
+  totalWeeks: number;
+  startDate: string;
+  endDate: string;
+  goalDistanceM: number;
+  runsPerWeek: number;
+  peakWeekKm: number;
+  level: GeneratedPlan["level"];
+  zones: GeneratedPlan["zones"];
+  phaseCounts: Record<TrainingPhase, number>;
+  warnings: string[];
+  parqFlagged: boolean;
+}
+
+export function summarizePlanPreview(
+  plan: GeneratedPlan,
+  input: PlanInput,
+  parqFlagged: boolean,
+): OnboardingPlanSummary {
+  const phaseCounts: Record<TrainingPhase, number> = {
+    base: 0,
+    build: 0,
+    peak: 0,
+    taper: 0,
+  };
+  let peakWeekKm = 0;
+
+  for (const week of plan.weeks) {
+    phaseCounts[week.phase] += 1;
+    if (week.targetKm > peakWeekKm) {
+      peakWeekKm = week.targetKm;
+    }
+  }
+
+  return {
+    totalWeeks: plan.weeks.length,
+    startDate: plan.startDate,
+    endDate: plan.endDate,
+    goalDistanceM: input.goal.distanceM,
+    runsPerWeek: input.availability.runsPerWeek,
+    peakWeekKm: Math.round(peakWeekKm * 10) / 10,
+    level: plan.level,
+    zones: plan.zones,
+    phaseCounts,
+    warnings: plan.warnings,
+    parqFlagged,
+  };
+}

@@ -1,0 +1,101 @@
+/* Native range slider styling using only Cadenza design tokens */
+.cadenza-range {
+  --slider-track-size: 0.5rem;
+  --slider-thumb-size: 1.5rem;
+  --slider-track-radius: 999px;
+  --slider-thumb-radius: 999px;
+  --slider-track-color: var(--surface-3);
+  --slider-fill-color: var(--primary);
+  --slider-thumb-color: var(--primary);
+  --slider-thumb-ring: var(--on-primary);
+  --slider-progress: 50%;
+
+  appearance: none;
+  -webkit-appearance: none;
+  inline-size: 100%;
+  block-size: 2.75rem; /* 44px touch target */
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.cadenza-range::-webkit-slider-runnable-track {
+  block-size: var(--slider-track-size);
+  border-radius: var(--slider-track-radius);
+  background: linear-gradient(
+    to right,
+    var(--slider-fill-color) var(--slider-progress),
+    var(--slider-track-color) var(--slider-progress)
+  );
+}
+
+.cadenza-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  margin-block-start: calc(
+    (var(--slider-track-size) - var(--slider-thumb-size)) / 2
+  );
+  border-radius: var(--slider-thumb-radius);
+  border: 3px solid var(--slider-thumb-ring);
+  background: var(--slider-thumb-color);
+  box-shadow: var(--shadow-card);
+}
+
+.cadenza-range::-moz-range-track {
+  block-size: var(--slider-track-size);
+  border: 0;
+  border-radius: var(--slider-track-radius);
+  background: var(--slider-track-color);
+}
+
+.cadenza-range::-moz-range-progress {
+  block-size: var(--slider-track-size);
+  border-radius: var(--slider-track-radius);
+  background: var(--slider-fill-color);
+}
+
+.cadenza-range::-moz-range-thumb {
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  border-radius: var(--slider-thumb-radius);
+  border: 3px solid var(--slider-thumb-ring);
+  background: var(--slider-thumb-color);
+  box-shadow: var(--shadow-card);
+}
+
+.cadenza-range:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+  border-radius: 0.75rem;
+}
+
+/* Celebratory confetti burst on Step 5 — only runs when reduced motion is off */
+@keyframes cadenza-burst-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.85);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-28px) scale(1.05);
+  }
+}
+
+.cadenza-confetti-piece {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cadenza-confetti-piece {
+    animation: cadenza-burst-pop 1.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+}

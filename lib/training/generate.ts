@@ -309,7 +309,8 @@ function repairPlan(plan: GeneratedPlan, input: PlanInput): GeneratedPlan {
 
       if (v.ruleId === "RULE_02_CUTBACK_FREQUENCY" && v.weekIndex) {
         const idx = plan.weeks.findIndex((wk) => wk.weekIndex === v.weekIndex);
-        if (idx > 0 && plan.weeks[idx].isCutback) {
+        if (idx > 0) {
+          plan.weeks[idx].isCutback = true;
           const prevKm = plan.weeks[idx - 1].targetKm;
           const currKm = plan.weeks[idx].targetKm;
           if (currKm >= prevKm) {
@@ -466,7 +467,7 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
     const phase: TrainingPhase =
       progress <= 0.42 ? "base" : progress <= 0.82 ? "build" : "peak";
 
-    const isCutback = consecutiveNonCutback >= 3 && w < trainWeeksCount;
+    const isCutback = consecutiveNonCutback >= 3;
     let targetKm: number;
 
     if (w === 1) {
