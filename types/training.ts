@@ -24,12 +24,21 @@ export type FeelingRating = "great" | "good" | "okay" | "tired" | "pain";
 export type PaceZoneKey =
   "easy" | "marathon" | "threshold" | "interval" | "repetition";
 
+export type TrainingGuidanceMode = "heart_rate" | "pace";
+
+export interface HeartRateRange {
+  zoneNumber: 1 | 2 | 3 | 4 | 5;
+  minBpm: number;
+  maxBpm: number;
+}
+
 export interface PaceRange {
   /** Faster bound in seconds per kilometer */
   fastSecPerKm: number;
   /** Slower bound in seconds per kilometer */
   slowSecPerKm: number;
   targetRpe: [number, number];
+  targetHr?: HeartRateRange;
   label: string;
   purpose: string;
 }
@@ -37,6 +46,10 @@ export interface PaceRange {
 export interface TrainingZones {
   source: "vdot" | "target_estimate" | "rpe_fallback";
   vdot: number | null;
+  trainingMode?: TrainingGuidanceMode;
+  hrMax?: number;
+  hrRest?: number;
+  easyPaceCalibrated?: boolean;
   zones: Record<PaceZoneKey, PaceRange>;
 }
 
@@ -113,6 +126,10 @@ export interface PlanInput {
       distanceM: number;
       timeS: number;
     };
+    hrMax?: number;
+    hrRest?: number;
+    easyPaceSecPerKm?: number;
+    guidanceMode?: TrainingGuidanceMode;
   };
   availability: {
     /** 0 = Sunday .. 6 = Saturday */

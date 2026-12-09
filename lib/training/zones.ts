@@ -1,7 +1,9 @@
 import type {
+  HeartRateRange,
   PaceRange,
   PaceZoneKey,
   RacePrediction,
+  TrainingGuidanceMode,
   TrainingZones,
   TropicalAdjustment,
 } from "@/types/training";
@@ -157,6 +159,45 @@ export function getRpeFallbackZones(): TrainingZones {
 export interface ResolveZonesOptions {
   recentRace?: { distanceM: number; timeS: number };
   goal?: { distanceM: number; targetTimeS?: number };
+  hrMax?: number;
+  hrRest?: number;
+  easyPaceSecPerKm?: number;
+  guidanceMode?: TrainingGuidanceMode;
+}
+
+/**
+ * Pure Karvonen Heart Rate Reserve (HRR) 5-zone calculator for running.
+ * Keeps Zone 2 Easy strictly aerobic (60-72% HRR) so tropical runners do not
+ * turn Easy Runs into threshold efforts.
+ */
+export function computeHeartRateZones(options?: {
+  hrMax?: number;
+  hrRest?: number;
+}): {
+  hrMax: number;
+  hrRest: number;
+  zones: Record<PaceZoneKey, HeartRateRange>;
+} {
+  const hrMax = Math.round(Math.min(225, Math.max(130, options?.hrMax ?? 190)));
+  const rawRest = Math.round(
+    Math.min(110, Math.max(35, options?.hrRest ?? 58)),
+  );
+  const hrRest = Math.min(rawRest, hrMax - 40);
+  const reserve = hrMax - hrRest;
+
+  const hrr = (pct: number) => Math.round(hrRest + pct * reserve);
+
+  return {
+    hrMax,
+    hrRest,
+    zones: {
+      easy: { zoneNumber: 2, minBpm: hrr(0.6), maxBpm: hrr(0.72) },
+      marathon: { zoneNumber: 3, minBpm: hrr(0.73), maxBpm: hrr(0.81) },
+      threshold: { zoneNumber: 4, minBpm: hrr(0.82), maxBpm: hrr(0.89) },
+      interval: { zoneNumber: 5, minBpm: hrr(0.9), maxBpm: hrr(0.96) },
+      repetition: { zoneNumber: 5, minBpm: hrr(0.9), maxBpm: hrr(0.98) },
+    },
+  };
 }
 
 /**
@@ -164,29 +205,79 @@ export interface ResolveZonesOptions {
  * 1. Recent race/test VDOT
  * 2. Conservative target-time VDOT estimate (reduced 3% to avoid overtraining)
  * 3. RPE + Talk Test fallback
+ * Always attaches Karvonen Heart Rate zones and honors personal Easy Pace calibration
+ * when a runner's real Zone 2 pace is slower than theoretical VDOT easy pace.
  */
 export function resolveTrainingZones(
   options: ResolveZonesOptions,
 ): TrainingZones {
+  let base: TrainingZones;
   if (options.recentRace) {
     const vdot = calculateVdot(
       options.recentRace.distanceM,
       options.recentRace.timeS,
     );
-    return deriveTrainingZonesFromVdot(vdot, "vdot");
-  }
-
-  if (options.goal?.targetTimeS && options.goal.distanceM >= 800) {
+    base = deriveTrainingZonesFromVdot(vdot, "vdot");
+  } else if (options.goal?.targetTimeS && options.goal.distanceM >= 800) {
     const rawTargetVdot = calculateVdot(
       options.goal.distanceM,
       options.goal.targetTimeS,
     );
     // Conservative 3% buffer so an aspirational goal does not prescribe dangerous paces
     const conservativeVdot = Math.max(MIN_VDOT, rawTargetVdot * 0.97);
-    return deriveTrainingZonesFromVdot(conservativeVdot, "target_estimate");
+    base = deriveTrainingZonesFromVdot(conservativeVdot, "target_estimate");
+  } else {
+    base = getRpeFallbackZones();
   }
 
-  return getRpeFallbackZones();
+  const hrModel = computeHeartRateZones({
+    hrMax: options.hrMax,
+    hrRest: options.hrRest,
+  });
+
+  const calibratedZones: Record<PaceZoneKey, PaceRange> = {
+    easy: { ...base.zones.easy, targetHr: hrModel.zones.easy },
+    marathon: { ...base.zones.marathon, targetHr: hrModel.zones.marathon },
+    threshold: { ...base.zones.threshold, targetHr: hrModel.zones.threshold },
+    interval: { ...base.zones.interval, targetHr: hrModel.zones.interval },
+    repetition: {
+      ...base.zones.repetition,
+      targetHr: hrModel.zones.repetition,
+    },
+  };
+
+  let easyPaceCalibrated = false;
+  if (
+    typeof options.easyPaceSecPerKm === "number" &&
+    Number.isFinite(options.easyPaceSecPerKm) &&
+    options.easyPaceSecPerKm >= 210 &&
+    options.easyPaceSecPerKm <= 900
+  ) {
+    const targetEasy = Math.round(options.easyPaceSecPerKm);
+    // Honor a runner's real aerobic Zone 2 easy pace when slower than theoretical VDOT
+    if (targetEasy > calibratedZones.easy.fastSecPerKm) {
+      const safeFast = Math.max(
+        calibratedZones.marathon.slowSecPerKm + 15,
+        targetEasy - 15,
+      );
+      const safeSlow = Math.max(safeFast + 30, targetEasy + 30);
+      calibratedZones.easy = {
+        ...calibratedZones.easy,
+        fastSecPerKm: safeFast,
+        slowSecPerKm: safeSlow,
+      };
+      easyPaceCalibrated = true;
+    }
+  }
+
+  return {
+    ...base,
+    trainingMode: options.guidanceMode ?? "heart_rate",
+    hrMax: hrModel.hrMax,
+    hrRest: hrModel.hrRest,
+    easyPaceCalibrated,
+    zones: calibratedZones,
+  };
 }
 
 export interface RacePredictionOptions {

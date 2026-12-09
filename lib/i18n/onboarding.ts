@@ -98,7 +98,7 @@ export const ONBOARDING_COPY = {
     hasBenchmark: "Ada hasil lomba / time trial",
     noBenchmark: "Saya belum punya data",
     noBenchmarkNote:
-      "Tenang — rencana minggu awal akan memakai panduan RPE (skala usaha 1–10) & tes bicara yang aman di suhu tropis.",
+      "Tenang — rencana minggu awal akan memakai panduan Detak Jantung Zona 2 dan skala usaha 1–10 yang nyaman di suhu tropis.",
     benchmarkDistanceLabel: "Jarak lomba / tes",
     benchmarkTimeLabel: "Waktu tempuh",
     benchmarkDistances: [
@@ -187,24 +187,26 @@ export const ONBOARDING_COPY = {
       "Saya paham bahwa Cadenza adalah pelatih latihan lari, bukan layanan medis atau diagnosis kesehatan.",
   },
   summary: {
-    badge: "TERVALIDASI 12 ATURAN",
-    weeksUnit: "Minggu",
-    runsPerWeekUnit: "Sesi / minggu",
-    peakVolumeUnit: "Puncak km / minggu",
-    phaseBreakdownTitle: "Pembagian fase latihan",
+    badge: "Tervalidasi 12 Aturan Aman",
+    weeksUnit: "Durasi",
+    runsPerWeekUnit: "Frekuensi",
+    peakVolumeUnit: "Puncak Jarak",
+    phaseBreakdownTitle: "Tahapan Program Latihan",
     phaseLabels: {
-      base: "Base",
-      build: "Build",
-      peak: "Peak",
-      taper: "Taper",
+      base: "Adaptasi Dasar",
+      build: "Peningkatan",
+      peak: "Puncak Latihan",
+      taper: "Pemulihan Lomba",
     } as const,
-    zonesTitle: "Zona pace awal kamu",
+    zonesTitle: "Zona Latihan Kamu",
     zoneSourceLabels: {
-      vdot: "Dihitung dari hasil lomba/tes (VDOT)",
-      target_estimate: "Estimasi konservatif dari target waktu",
-      rpe_fallback: "Mode RPE + Talk Test (kalibrasi 2–3 minggu awal)",
+      vdot: "Dikalibrasi dari catatan lomba dan zona detak jantungmu",
+      target_estimate:
+        "Estimasi aman dari target waktu dan zona detak jantungmu",
+      rpe_fallback:
+        "Memakai panduan Detak Jantung dan tes bicara (otomatis disesuaikan dalam 2–3 minggu)",
     } as const,
-    warningsTitle: "Catatan penyesuaian otomatis",
+    warningsTitle: "Catatan penting untuk rencana ini",
     parqReminder:
       "Catatan PAR-Q: rencana ini memakai start yang hati-hati. Segera kurangi intensitas atau konsultasi tenaga kesehatan jika muncul keluhan.",
     submitCta: "Mulai rencana",

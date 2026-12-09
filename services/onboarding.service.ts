@@ -169,6 +169,8 @@ export async function persistOnboardingPlan({
       recent_race_distance_m: input.fitness.recentRace?.distanceM ?? null,
       recent_race_time_s: input.fitness.recentRace?.timeS ?? null,
       vdot: plan.zones.vdot,
+      hr_max: input.fitness.hrMax ?? plan.zones.hrMax ?? null,
+      hr_rest: input.fitness.hrRest ?? plan.zones.hrRest ?? null,
     });
 
   if (fitnessError) {

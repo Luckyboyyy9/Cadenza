@@ -3,6 +3,7 @@ import {
   adjustPaceForTropicalWeather,
   applyTropicalPaceAdjustment,
   calculateVdot,
+  computeHeartRateZones,
   deriveTrainingZonesFromVdot,
   formatPaceSecPerKm,
   getRpeFallbackZones,
@@ -148,6 +149,40 @@ describe("Prompt 1.1 — /lib/training/zones.ts", () => {
     it("formats pace cleanly with or without unit", () => {
       expect(formatPaceSecPerKm(315)).toBe("5:15");
       expect(formatPaceSecPerKm(305, { includeUnit: true })).toBe("5:05 /km");
+    });
+  });
+
+  describe("Heart Rate zones & personal easy pace calibration", () => {
+    it("computes Karvonen HR zones with Zone 2 aerobic easy bounds", () => {
+      const hr = computeHeartRateZones({ hrMax: 190, hrRest: 58 });
+      expect(hr.zones.easy).toEqual({
+        zoneNumber: 2,
+        minBpm: 137,
+        maxBpm: 153,
+      });
+      expect(hr.zones.marathon.zoneNumber).toBe(3);
+      expect(hr.zones.threshold.zoneNumber).toBe(4);
+      expect(hr.zones.interval.zoneNumber).toBe(5);
+    });
+
+    it("honors a runner's real 9:00/km easy pace instead of forcing faster VDOT easy pace", () => {
+      const res = resolveTrainingZones({
+        recentRace: { distanceM: 10_000, timeS: 3600 }, // 60:00 10K (~VDOT 32.5)
+        hrMax: 190,
+        hrRest: 58,
+        easyPaceSecPerKm: 540, // 9:00/km real easy pace
+        guidanceMode: "heart_rate",
+      });
+
+      expect(res.trainingMode).toBe("heart_rate");
+      expect(res.easyPaceCalibrated).toBe(true);
+      expect(res.zones.easy.fastSecPerKm).toBe(525); // 8:45/km
+      expect(res.zones.easy.slowSecPerKm).toBe(570); // 9:30/km
+      expect(res.zones.easy.targetHr).toEqual({
+        zoneNumber: 2,
+        minBpm: 137,
+        maxBpm: 153,
+      });
     });
   });
 });

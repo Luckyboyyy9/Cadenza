@@ -32,11 +32,21 @@ import { StepSchedule } from "./step-schedule";
 import { StepSummary } from "./step-summary";
 import "./onboarding.css";
 
+export interface OnboardingWatchDefaults {
+  syncedRunCount: number;
+  weeklyKm4w?: number;
+  longestRunKm?: number;
+  hrMax?: number;
+  hrRest?: number;
+  easyPaceSecPerKm?: number;
+}
+
 interface OnboardingWizardProps {
   todayIso: string;
   minRaceDateIso: string;
   defaultRaceDateIso: string;
   hasExistingPlan: boolean;
+  watchDefaults?: OnboardingWatchDefaults;
 }
 
 const TOTAL_STEPS = 5;
@@ -46,6 +56,7 @@ export function OnboardingWizard({
   minRaceDateIso,
   defaultRaceDateIso,
   hasExistingPlan,
+  watchDefaults,
 }: OnboardingWizardProps) {
   const [step, setStep] = React.useState(0);
   const [errorMessage, setErrorMessage] = React.useState("");
@@ -57,6 +68,18 @@ export function OnboardingWizard({
 
   const headingRef = React.useRef<HTMLHeadingElement>(null);
 
+  const initialWeeklyKm = watchDefaults?.weeklyKm4w ?? 25;
+  const initialLongestKm = Math.min(
+    initialWeeklyKm > 0 ? Math.max(initialWeeklyKm, 10) : 10,
+    watchDefaults?.longestRunKm ?? 10,
+  );
+  const initialPreset: OnboardingPayload["fitnessPreset"] =
+    initialWeeklyKm < 15
+      ? "beginner"
+      : initialWeeklyKm > 40
+        ? "advanced"
+        : "intermediate";
+
   const [formData, setFormData] = React.useState<OnboardingPayload>({
     distancePreset: "10k",
     customDistanceKm: 15,
@@ -65,12 +88,16 @@ export function OnboardingWizard({
     blockWeeks: 10,
     hasTargetTime: false,
     targetTimeS: undefined,
-    fitnessPreset: "intermediate",
-    weeklyKm4w: 25,
-    longestRunKm: 10,
+    fitnessPreset: initialPreset,
+    weeklyKm4w: initialWeeklyKm,
+    longestRunKm: initialLongestKm,
     hasRecentRace: false,
     recentRacePreset: "5k",
     recentRaceTimeS: undefined,
+    trainingGuidanceMode: "heart_rate",
+    hrMax: watchDefaults?.hrMax ?? 190,
+    hrRest: watchDefaults?.hrRest ?? 58,
+    easyPaceSecPerKm: watchDefaults?.easyPaceSecPerKm ?? 510,
     daysAvailable: [1, 3, 5, 0],
     longRunDay: 0,
     weekdayMaxMinutes: 60,
@@ -232,7 +259,7 @@ export function OnboardingWizard({
         </div>
 
         <div className="flex items-center gap-3">
-          <span className="font-mono text-xs font-semibold text-muted tabular-nums">
+          <span className="text-xs font-semibold text-muted tabular-nums">
             {ONBOARDING_COPY.header.stepLabel(step + 1, TOTAL_STEPS)}
           </span>
           {hasExistingPlan ? (
@@ -269,7 +296,7 @@ export function OnboardingWizard({
                   }`}
                 />
                 <span
-                  className={`block truncate font-mono text-[10px] font-bold tracking-wider uppercase ${
+                  className={`block truncate text-[11px] font-semibold ${
                     isCurrent ? "text-foreground" : "text-muted"
                   }`}
                 >
@@ -317,7 +344,11 @@ export function OnboardingWizard({
         ) : null}
 
         {step === 1 ? (
-          <StepFitness data={formData} onChange={patchData} />
+          <StepFitness
+            data={formData}
+            onChange={patchData}
+            syncedRunCount={watchDefaults?.syncedRunCount ?? 0}
+          />
         ) : null}
 
         {step === 2 ? (

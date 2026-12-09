@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import { createClient, getAuthenticatedUser } from "@/lib/db/server";
 import { redirect } from "next/navigation";

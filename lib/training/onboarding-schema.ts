@@ -64,6 +64,10 @@ export const onboardingFitnessSchema = z
     hasRecentRace: z.boolean(),
     recentRacePreset: z.enum(["3k", "5k", "10k", "21k"]),
     recentRaceTimeS: z.number().int().min(180).max(28_800).optional(),
+    trainingGuidanceMode: z.enum(["heart_rate", "pace"]).optional(),
+    hrMax: z.number().int().min(130).max(225).optional(),
+    hrRest: z.number().int().min(35).max(110).optional(),
+    easyPaceSecPerKm: z.number().int().min(210).max(900).optional(),
   })
   .superRefine((data, ctx) => {
     if (data.hasRecentRace && typeof data.recentRaceTimeS !== "number") {
@@ -222,6 +226,10 @@ export function toPlanInput(
               timeS: payload.recentRaceTimeS,
             }
           : undefined,
+      hrMax: payload.hrMax,
+      hrRest: payload.hrRest,
+      easyPaceSecPerKm: payload.easyPaceSecPerKm,
+      guidanceMode: payload.trainingGuidanceMode ?? "heart_rate",
     },
     availability: {
       daysAvailable: [...payload.daysAvailable].sort((a, b) => a - b),

@@ -377,8 +377,17 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
   const zones = resolveTrainingZones({
     recentRace: input.fitness.recentRace,
     goal: input.goal,
+    hrMax: input.fitness.hrMax,
+    hrRest: input.fitness.hrRest,
+    easyPaceSecPerKm: input.fitness.easyPaceSecPerKm,
+    guidanceMode: input.fitness.guidanceMode,
   });
   const warnings: string[] = [];
+  if (zones.trainingMode === "heart_rate" && zones.zones.easy.targetHr) {
+    warnings.push(
+      `Panduan utama lari santai memakai Detak Jantung Zona 2 (${zones.zones.easy.targetHr.minBpm}–${zones.zones.easy.targetHr.maxBpm} denyut/menit). Tidak masalah jika kecepatan melambat di cuaca panas agar napas dan jantung tetap tenang.`,
+    );
+  }
 
   const minRecommended = getMinimumRecommendedWeeks(
     input.goal.distanceM,

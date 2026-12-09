@@ -2,7 +2,10 @@ import { redirect } from "next/navigation";
 import { createClient, getAuthenticatedUser } from "@/lib/db/server";
 import { addDaysIso } from "@/lib/training/date";
 import { getTodayIsoInTimezone } from "@/services/onboarding.service";
-import { OnboardingWizard } from "@/components/onboarding/onboarding-wizard";
+import {
+  OnboardingWizard,
+  type OnboardingWatchDefaults,
+} from "@/components/onboarding/onboarding-wizard";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +17,12 @@ export default async function OnboardingPage() {
 
   const supabase = await createClient();
 
-  const [{ data: profile }, { data: existingPlan }] = await Promise.all([
+  const [
+    { data: profile },
+    { data: existingPlan },
+    { data: latestFitness },
+    { data: recentActivities },
+  ] = await Promise.all([
     supabase
       .from("profiles")
       .select("timezone")
@@ -27,11 +35,90 @@ export default async function OnboardingPage() {
       .eq("status", "active")
       .limit(1)
       .maybeSingle(),
+    supabase
+      .from("fitness_snapshots")
+      .select("hr_max, hr_rest")
+      .eq("user_id", user.id)
+      .order("captured_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from("activities")
+      .select("started_at, distance_m, moving_time_s, avg_hr")
+      .eq("user_id", user.id)
+      .order("started_at", { ascending: false })
+      .limit(30),
   ]);
 
   const todayIso = getTodayIsoInTimezone(profile?.timezone ?? "Asia/Jakarta");
   const minRaceDateIso = addDaysIso(todayIso, 14);
   const defaultRaceDateIso = addDaysIso(todayIso, 70);
+
+  let watchDefaults: OnboardingWatchDefaults | undefined;
+  const runs = recentActivities ?? [];
+  if (runs.length > 0) {
+    const cutoff28Iso = addDaysIso(todayIso, -28);
+    const recent28 = runs.filter(
+      (r) => r.started_at.slice(0, 10) >= cutoff28Iso,
+    );
+    const total28Km = recent28.reduce((sum, r) => sum + r.distance_m / 1000, 0);
+    const weeklyKm4w =
+      total28Km > 0
+        ? Math.min(100, Math.max(5, Math.round(total28Km / 4)))
+        : undefined;
+    const longestRunM = runs.reduce((max, r) => Math.max(max, r.distance_m), 0);
+    const longestRunKm =
+      longestRunM >= 1_000
+        ? Math.min(42, Math.max(2, Math.round(longestRunM / 1000)))
+        : undefined;
+
+    const validPaces = runs
+      .filter((r) => r.distance_m >= 1_000 && r.moving_time_s >= 180)
+      .map((r) => Math.round(r.moving_time_s / (r.distance_m / 1000)))
+      .filter((sec) => sec >= 240 && sec <= 780)
+      .sort((a, b) => a - b);
+
+    // Use 65th percentile pace (slower/more relaxed side of recent runs) as natural easy pace
+    const easyPaceRaw =
+      validPaces.length > 0
+        ? validPaces[
+            Math.min(
+              validPaces.length - 1,
+              Math.floor(validPaces.length * 0.65),
+            )
+          ]
+        : undefined;
+    const easyPaceSecPerKm =
+      typeof easyPaceRaw === "number"
+        ? Math.min(660, Math.max(300, Math.round(easyPaceRaw / 15) * 15))
+        : undefined;
+
+    const observedHrs = runs
+      .map((r) => r.avg_hr)
+      .filter(
+        (hr): hr is number => typeof hr === "number" && hr >= 110 && hr <= 215,
+      );
+    const estimatedHrMax =
+      latestFitness?.hr_max ??
+      (observedHrs.length > 0
+        ? Math.min(210, Math.max(178, Math.max(...observedHrs) + 18))
+        : undefined);
+
+    watchDefaults = {
+      syncedRunCount: runs.length,
+      weeklyKm4w,
+      longestRunKm,
+      hrMax: estimatedHrMax,
+      hrRest: latestFitness?.hr_rest ?? undefined,
+      easyPaceSecPerKm,
+    };
+  } else if (latestFitness?.hr_max || latestFitness?.hr_rest) {
+    watchDefaults = {
+      syncedRunCount: 0,
+      hrMax: latestFitness.hr_max ?? undefined,
+      hrRest: latestFitness.hr_rest ?? undefined,
+    };
+  }
 
   return (
     <OnboardingWizard
@@ -39,6 +126,7 @@ export default async function OnboardingPage() {
       minRaceDateIso={minRaceDateIso}
       defaultRaceDateIso={defaultRaceDateIso}
       hasExistingPlan={Boolean(existingPlan)}
+      watchDefaults={watchDefaults}
     />
   );
 }
