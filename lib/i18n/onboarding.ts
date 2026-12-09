@@ -189,7 +189,7 @@ export const ONBOARDING_COPY = {
   summary: {
     badge: "Tervalidasi 12 Aturan Aman",
     weeksUnit: "Durasi",
-    runsPerWeekUnit: "Frekuensi",
+    runsPerWeekUnit: "Per Minggu",
     peakVolumeUnit: "Puncak Jarak",
     phaseBreakdownTitle: "Tahapan Program Latihan",
     phaseLabels: {

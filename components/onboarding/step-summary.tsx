@@ -189,7 +189,7 @@ export function StepSummary({ summary }: StepSummaryProps) {
               <span className="text-xl font-bold sm:text-2xl">
                 {summary.runsPerWeek}
               </span>
-              <span className="text-xs text-muted">kali/minggu</span>
+              <span className="text-xs text-muted">kali</span>
             </p>
           </div>
 
@@ -316,7 +316,7 @@ export function StepSummary({ summary }: StepSummaryProps) {
             return (
               <div
                 key={row.key}
-                className="flex items-stretch justify-between gap-3 rounded-xl border border-border bg-surface-2/70 p-3.5"
+                className="flex flex-col gap-2.5 rounded-xl border border-border bg-surface-2/70 p-3.5 sm:flex-row sm:items-stretch sm:justify-between sm:gap-3"
               >
                 <div className="flex min-w-0 items-stretch gap-3">
                   <span
@@ -342,13 +342,13 @@ export function StepSummary({ summary }: StepSummaryProps) {
                   </div>
                 </div>
 
-                <div className="flex shrink-0 flex-col justify-center text-right tabular-nums">
+                <div className="flex shrink-0 flex-row items-baseline justify-between gap-2 border-t border-border/60 pt-2 pl-4 tabular-nums sm:flex-col sm:items-end sm:justify-center sm:border-t-0 sm:pt-0 sm:pl-0 sm:text-right">
                   {isHeartRateMode && hrLabel ? (
                     <>
                       <span className="text-sm font-bold whitespace-nowrap text-foreground">
                         {hrLabel}
                       </span>
-                      <span className="mt-0.5 text-[11px] whitespace-nowrap text-muted">
+                      <span className="text-[11px] whitespace-nowrap text-muted sm:mt-0.5">
                         Acuan {paceLabel}
                       </span>
                     </>
@@ -358,7 +358,7 @@ export function StepSummary({ summary }: StepSummaryProps) {
                         {paceLabel}
                       </span>
                       {hrLabel ? (
-                        <span className="mt-0.5 text-[11px] whitespace-nowrap text-muted">
+                        <span className="text-[11px] whitespace-nowrap text-muted sm:mt-0.5">
                           {hrLabel}
                         </span>
                       ) : null}
