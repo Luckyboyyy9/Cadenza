@@ -4,6 +4,8 @@ import { ArrowRight, Calendar } from "lucide-react";
 import { createClient, getAuthenticatedUser } from "@/lib/db/server";
 import { TRAINING_UI_COPY } from "@/lib/i18n/training-ui";
 import { fetchActivePlanBundle } from "@/services/plan-view.service";
+import { AppShell } from "@/components/pwa/app-shell";
+import { PlanOfflineSync } from "@/components/pwa/plan-offline-sync";
 import { AppHeader } from "@/components/ui/app-header";
 import { BentoCard } from "@/components/ui/bento-card";
 import { BottomNav } from "@/components/ui/bottom-nav";
@@ -22,7 +24,7 @@ export default async function PlanPage() {
   const bundle = await fetchActivePlanBundle(supabase, user.id);
 
   return (
-    <main className="mx-auto min-h-dvh w-full max-w-2xl px-4 pt-5 pb-32">
+    <AppShell>
       <AppHeader
         title={TRAINING_UI_COPY.plan.pageTitle}
         subtitle={
@@ -33,13 +35,23 @@ export default async function PlanPage() {
       />
 
       {bundle ? (
-        <PlanCalendar
-          todayIso={bundle.todayIso}
-          weeks={bundle.weeks}
-          sessions={bundle.sessions}
-          logs={bundle.logs}
-          raceDate={bundle.goal?.raceDate ?? null}
-        />
+        <>
+          <PlanOfflineSync
+            userId={user.id}
+            todayIso={bundle.todayIso}
+            raceDate={bundle.goal?.raceDate ?? null}
+            weeks={bundle.weeks}
+            sessions={bundle.sessions}
+            logs={bundle.logs}
+          />
+          <PlanCalendar
+            todayIso={bundle.todayIso}
+            weeks={bundle.weeks}
+            sessions={bundle.sessions}
+            logs={bundle.logs}
+            raceDate={bundle.goal?.raceDate ?? null}
+          />
+        </>
       ) : (
         <BentoCard variant="accent" className="space-y-4">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-volt text-ink ring-1 ring-ink/15">
@@ -63,6 +75,6 @@ export default async function PlanPage() {
       )}
 
       <BottomNav activePath="/plan" />
-    </main>
+    </AppShell>
   );
 }

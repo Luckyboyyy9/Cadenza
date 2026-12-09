@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { createClient, getAuthenticatedUser } from "@/lib/db/server";
 import { fetchSessionDetailBundle } from "@/services/plan-view.service";
+import { AppShell } from "@/components/pwa/app-shell";
 import { AppHeader } from "@/components/ui/app-header";
 import { BottomNav } from "@/components/ui/bottom-nav";
 import { SessionDetailView } from "@/components/training/session-detail-view";
@@ -24,10 +25,14 @@ export default async function SessionDetailPage(props: {
   }
 
   return (
-    <main className="mx-auto min-h-dvh w-full max-w-2xl px-4 pt-5 pb-32">
+    <AppShell>
       <AppHeader title="Detail Sesi" />
-      <SessionDetailView bundle={bundle} />
+      <SessionDetailView
+        key={`${bundle.session.id}-${bundle.session.status}-${bundle.logs.length}`}
+        userId={user.id}
+        bundle={bundle}
+      />
       <BottomNav activePath="/plan" />
-    </main>
+    </AppShell>
   );
 }

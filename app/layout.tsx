@@ -1,5 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Unbounded, Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
+import { PWA_THEME_COLOR } from "@/lib/pwa/constants";
+import { PwaProvider } from "@/components/pwa/pwa-provider";
 import "./globals.css";
 
 const unbounded = Unbounded({
@@ -24,8 +26,34 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Cadenza",
-  description: "AI Running Coach PWA",
+  applicationName: "Cadenza",
+  title: "Cadenza — Pelatih Lari Pribadi",
+  description:
+    "Pelatih lari adaptif berbahasa Indonesia dengan jadwal aman dan dukungan PWA offline.",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Cadenza",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      {
+        url: "/icons/apple-touch-icon.png",
+        sizes: "180x180",
+        type: "image/png",
+      },
+    ],
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: PWA_THEME_COLOR,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -55,7 +83,7 @@ export default function RootLayout({
         />
       </head>
       <body className="bg-background font-sans text-foreground antialiased transition-colors duration-300 selection:bg-primary selection:text-ink">
-        {children}
+        <PwaProvider>{children}</PwaProvider>
       </body>
     </html>
   );

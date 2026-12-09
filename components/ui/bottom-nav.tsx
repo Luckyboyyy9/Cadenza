@@ -1,8 +1,12 @@
+"use client";
+
 import * as React from "react";
 import Link from "next/link";
 import { Home, Calendar, Activity, User } from "lucide-react";
+import { usePwa } from "@/components/pwa/pwa-provider";
 
 export function BottomNav({ activePath = "/today" }: { activePath?: string }) {
+  const { resolvedShell } = usePwa();
   const items = [
     { label: "Hari Ini", path: "/today", icon: Home },
     { label: "Rencana", path: "/plan", icon: Calendar },
@@ -12,7 +16,9 @@ export function BottomNav({ activePath = "/today" }: { activePath?: string }) {
 
   return (
     <nav
-      className="fixed right-0 bottom-0 left-0 z-50 border-t border-border bg-surface/92 pb-[env(safe-area-inset-bottom,16px)] backdrop-blur-md"
+      className={`fixed right-0 bottom-0 left-0 z-50 border-t border-border bg-surface/92 pb-[env(safe-area-inset-bottom,16px)] backdrop-blur-md ${
+        resolvedShell === "web" ? "md:hidden" : ""
+      }`}
       aria-label="Navigasi Utama"
     >
       <div className="mx-auto grid h-16 max-w-xl grid-cols-4 items-center gap-1 px-3">

@@ -30,6 +30,9 @@ import {
   TRAINING_UI_COPY,
 } from "@/lib/i18n/training-ui";
 import { getDayOfWeekIso } from "@/lib/training/date";
+import { PWA_UI_COPY } from "@/lib/i18n/pwa";
+import { enqueueOfflineMutation } from "@/lib/pwa/offline-db";
+import { usePwa } from "@/components/pwa/pwa-provider";
 import type { SessionDetailBundle } from "@/services/plan-view.service";
 import type { FeelingRating } from "@/types/training";
 import {
@@ -48,13 +51,20 @@ import { IntensityBar } from "./intensity-bar";
 import { StepList } from "./step-list";
 
 interface SessionDetailViewProps {
+  userId: string;
   bundle: SessionDetailBundle;
 }
 
-export function SessionDetailView({ bundle }: SessionDetailViewProps) {
+export function SessionDetailView({ userId, bundle }: SessionDetailViewProps) {
   const router = useRouter();
+  const { isOnline } = usePwa();
   const copy = TRAINING_UI_COPY.detail;
   const { session, week, plan, swapCandidates, logs, matchedActivity } = bundle;
+
+  const [optimisticStatus, setOptimisticStatus] = React.useState(
+    session.status,
+  );
+  const [optimisticLogs, setOptimisticLogs] = React.useState(logs);
 
   const [isBusy, setIsBusy] = React.useState(false);
   const [errorBanner, setErrorBanner] = React.useState("");
@@ -90,24 +100,77 @@ export function SessionDetailView({ bundle }: SessionDetailViewProps) {
 
   const dow = getDayOfWeekIso(session.date);
   const dateLabel = `${getShortDayLabelId(dow)}, ${formatIsoDateShortId(session.date)}`;
-  const isCompleted = session.status === "completed";
+  const isCompleted = optimisticStatus === "completed";
   const isRace = session.type === "race";
+
+  const enqueueQuickCompleteOffline = async () => {
+    await enqueueOfflineMutation({
+      id: `qc-${session.id}-${Date.now()}`,
+      userId,
+      type: "quick_complete",
+      sessionId: session.id,
+      clientUpdatedAt: new Date().toISOString(),
+    });
+    setOptimisticStatus("completed");
+    toast.success(PWA_UI_COPY.sessionOffline.queuedComplete);
+  };
 
   const handleQuickComplete = async () => {
     if (isBusy) return;
     setErrorBanner("");
     setIsBusy(true);
     try {
+      if (!isOnline) {
+        await enqueueQuickCompleteOffline();
+        return;
+      }
       const res = await quickCompleteAction(session.id);
       if (!res.ok) {
         setErrorBanner(res.error);
         return;
       }
+      setOptimisticStatus("completed");
       toast.success(res.message);
       router.refresh();
+    } catch {
+      await enqueueQuickCompleteOffline();
     } finally {
       setIsBusy(false);
     }
+  };
+
+  const enqueueManualLogOffline = async () => {
+    const nowIso = new Date().toISOString();
+    await enqueueOfflineMutation({
+      id: `log-${session.id}-${Date.now()}`,
+      userId,
+      type: "manual_log",
+      sessionId: session.id,
+      payload: {
+        actualDistanceKm,
+        actualDurationMin,
+        rpe,
+        feeling,
+        notes,
+      },
+      clientUpdatedAt: nowIso,
+    });
+    setOptimisticStatus("completed");
+    setOptimisticLogs((prev) => [
+      {
+        id: `offline-${Date.now()}`,
+        actualDistanceM: Math.round(actualDistanceKm * 1000),
+        actualDurationS: Math.round(actualDurationMin * 60),
+        rpe,
+        feeling,
+        notes: notes || null,
+        source: "offline_queue",
+        createdAt: nowIso,
+      },
+      ...prev,
+    ]);
+    setLogOpen(false);
+    toast.success(PWA_UI_COPY.sessionOffline.queuedManualLog);
   };
 
   const handleManualLogSubmit = async (e: React.FormEvent) => {
@@ -116,6 +179,10 @@ export function SessionDetailView({ bundle }: SessionDetailViewProps) {
     setErrorBanner("");
     setIsBusy(true);
     try {
+      if (!isOnline) {
+        await enqueueManualLogOffline();
+        return;
+      }
       const res = await logSessionManualAction(session.id, {
         actualDistanceKm,
         actualDurationMin,
@@ -127,9 +194,12 @@ export function SessionDetailView({ bundle }: SessionDetailViewProps) {
         setErrorBanner(res.error);
         return;
       }
+      setOptimisticStatus("completed");
       setLogOpen(false);
       toast.success(res.message);
       router.refresh();
+    } catch {
+      await enqueueManualLogOffline();
     } finally {
       setIsBusy(false);
     }
@@ -138,6 +208,11 @@ export function SessionDetailView({ bundle }: SessionDetailViewProps) {
   const handleMoveSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isBusy) return;
+    if (!isOnline) {
+      setErrorBanner(PWA_UI_COPY.sessionOffline.moveRequiresOnline);
+      setMoveOpen(false);
+      return;
+    }
     setErrorBanner("");
     setIsBusy(true);
     try {
@@ -157,6 +232,11 @@ export function SessionDetailView({ bundle }: SessionDetailViewProps) {
 
   const handleSwapSubmit = async () => {
     if (isBusy || !swapTargetId) return;
+    if (!isOnline) {
+      setErrorBanner(PWA_UI_COPY.sessionOffline.moveRequiresOnline);
+      setSwapOpen(false);
+      return;
+    }
     setErrorBanner("");
     setIsBusy(true);
     try {
@@ -174,20 +254,40 @@ export function SessionDetailView({ bundle }: SessionDetailViewProps) {
     }
   };
 
+  const enqueueSkipOffline = async () => {
+    await enqueueOfflineMutation({
+      id: `skip-${session.id}-${Date.now()}`,
+      userId,
+      type: "skip_session",
+      sessionId: session.id,
+      clientUpdatedAt: new Date().toISOString(),
+    });
+    setOptimisticStatus("skipped");
+    setSkipOpen(false);
+    toast.success(PWA_UI_COPY.sessionOffline.queuedSkip);
+  };
+
   const handleSkipConfirm = async () => {
     if (isBusy) return;
     setErrorBanner("");
     setIsBusy(true);
     try {
+      if (!isOnline) {
+        await enqueueSkipOffline();
+        return;
+      }
       const res = await skipSessionAction(session.id);
       if (!res.ok) {
         setErrorBanner(res.error);
         setSkipOpen(false);
         return;
       }
+      setOptimisticStatus("skipped");
       setSkipOpen(false);
       toast.success(res.message);
       router.refresh();
+    } catch {
+      await enqueueSkipOffline();
     } finally {
       setIsBusy(false);
     }
@@ -216,12 +316,12 @@ export function SessionDetailView({ bundle }: SessionDetailViewProps) {
             className={`rounded-lg px-2.5 py-1 font-mono text-xs font-bold ${
               isCompleted
                 ? "bg-zone-easy text-ink"
-                : session.status === "skipped"
+                : optimisticStatus === "skipped"
                   ? "bg-surface-3 text-muted"
                   : "bg-surface-2 text-foreground"
             }`}
           >
-            {SESSION_STATUS_LABELS[session.status]}
+            {SESSION_STATUS_LABELS[optimisticStatus]}
           </span>
         </div>
       </div>
@@ -357,13 +457,13 @@ export function SessionDetailView({ bundle }: SessionDetailViewProps) {
       )}
 
       {/* Recorded logs */}
-      {logs.length > 0 ? (
+      {optimisticLogs.length > 0 ? (
         <BentoCard className="space-y-2.5">
           <h3 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
             Catatan Tersimpan
           </h3>
           <ul className="space-y-2">
-            {logs.map((log) => (
+            {optimisticLogs.map((log) => (
               <li
                 key={log.id}
                 className="rounded-xl border border-border bg-surface-2 p-3 text-xs"
@@ -457,7 +557,7 @@ export function SessionDetailView({ bundle }: SessionDetailViewProps) {
             type="button"
             variant="ghost"
             size="sm"
-            disabled={isBusy || session.status === "skipped"}
+            disabled={isBusy || optimisticStatus === "skipped"}
             onClick={() => setSkipOpen(true)}
             className="gap-1 border border-border bg-surface"
           >
