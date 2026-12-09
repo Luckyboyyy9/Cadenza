@@ -59,11 +59,11 @@ export function TodayBento({
     <div className="space-y-3.5">
       <Toaster />
 
-      {/* Top row: SessionHero (2x2 on >= sm) + Streak & Cadenza Level */}
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+      {/* Top row: SessionHero (7 cols) + Streak & Konsistensi (5 cols) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <BentoCard
           variant={isRestDay ? "default" : "accent"}
-          className="flex flex-col justify-between gap-4 sm:col-span-2"
+          className="flex flex-col justify-between gap-4 lg:col-span-7"
         >
           {isRestDay ? (
             <>
@@ -205,7 +205,7 @@ export function TodayBento({
         </BentoCard>
 
         {/* Right column: Streak & Konsistensi */}
-        <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-1">
+        <div className="grid grid-cols-2 gap-4 lg:col-span-5 lg:grid-cols-1">
           <BentoCard className="flex flex-col justify-between gap-2">
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-[11px] font-bold tracking-wider text-muted uppercase">
@@ -286,9 +286,9 @@ export function TodayBento({
         </p>
       </BentoCard>
 
-      {/* Bottom Bento: WeekStrip + Weekly ProgressRing */}
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-        <BentoCard className="space-y-3 sm:col-span-2">
+      {/* Bottom Bento: WeekStrip (8 cols) + Weekly ProgressRing (4 cols) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <BentoCard className="space-y-3 lg:col-span-8">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
               {copy.weekStripTitle}
@@ -303,7 +303,7 @@ export function TodayBento({
           <WeekStrip days={dashboard.weekStrip} />
         </BentoCard>
 
-        <BentoCard className="flex items-center justify-between gap-4 sm:flex-col sm:items-start">
+        <BentoCard className="flex items-center justify-between gap-4 sm:flex-col sm:items-start lg:col-span-4">
           <div>
             <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
               {copy.weekVolumeTitle}

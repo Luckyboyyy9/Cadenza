@@ -62,7 +62,7 @@ Prinsip utama:
 - **Gerak & Motion:** Transisi cepat `150–300ms`, animasi gerakan latihan SVG 60fps menghormati `prefers-reduced-motion` dan memiliki tombol Jeda/Putar.
 - **Tanpa Emoji:** Seluruh ikon memakai `lucide-react`.
 - **Tanpa Sistem Level/XP:** Digantikan metrik Konsistensi Sesi, Efisiensi Aerobik, dan Kurva Beban Banister (CTL/ATL/TSB).
-- **Aset Gerakan:** Animasi biomekanik SVG studio ([exercise-motion-svg.tsx](components/exercises/exercise-motion-svg.tsx)) sebagai panduan default dengan opsi foto referensi (`public/exercises/` dari `yuhonas/free-exercise-db`) di Detail Sheet.
+- **Aset Gerakan:** Demonstrasi atlet manusia berurutan posisi awal ↔ posisi puncak (`public/exercises/` dengan transisi halus di [exercise-illustration.tsx](components/exercises/exercise-illustration.tsx), tanpa stickman).
 - **PWA Theme:** `#0A0B0F` (`lib/pwa/constants.ts`).
 
 ---

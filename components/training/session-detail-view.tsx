@@ -378,334 +378,354 @@ export function SessionDetailView({
         </div>
       ) : null}
 
-      {/* Main Session Hero Card */}
-      <BentoCard variant="accent" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <StickerChip variant={SESSION_TYPE_ZONE_VARIANT[session.type]}>
-            {SESSION_TYPE_LABELS[session.type]}
-          </StickerChip>
-          <span className="font-mono text-xs font-semibold text-muted tabular-nums">
-            {dateLabel}
-            {session.movedFrom
-              ? ` (dari ${formatIsoDateShortId(session.movedFrom)})`
-              : ""}
-          </span>
-        </div>
-
-        <div>
-          <h2 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            {session.title}
-          </h2>
-          <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 font-mono tabular-nums">
-            {session.plannedDistanceM && session.plannedDistanceM > 0 ? (
-              <span className="font-display text-3xl font-bold text-foreground">
-                {formatMetersAsKmId(session.plannedDistanceM)}
+      {/* 2-Column Executive Layout on Desktop */}
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
+        <div className="space-y-4 lg:col-span-7">
+          {/* Main Session Hero Card */}
+          <BentoCard variant="accent" className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <StickerChip variant={SESSION_TYPE_ZONE_VARIANT[session.type]}>
+                {SESSION_TYPE_LABELS[session.type]}
+              </StickerChip>
+              <span className="font-mono text-xs font-semibold text-muted tabular-nums">
+                {dateLabel}
+                {session.movedFrom
+                  ? ` (dari ${formatIsoDateShortId(session.movedFrom)})`
+                  : ""}
               </span>
-            ) : null}
-            {session.plannedDurationS && session.plannedDurationS > 0 ? (
-              <span className="text-sm font-semibold text-muted">
-                {formatDurationMinutesId(session.plannedDurationS)}
-              </span>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-border bg-surface-2 p-3">
-          <div>
-            <span className="block font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
-              {copy.paceTargetLabel}
-            </span>
-            <span className="mt-0.5 block font-mono text-sm font-bold text-foreground tabular-nums">
-              {formatPaceWindowId(
-                session.targetPaceLowS,
-                session.targetPaceHighS,
-              )}
-            </span>
-          </div>
-          <div>
-            <span className="block font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
-              {copy.rpeTargetLabel}
-            </span>
-            <span className="mt-0.5 block font-mono text-sm font-bold text-foreground tabular-nums">
-              {session.targetRpe ? `${session.targetRpe}/10` : "Fleksibel"}
-            </span>
-          </div>
-        </div>
-
-        {session.type !== "rest" ? (
-          <div className="space-y-1.5">
-            <span className="block font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
-              {copy.intensityTitle}
-            </span>
-            <IntensityBar
-              sessionType={session.type}
-              structure={session.structure}
-            />
-          </div>
-        ) : null}
-
-        {session.purpose ? (
-          <div className="rounded-xl border border-border bg-surface-2 p-3.5">
-            <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
-              {copy.whyTitle}
-            </p>
-            <p className="mt-1 text-sm leading-relaxed text-foreground">
-              {session.purpose}
-            </p>
-          </div>
-        ) : null}
-      </BentoCard>
-
-      {/* Structured workout steps */}
-      {session.structure.length > 0 ? (
-        <BentoCard className="space-y-3">
-          <h3 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
-            {copy.stepsTitle}
-          </h3>
-          <StepList steps={session.structure} />
-        </BentoCard>
-      ) : null}
-
-      {/* Export structured workout (.FIT / .ZWO) + Push to Garmin/COROS via Intervals.icu */}
-      {isRunSession ? (
-        <BentoCard className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Watch className="h-4 w-4 text-secondary" aria-hidden="true" />
-              <h3 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
-                Ekspor Workout ke Jam Tangan
-              </h3>
             </div>
-            <span className="font-mono text-[11px] text-muted">
-              Garmin · COROS · Intervals
-            </span>
-          </div>
 
-          <div className="flex flex-wrap gap-2">
-            <a
-              href={`/api/sessions/${session.id}/workout?format=fit`}
-              download
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3.5 py-2 font-sans text-xs font-semibold text-foreground hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-            >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Unduh .FIT</span>
-            </a>
-            <a
-              href={`/api/sessions/${session.id}/workout?format=zwo`}
-              download
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3.5 py-2 font-sans text-xs font-semibold text-foreground hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-            >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Unduh .ZWO</span>
-            </a>
+            <div>
+              <h2 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                {session.title}
+              </h2>
+              <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 font-mono tabular-nums">
+                {session.plannedDistanceM && session.plannedDistanceM > 0 ? (
+                  <span className="font-display text-3xl font-bold text-foreground">
+                    {formatMetersAsKmId(session.plannedDistanceM)}
+                  </span>
+                ) : null}
+                {session.plannedDurationS && session.plannedDurationS > 0 ? (
+                  <span className="text-sm font-semibold text-muted">
+                    {formatDurationMinutesId(session.plannedDurationS)}
+                  </span>
+                ) : null}
+              </div>
+            </div>
 
-            {intervalsConnected ? (
+            <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-border bg-surface-2 p-3">
+              <div>
+                <span className="block font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                  {copy.paceTargetLabel}
+                </span>
+                <span className="mt-0.5 block font-mono text-sm font-bold text-foreground tabular-nums">
+                  {formatPaceWindowId(
+                    session.targetPaceLowS,
+                    session.targetPaceHighS,
+                  )}
+                </span>
+              </div>
+              <div>
+                <span className="block font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                  {copy.rpeTargetLabel}
+                </span>
+                <span className="mt-0.5 block font-mono text-sm font-bold text-foreground tabular-nums">
+                  {session.targetRpe ? `${session.targetRpe}/10` : "Fleksibel"}
+                </span>
+              </div>
+            </div>
+
+            {session.type !== "rest" ? (
+              <div className="space-y-1.5">
+                <span className="block font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                  {copy.intensityTitle}
+                </span>
+                <IntensityBar
+                  sessionType={session.type}
+                  structure={session.structure}
+                />
+              </div>
+            ) : null}
+
+            {session.purpose ? (
+              <div className="rounded-xl border border-border bg-surface-2 p-3.5">
+                <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                  {copy.whyTitle}
+                </p>
+                <p className="mt-1 text-sm leading-relaxed text-foreground">
+                  {session.purpose}
+                </p>
+              </div>
+            ) : null}
+          </BentoCard>
+
+          {/* Structured workout steps */}
+          {session.structure.length > 0 ? (
+            <BentoCard className="space-y-3">
+              <h3 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+                {copy.stepsTitle}
+              </h3>
+              <StepList steps={session.structure} />
+            </BentoCard>
+          ) : null}
+
+          {/* Export structured workout (.FIT / .ZWO) + Push to Garmin/COROS via Intervals.icu */}
+          {isRunSession ? (
+            <BentoCard className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Watch
+                    className="h-4 w-4 text-secondary"
+                    aria-hidden="true"
+                  />
+                  <h3 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+                    Ekspor Workout ke Jam Tangan
+                  </h3>
+                </div>
+                <span className="font-mono text-[11px] text-muted">
+                  Garmin · COROS · Intervals
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href={`/api/sessions/${session.id}/workout?format=fit`}
+                  download
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3.5 py-2 font-sans text-xs font-semibold text-foreground hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Unduh .FIT</span>
+                </a>
+                <a
+                  href={`/api/sessions/${session.id}/workout?format=zwo`}
+                  download
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3.5 py-2 font-sans text-xs font-semibold text-foreground hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Unduh .ZWO</span>
+                </a>
+
+                {intervalsConnected ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={pushingWatch}
+                    onClick={handlePushToIntervals}
+                    className="min-h-[44px] gap-1.5"
+                  >
+                    {pushingWatch ? (
+                      <Loader2
+                        className="h-3.5 w-3.5 animate-spin"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>Kirim ke Jam (Intervals)</span>
+                  </Button>
+                ) : (
+                  <Link
+                    href="/profile"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border px-3 py-2 font-sans text-xs font-semibold text-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                  >
+                    <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Hubungkan Intervals.icu di Profil</span>
+                  </Link>
+                )}
+              </div>
+            </BentoCard>
+          ) : null}
+
+          {/* Tropical Heat & Humidity Pace Calculator */}
+          {isRunSession &&
+          session.targetPaceLowS !== null &&
+          session.targetPaceHighS !== null ? (
+            <TropicalPaceCalculator
+              fastSecPerKm={session.targetPaceLowS}
+              slowSecPerKm={session.targetPaceHighS}
+              targetRpe={session.targetRpe}
+            />
+          ) : null}
+
+          {/* Phase 5.2 Coach Explanation (Firewall-protected LLM / Template + DB cache) */}
+          <CoachExplainCard
+            sessionId={session.id}
+            initialPurpose={session.purpose}
+            initialCoachNote={session.coachNote ?? null}
+            initialTips={session.tips ?? []}
+          />
+
+          {/* Phase 5.1 Runner Strength & Mobility Exercise Library */}
+          <SessionExercisesSection bundle={bundle.exercisesBundle} />
+        </div>
+
+        <div className="space-y-4 lg:col-span-5">
+          {/* Matched Watch / Strava Activity OR Phase 4 Watch Sync notice */}
+          {matchedActivity ? (
+            <BentoCard variant="inset" className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-foreground uppercase">
+                  <Watch
+                    className="h-4 w-4 text-secondary"
+                    aria-hidden="true"
+                  />
+                  Sinkronisasi{" "}
+                  {INTEGRATIONS_UI_COPY.providerLabels[
+                    matchedActivity.provider
+                  ] ?? matchedActivity.provider}
+                </span>
+                <span className="font-mono text-xs text-muted tabular-nums">
+                  {formatMetersAsKmId(matchedActivity.distanceM)} ·{" "}
+                  {formatDurationMinutesId(matchedActivity.movingTimeS)}
+                </span>
+              </div>
+              {matchedActivity.avgHr ? (
+                <p className="font-mono text-xs text-muted tabular-nums">
+                  HR rata-rata {matchedActivity.avgHr} bpm
+                </p>
+              ) : null}
+            </BentoCard>
+          ) : (
+            <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 items-start gap-2.5 sm:flex-1">
+                <Watch
+                  className="mt-0.5 h-4 w-4 shrink-0 text-secondary"
+                  aria-hidden="true"
+                />
+                <p className="leading-relaxed">{copy.watchSyncNote}</p>
+              </div>
               <Button
                 type="button"
                 variant="secondary"
                 size="sm"
-                disabled={pushingWatch}
-                onClick={handlePushToIntervals}
-                className="min-h-[44px] gap-1.5"
+                onClick={() => setImportOpen(true)}
+                className="w-full shrink-0 sm:w-auto"
               >
-                {pushingWatch ? (
-                  <Loader2
-                    className="h-3.5 w-3.5 animate-spin"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-                <span>Kirim ke Jam (Intervals)</span>
+                Impor .FIT/.GPX/.TCX
               </Button>
-            ) : (
-              <Link
-                href="/profile"
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border px-3 py-2 font-sans text-xs font-semibold text-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-              >
-                <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Hubungkan Intervals.icu di Profil</span>
-              </Link>
-            )}
-          </div>
-        </BentoCard>
-      ) : null}
-
-      {/* Tropical Heat & Humidity Pace Calculator */}
-      {isRunSession &&
-      session.targetPaceLowS !== null &&
-      session.targetPaceHighS !== null ? (
-        <TropicalPaceCalculator
-          fastSecPerKm={session.targetPaceLowS}
-          slowSecPerKm={session.targetPaceHighS}
-          targetRpe={session.targetRpe}
-        />
-      ) : null}
-
-      {/* Phase 5.2 Coach Explanation (Firewall-protected LLM / Template + DB cache) */}
-      <CoachExplainCard
-        sessionId={session.id}
-        initialPurpose={session.purpose}
-        initialCoachNote={session.coachNote ?? null}
-        initialTips={session.tips ?? []}
-      />
-
-      {/* Phase 5.1 Runner Strength & Mobility Exercise Library */}
-      <SessionExercisesSection bundle={bundle.exercisesBundle} />
-
-      {/* Matched Watch / Strava Activity OR Phase 4 Watch Sync notice */}
-      {matchedActivity ? (
-        <BentoCard variant="inset" className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-foreground uppercase">
-              <Watch className="h-4 w-4 text-secondary" aria-hidden="true" />
-              Sinkronisasi{" "}
-              {INTEGRATIONS_UI_COPY.providerLabels[matchedActivity.provider] ??
-                matchedActivity.provider}
-            </span>
-            <span className="font-mono text-xs text-muted tabular-nums">
-              {formatMetersAsKmId(matchedActivity.distanceM)} ·{" "}
-              {formatDurationMinutesId(matchedActivity.movingTimeS)}
-            </span>
-          </div>
-          {matchedActivity.avgHr ? (
-            <p className="font-mono text-xs text-muted tabular-nums">
-              HR rata-rata {matchedActivity.avgHr} bpm
-            </p>
-          ) : null}
-        </BentoCard>
-      ) : (
-        <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-start gap-2.5 sm:flex-1">
-            <Watch
-              className="mt-0.5 h-4 w-4 shrink-0 text-secondary"
-              aria-hidden="true"
-            />
-            <p className="leading-relaxed">{copy.watchSyncNote}</p>
-          </div>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => setImportOpen(true)}
-            className="w-full shrink-0 sm:w-auto"
-          >
-            Impor .FIT/.GPX/.TCX
-          </Button>
-          <ActivityImportSheet open={importOpen} onOpenChange={setImportOpen} />
-        </div>
-      )}
-
-      {/* Recorded logs */}
-      {optimisticLogs.length > 0 ? (
-        <BentoCard className="space-y-2.5">
-          <h3 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
-            Catatan Tersimpan
-          </h3>
-          <ul className="space-y-2">
-            {optimisticLogs.map((log) => (
-              <li
-                key={log.id}
-                className="rounded-xl border border-border bg-surface-2 p-3 text-xs"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 font-mono font-semibold text-foreground tabular-nums">
-                  <span>
-                    {log.actualDistanceM !== null
-                      ? formatMetersAsKmId(log.actualDistanceM)
-                      : "0 km"}{" "}
-                    ·{" "}
-                    {log.actualDurationS !== null
-                      ? formatDurationMinutesId(log.actualDurationS)
-                      : "0 mnt"}
-                  </span>
-                  <span>
-                    {log.rpe ? `RPE ${log.rpe}/10` : ""}
-                    {log.feeling
-                      ? ` · ${
-                          FEELING_OPTIONS.find((f) => f.value === log.feeling)
-                            ?.label ?? log.feeling
-                        }`
-                      : ""}
-                  </span>
-                </div>
-                {log.notes ? (
-                  <p className="mt-1.5 text-muted">{log.notes}</p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </BentoCard>
-      ) : null}
-
-      {/* Primary completion & manual log CTAs */}
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        <Button
-          type="button"
-          variant={isCompleted ? "secondary" : "primary"}
-          size="lg"
-          disabled={isBusy || isCompleted}
-          onClick={handleQuickComplete}
-          className="gap-2"
-        >
-          {isBusy ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          ) : (
-            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              <ActivityImportSheet
+                open={importOpen}
+                onOpenChange={setImportOpen}
+              />
+            </div>
           )}
-          <span>{isCompleted ? copy.alreadyCompleted : copy.markComplete}</span>
-        </Button>
 
-        <Button
-          type="button"
-          variant="secondary"
-          size="lg"
-          disabled={isBusy}
-          onClick={() => setLogOpen(true)}
-          className="gap-2"
-        >
-          <ClipboardEdit className="h-4 w-4" aria-hidden="true" />
-          <span>{copy.manualLogBtn}</span>
-        </Button>
-      </div>
+          {/* Recorded logs */}
+          {optimisticLogs.length > 0 ? (
+            <BentoCard className="space-y-2.5">
+              <h3 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+                Catatan Tersimpan
+              </h3>
+              <ul className="space-y-2">
+                {optimisticLogs.map((log) => (
+                  <li
+                    key={log.id}
+                    className="rounded-xl border border-border bg-surface-2 p-3 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 font-mono font-semibold text-foreground tabular-nums">
+                      <span>
+                        {log.actualDistanceM !== null
+                          ? formatMetersAsKmId(log.actualDistanceM)
+                          : "0 km"}{" "}
+                        ·{" "}
+                        {log.actualDurationS !== null
+                          ? formatDurationMinutesId(log.actualDurationS)
+                          : "0 mnt"}
+                      </span>
+                      <span>
+                        {log.rpe ? `RPE ${log.rpe}/10` : ""}
+                        {log.feeling
+                          ? ` · ${
+                              FEELING_OPTIONS.find(
+                                (f) => f.value === log.feeling,
+                              )?.label ?? log.feeling
+                            }`
+                          : ""}
+                      </span>
+                    </div>
+                    {log.notes ? (
+                      <p className="mt-1.5 text-muted">{log.notes}</p>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </BentoCard>
+          ) : null}
 
-      {/* Reschedule / Swap / Skip controls */}
-      {!isRace ? (
-        <div className="grid grid-cols-3 gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={isBusy}
-            onClick={() => setMoveOpen(true)}
-            className="gap-1 border border-border bg-surface"
-          >
-            <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{copy.moveBtn}</span>
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={isBusy || swapCandidates.length === 0}
-            onClick={() => setSwapOpen(true)}
-            className="gap-1 border border-border bg-surface"
-          >
-            <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{copy.swapBtn}</span>
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={isBusy || optimisticStatus === "skipped"}
-            onClick={() => setSkipOpen(true)}
-            className="gap-1 border border-border bg-surface"
-          >
-            <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{copy.skipBtn}</span>
-          </Button>
+          {/* Primary completion & manual log CTAs */}
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <Button
+              type="button"
+              variant={isCompleted ? "secondary" : "primary"}
+              size="lg"
+              disabled={isBusy || isCompleted}
+              onClick={handleQuickComplete}
+              className="gap-2"
+            >
+              {isBusy ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span>
+                {isCompleted ? copy.alreadyCompleted : copy.markComplete}
+              </span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              disabled={isBusy}
+              onClick={() => setLogOpen(true)}
+              className="gap-2"
+            >
+              <ClipboardEdit className="h-4 w-4" aria-hidden="true" />
+              <span>{copy.manualLogBtn}</span>
+            </Button>
+          </div>
+
+          {/* Reschedule / Swap / Skip controls */}
+          {!isRace ? (
+            <div className="grid grid-cols-3 gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={isBusy}
+                onClick={() => setMoveOpen(true)}
+                className="gap-1 border border-border bg-surface"
+              >
+                <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{copy.moveBtn}</span>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={isBusy || swapCandidates.length === 0}
+                onClick={() => setSwapOpen(true)}
+                className="gap-1 border border-border bg-surface"
+              >
+                <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{copy.swapBtn}</span>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={isBusy || optimisticStatus === "skipped"}
+                onClick={() => setSkipOpen(true)}
+                className="gap-1 border border-border bg-surface"
+              >
+                <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{copy.skipBtn}</span>
+              </Button>
+            </div>
+          ) : null}
         </div>
-      ) : null}
+      </div>
 
       {/* Sheet 1: Manual Log */}
       <Sheet

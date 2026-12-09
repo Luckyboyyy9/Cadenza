@@ -258,7 +258,7 @@ export function PlanCalendar({
       </BentoCard>
 
       {viewMode === "week" ? (
-        <div className="space-y-2.5">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {weekSessions.map((session) => (
             <SessionCard
               key={session.id}

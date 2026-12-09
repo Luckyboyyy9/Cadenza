@@ -3,8 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { usePwa } from "@/components/pwa/pwa-provider";
-import { ShellModeToggle } from "@/components/pwa/shell-mode-toggle";
+import { Activity, Calendar, Home, User } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 interface AppHeaderProps {
@@ -13,70 +12,73 @@ interface AppHeaderProps {
   rightSlot?: React.ReactNode;
 }
 
-const WEB_NAV_LINKS = [
-  { label: "Hari Ini", href: "/today" },
-  { label: "Rencana", href: "/plan" },
-  { label: "Progres", href: "/progress" },
-  { label: "Profil", href: "/profile" },
+const DESKTOP_NAV_LINKS = [
+  { label: "Hari Ini", href: "/today", icon: Home },
+  { label: "Rencana", href: "/plan", icon: Calendar },
+  { label: "Progres", href: "/progress", icon: Activity },
+  { label: "Profil", href: "/profile", icon: User },
 ] as const;
 
 export function AppHeader({ title, subtitle, rightSlot }: AppHeaderProps) {
   const pathname = usePathname();
-  const { resolvedShell } = usePwa();
 
   return (
-    <header className="mb-5 space-y-3">
-      {resolvedShell === "web" ? (
-        <div className="hidden items-center justify-between gap-4 border-b border-border pb-3 md:flex">
-          <div className="flex items-center gap-2">
-            <span className="font-display text-sm font-bold tracking-tight text-foreground">
-              cadenza
-            </span>
-            <span className="flex h-3 items-end gap-0.5" aria-hidden="true">
-              <span className="h-1.5 w-[3px] rounded-full bg-secondary" />
-              <span className="h-3 w-[3px] rounded-full bg-volt ring-1 ring-ink/15" />
-              <span className="h-2 w-[3px] rounded-full bg-secondary" />
-            </span>
-            <span className="rounded-md border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-muted uppercase">
-              Web
-            </span>
-          </div>
+    <header className="mb-6 space-y-5">
+      {/* Desktop: Sticky floating frosted KORA navbar (no Web/App toggle clutter) */}
+      <div className="sticky top-3 z-40 hidden items-center justify-between gap-4 rounded-2xl border border-border/80 bg-surface/88 px-4 py-2.5 shadow-[var(--shadow-card)] backdrop-blur-xl md:flex">
+        <Link
+          href="/today"
+          className="flex items-center gap-2 rounded-lg px-1 py-0.5 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+        >
+          <span className="font-display text-base font-bold tracking-tight text-foreground lowercase">
+            cadenza
+          </span>
+          <span className="flex h-3.5 items-end gap-0.5" aria-hidden="true">
+            <span className="h-1.5 w-[3px] rounded-full bg-secondary" />
+            <span className="h-3.5 w-[3px] rounded-full bg-volt ring-1 ring-ink/15" />
+            <span className="h-2.5 w-[3px] rounded-full bg-secondary" />
+          </span>
+        </Link>
 
-          <nav aria-label="Navigasi Web" className="flex items-center gap-1">
-            {WEB_NAV_LINKS.map((item) => {
-              const active =
-                pathname === item.href || pathname.startsWith(`${item.href}/`);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  className={`inline-flex min-h-[40px] items-center rounded-xl px-3 font-sans text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
-                    active
-                      ? "bg-primary text-on-primary shadow-xs"
-                      : "text-muted hover:bg-surface-2 hover:text-foreground"
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
+        <nav
+          aria-label="Navigasi Utama Desktop"
+          className="flex items-center gap-1 rounded-xl border border-border/70 bg-surface-2 p-1"
+        >
+          {DESKTOP_NAV_LINKS.map((item) => {
+            const active =
+              pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3.5 font-sans text-xs font-semibold transition-all focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
+                  active
+                    ? "bg-primary text-on-primary shadow-xs"
+                    : "text-muted hover:bg-surface hover:text-foreground"
+                }`}
+              >
+                <Icon
+                  className="h-3.5 w-3.5"
+                  strokeWidth={active ? 2.25 : 2}
+                  aria-hidden="true"
+                />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
 
-          <div className="flex items-center gap-2">
-            <ShellModeToggle compact />
-            <ThemeToggle />
-          </div>
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
         </div>
-      ) : null}
+      </div>
 
-      <div className="flex items-start justify-between gap-3">
+      {/* Page Header Row */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <div
-            className={`flex items-center gap-2 ${
-              resolvedShell === "web" ? "md:hidden" : ""
-            }`}
-          >
+          <div className="flex items-center gap-2 md:hidden">
             <span className="font-mono text-[11px] font-bold tracking-widest text-muted uppercase">
               cadenza
             </span>
@@ -85,34 +87,24 @@ export function AppHeader({ title, subtitle, rightSlot }: AppHeaderProps) {
               <span className="h-3 w-[3px] rounded-full bg-volt ring-1 ring-ink/15" />
               <span className="h-2 w-[3px] rounded-full bg-secondary" />
             </span>
-            {resolvedShell === "webapp" ? (
-              <span className="rounded-md bg-volt px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink uppercase">
-                App
-              </span>
-            ) : null}
           </div>
-          <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+
+          <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl md:mt-0">
             {title}
           </h1>
           {subtitle ? (
-            <p className="mt-1 text-xs text-muted sm:text-sm">{subtitle}</p>
+            <p className="mt-1 font-sans text-xs leading-relaxed text-muted sm:text-sm">
+              {subtitle}
+            </p>
           ) : null}
         </div>
 
-        <div
-          className={`flex shrink-0 items-center gap-2 ${
-            resolvedShell === "web" ? "md:hidden" : ""
-          }`}
-        >
+        <div className="flex shrink-0 items-center gap-2">
           {rightSlot}
-          <ShellModeToggle compact />
-          <ThemeToggle />
-        </div>
-        {rightSlot && resolvedShell === "web" ? (
-          <div className="hidden shrink-0 items-center gap-2 md:flex">
-            {rightSlot}
+          <div className="md:hidden">
+            <ThemeToggle />
           </div>
-        ) : null}
+        </div>
       </div>
     </header>
   );

@@ -8,17 +8,12 @@ import { Button } from "@/components/ui/button";
 import { StickerChip } from "@/components/ui/sticker-chip";
 
 export function InstallPromptCard({ compact = false }: { compact?: boolean }) {
-  const {
-    resolvedShell,
-    isStandalone,
-    isIosSafari,
-    canNativeInstall,
-    promptInstall,
-  } = usePwa();
+  const { isStandalone, isIosSafari, canNativeInstall, promptInstall } =
+    usePwa();
   const copy = PWA_UI_COPY.install;
 
-  // In standalone / Web App shell mode, hide install banner unless explicitly in compact profile view
-  if (!compact && resolvedShell === "webapp") {
+  // In standalone installed PWA mode, hide install banner unless explicitly in compact profile view
+  if (!compact && isStandalone) {
     return null;
   }
 
