@@ -873,7 +873,7 @@ export function buildSessionAutoReview(options: {
         verdict: "easy_drift",
         verdictBadge: "HR Naik di Akhir",
         plannedVsActualText,
-        driftNote: `Terdeteksi pergeseran detak jantung paruh kedua (+${decoupling}% cardiac drift) meski rata-rata masih cukup aman.`,
+        driftNote: `Terdeteksi kenaikan detak jantung di paruh akhir lari (+${decoupling}%) meski rata-rata masih cukup aman.`,
         recommendation:
           "Jaga hidrasi dan pilih jam lari lebih sejuk bila melakukan durasi serupa.",
       };
@@ -987,7 +987,7 @@ export function buildWeeklyCoachDigest(options: {
         s.type === "long_run" || s.type === "tempo" || s.type === "interval",
     );
     nextWeekPreview = `Pratinjau Minggu ke-${nextWeek.weekIndex}: target ${nextWeek.targetKm.toFixed(1).replace(".", ",")} km dalam ${nextRuns.length} sesi lari${
-      nextWeek.isCutback ? " (Minggu Ringan untuk pemulihan)" : ""
+      nextWeek.isCutback ? " (Minggu Pemulihan)" : ""
     }${keySession ? `, dengan sesi utama ${keySession.title}` : ""}.`;
   }
 

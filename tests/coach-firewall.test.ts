@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { coachExplanationSchema } from "@/lib/coach/explain-schema";
 import {
+  buildSanitizedAutoReviewLlmContext,
   buildSanitizedCoachContext,
+  buildSanitizedWeeklyDigestLlmContext,
   generateFallbackCoachExplanation,
 } from "@/lib/coach/prompt-firewall";
+import { isMonthlyLlmBudgetExhausted } from "@/services/coach.service";
 
 describe("Coach LLM Compliance Firewall & Template Fallback", () => {
   it("excludes Strava-sourced activities and strips PII/GPS coordinates", () => {
@@ -93,5 +96,101 @@ describe("Coach LLM Compliance Firewall & Template Fallback", () => {
       expect(parsed.success).toBe(true);
       expect(JSON.stringify(explanation)).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
     }
+  });
+
+  it("blocks Strava activities from LLM polishing in Auto Session Review (FR-35) and strips PII/GPS", () => {
+    const stravaResult = buildSanitizedAutoReviewLlmContext({
+      provider: "strava",
+      sessionType: "easy",
+      plannedKm: 8,
+      actualKm: 8.1,
+      avgHr: 161,
+      aerobicDecouplingPct: 6.2,
+      verdict: "easy_drift",
+      userId: "u-secret",
+      email: "user@example.com",
+      gpsCoordinates: [[-6.2, 106.8]],
+    });
+    expect(stravaResult).toBeNull();
+
+    const garminResult = buildSanitizedAutoReviewLlmContext({
+      provider: "garmin",
+      sessionType: "easy",
+      plannedKm: 8,
+      actualKm: 8.1,
+      avgHr: 161,
+      aerobicDecouplingPct: 6.2,
+      verdict: "easy_drift",
+      userId: "u-secret",
+      email: "user@example.com",
+      gpsCoordinates: [[-6.2, 106.8]],
+    });
+    expect(garminResult).not.toBeNull();
+    const serialized = JSON.stringify(garminResult);
+    expect(serialized).not.toContain("u-secret");
+    expect(serialized).not.toContain("user@example.com");
+    expect(serialized).not.toContain("106.8");
+    expect(garminResult?.aerobicDecouplingPct).toBe(6.2);
+  });
+
+  it("blocks Strava activities from LLM polishing in Weekly Summary (FR-36) and strips PII/GPS", () => {
+    const withStrava = buildSanitizedWeeklyDigestLlmContext({
+      activityProviders: ["garmin", "strava"],
+      weekIndex: 2,
+      plannedKm: 28,
+      actualKm: 22.4,
+      completedSessions: 4,
+      totalActiveSessions: 5,
+      easyZonePct: 78,
+      formState: "optimal",
+      userId: "u-secret",
+      email: "user@example.com",
+      gpsCoordinates: [[-6.2, 106.8]],
+    });
+    expect(withStrava).toBeNull();
+
+    const withoutStrava = buildSanitizedWeeklyDigestLlmContext({
+      activityProviders: ["intervals_icu", "fit_file"],
+      weekIndex: 2,
+      plannedKm: 28,
+      actualKm: 22.4,
+      completedSessions: 4,
+      totalActiveSessions: 5,
+      easyZonePct: 78,
+      formState: "optimal",
+      userId: "u-secret",
+      email: "user@example.com",
+      gpsCoordinates: [[-6.2, 106.8]],
+    });
+    expect(withoutStrava).not.toBeNull();
+    const serialized = JSON.stringify(withoutStrava);
+    expect(serialized).not.toContain("u-secret");
+    expect(serialized).not.toContain("user@example.com");
+    expect(serialized).not.toContain("106.8");
+    expect(withoutStrava?.actualKm).toBe(22.4);
+  });
+
+  it("forces deterministic template fallback when monthly LLM budget ceiling is reached", () => {
+    expect(
+      isMonthlyLlmBudgetExhausted({
+        monthCallsUsed: 1500,
+        maxCallsEnv: "1500",
+        budgetExhaustedEnv: "false",
+      }),
+    ).toBe(true);
+    expect(
+      isMonthlyLlmBudgetExhausted({
+        monthCallsUsed: 10,
+        maxCallsEnv: "1500",
+        budgetExhaustedEnv: "true",
+      }),
+    ).toBe(true);
+    expect(
+      isMonthlyLlmBudgetExhausted({
+        monthCallsUsed: 10,
+        maxCallsEnv: "1500",
+        budgetExhaustedEnv: "false",
+      }),
+    ).toBe(false);
   });
 });

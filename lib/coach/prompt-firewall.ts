@@ -103,6 +103,101 @@ export function buildSanitizedCoachContext(
   };
 }
 
+/**
+ * Compliance Firewall check: returns false if an activity comes from Strava,
+ * ensuring Strava-sourced runs never enter any LLM polishing/explanation call.
+ */
+export function canPolishActivityWithLlm(
+  provider: string | null | undefined,
+): boolean {
+  return (provider ?? "").trim().toLowerCase() !== "strava";
+}
+
+export interface SanitizedAutoReviewLlmContext {
+  sessionType: SessionType;
+  plannedKm: number;
+  actualKm: number;
+  avgHr: number | null;
+  aerobicDecouplingPct: number | null;
+  verdict: string;
+}
+
+/**
+ * Sanitizes session auto-review data before any optional LLM wording polish (FR-35).
+ * Returns null immediately when the matched activity originated from Strava so only
+ * deterministic templates run.
+ */
+export function buildSanitizedAutoReviewLlmContext(input: {
+  provider: string | null | undefined;
+  sessionType: SessionType;
+  plannedKm: number;
+  actualKm: number;
+  avgHr: number | null;
+  aerobicDecouplingPct: number | null;
+  verdict: string;
+  userId?: unknown;
+  email?: unknown;
+  gpsCoordinates?: unknown;
+}): SanitizedAutoReviewLlmContext | null {
+  if (!canPolishActivityWithLlm(input.provider)) {
+    return null;
+  }
+
+  return {
+    sessionType: input.sessionType,
+    plannedKm: Math.round(input.plannedKm * 10) / 10,
+    actualKm: Math.round(input.actualKm * 10) / 10,
+    avgHr: input.avgHr,
+    aerobicDecouplingPct: input.aerobicDecouplingPct,
+    verdict: input.verdict,
+  };
+}
+
+export interface SanitizedWeeklyDigestLlmContext {
+  weekIndex: number;
+  plannedKm: number;
+  actualKm: number;
+  completedSessions: number;
+  totalActiveSessions: number;
+  easyZonePct: number;
+  formState: "fresh" | "optimal" | "fatigued";
+}
+
+/**
+ * Sanitizes weekly coach summary before any optional LLM wording polish (FR-36).
+ * Returns null immediately if any contributing activity is sourced from Strava.
+ */
+export function buildSanitizedWeeklyDigestLlmContext(input: {
+  activityProviders: string[];
+  weekIndex: number;
+  plannedKm: number;
+  actualKm: number;
+  completedSessions: number;
+  totalActiveSessions: number;
+  easyZonePct: number;
+  formState: "fresh" | "optimal" | "fatigued";
+  userId?: unknown;
+  email?: unknown;
+  gpsCoordinates?: unknown;
+}): SanitizedWeeklyDigestLlmContext | null {
+  const hasStrava = input.activityProviders.some(
+    (provider) => !canPolishActivityWithLlm(provider),
+  );
+  if (hasStrava) {
+    return null;
+  }
+
+  return {
+    weekIndex: input.weekIndex,
+    plannedKm: Math.round(input.plannedKm * 10) / 10,
+    actualKm: Math.round(input.actualKm * 10) / 10,
+    completedSessions: input.completedSessions,
+    totalActiveSessions: input.totalActiveSessions,
+    easyZonePct: Math.round(input.easyZonePct),
+    formState: input.formState,
+  };
+}
+
 const PHASE_DESCRIPTION_ID: Record<TrainingPhase, string> = {
   base: "fase fondasi aerobik",
   build: "fase pembangunan kapasitas kecepatan",

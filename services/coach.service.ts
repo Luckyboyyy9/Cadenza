@@ -117,13 +117,55 @@ async function callOpenAiCompatibleProvider(options: {
   return validated.success ? validated.data : null;
 }
 
+const DEFAULT_MONTHLY_LLM_MAX_CALLS = 1_500;
+
+/**
+ * Enforces the monthly LLM cost budget ceiling (PRD Q3: <= Rp 15.000/month).
+ * When exhausted or explicitly capped to 0 via env, falls back to deterministic templates.
+ */
+export function isMonthlyLlmBudgetExhausted(options?: {
+  monthCallsUsed?: number;
+  maxCallsEnv?: string;
+  budgetExhaustedEnv?: string;
+}): boolean {
+  const flag = (
+    options?.budgetExhaustedEnv ??
+    process.env.LLM_BUDGET_EXHAUSTED ??
+    ""
+  )
+    .trim()
+    .toLowerCase();
+  if (flag === "true" || flag === "1") {
+    return true;
+  }
+
+  const rawMax = (
+    options?.maxCallsEnv ??
+    process.env.LLM_MONTHLY_MAX_CALLS ??
+    ""
+  ).trim();
+  const parsedMax =
+    rawMax.length > 0 ? Number(rawMax) : DEFAULT_MONTHLY_LLM_MAX_CALLS;
+  const maxCalls =
+    Number.isFinite(parsedMax) && parsedMax >= 0
+      ? parsedMax
+      : DEFAULT_MONTHLY_LLM_MAX_CALLS;
+
+  const used = options?.monthCallsUsed ?? 0;
+  return used >= maxCalls;
+}
+
 /**
  * Resolves KORA-compatible LLM provider cascade (Gemini -> Groq -> OpenRouter -> generic LLM_API_KEY).
- * Never throws: returns null if no provider succeeds so deterministic templates take over.
+ * Never throws: returns null if monthly budget is exhausted or no provider succeeds so deterministic templates take over.
  */
 async function callConfiguredLlmCascade(
   context: SanitizedCoachContext,
 ): Promise<CoachExplanation | null> {
+  if (isMonthlyLlmBudgetExhausted()) {
+    return null;
+  }
+
   const geminiKey = (process.env.GEMINI_API_KEY ?? "").trim();
   const groqKey = (process.env.GROQ_API_KEY ?? "").trim();
   const openRouterKey = (process.env.OPENROUTER_API_KEY ?? "").trim();

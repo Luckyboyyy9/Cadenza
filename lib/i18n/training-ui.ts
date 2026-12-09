@@ -121,7 +121,7 @@ export const TRAINING_UI_COPY = {
           ? `H-${days} lomba`
           : "Blok latihan aktif",
     weekLabel: (index: number) => `Minggu ${index}`,
-    cutbackBadge: "Minggu Ringan",
+    cutbackBadge: "Minggu Pemulihan",
     targetVolumeLabel: (completedKm: number, targetKm: number) =>
       `${formatKmId(completedKm)} / ${formatKmId(targetKm)} km`,
     emptyDay: "Tidak ada jadwal di tanggal ini.",

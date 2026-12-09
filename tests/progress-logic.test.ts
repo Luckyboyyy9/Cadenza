@@ -210,13 +210,13 @@ describe("Progress Analytics Engine (Prompt 6.1)", () => {
   it("auto-reviews Easy Run cardiac drift, zone overrun, and exports valid RFC 5545 ICS", () => {
     const cleanReview = buildSessionAutoReview({
       sessionType: "easy",
-      plannedDistanceM: 5_000,
+      plannedDistanceM: 8_000,
       targetPaceLowS: 510,
       targetPaceHighS: 555,
       targetHr: { zoneNumber: 2, minBpm: 155, maxBpm: 171 },
       activity: {
-        distanceM: 5_100,
-        movingTimeS: 2_650,
+        distanceM: 8_100,
+        movingTimeS: 3_600,
         avgHr: 162,
         aerobicDecouplingPct: 2.3,
       },
@@ -224,20 +224,54 @@ describe("Progress Analytics Engine (Prompt 6.1)", () => {
     expect(cleanReview.verdict).toBe("on_target");
     expect(cleanReview.mainQuestion).toContain("benar-benar santai");
 
-    const driftReview = buildSessionAutoReview({
+    // Borderline 5.0% stays within <= 5% threshold
+    const borderlineReview = buildSessionAutoReview({
       sessionType: "easy",
-      plannedDistanceM: 5_000,
+      plannedDistanceM: 8_000,
       targetPaceLowS: 510,
       targetPaceHighS: 555,
       targetHr: { zoneNumber: 2, minBpm: 155, maxBpm: 171 },
       activity: {
-        distanceM: 5_000,
-        movingTimeS: 2_600,
+        distanceM: 8_000,
+        movingTimeS: 3_600,
+        avgHr: 167,
+        aerobicDecouplingPct: 5.0,
+      },
+    });
+    expect(borderlineReview.verdict).toBe("on_target");
+
+    const driftReview = buildSessionAutoReview({
+      sessionType: "easy",
+      plannedDistanceM: 8_000,
+      targetPaceLowS: 510,
+      targetPaceHighS: 555,
+      targetHr: { zoneNumber: 2, minBpm: 155, maxBpm: 171 },
+      activity: {
+        distanceM: 8_000,
+        movingTimeS: 3_600,
         avgHr: 168,
         aerobicDecouplingPct: 7.4,
       },
     });
     expect(driftReview.verdict).toBe("easy_drift");
+    expect(driftReview.driftNote).toContain(
+      "kenaikan detak jantung di paruh akhir lari",
+    );
+
+    const overrunReview = buildSessionAutoReview({
+      sessionType: "easy",
+      plannedDistanceM: 8_000,
+      targetPaceLowS: 510,
+      targetPaceHighS: 555,
+      targetHr: { zoneNumber: 2, minBpm: 155, maxBpm: 171 },
+      activity: {
+        distanceM: 8_000,
+        movingTimeS: 3_400,
+        avgHr: 181,
+        aerobicDecouplingPct: 8.6,
+      },
+    });
+    expect(overrunReview.verdict).toBe("zone_exceeded");
 
     const digest = buildWeeklyCoachDigest({
       todayIso: "2026-12-13", // Sunday
