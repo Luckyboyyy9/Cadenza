@@ -162,5 +162,37 @@ describe("Progress Analytics Engine (Prompt 6.1)", () => {
       "Marathon",
     ]);
     expect(bundle.predictionSummary).toContain("bukan jaminan");
+    expect(bundle.hasActivePlan).toBe(true);
+  });
+
+  it("renders synced watch analytics even before user has an active plan", () => {
+    const planlessActivities: ProgressActivityInput[] = activities.map(
+      (act) => ({
+        ...act,
+        matchedSessionId: null,
+        provider: "intervals_icu",
+      }),
+    );
+
+    const bundle = buildProgressBundle({
+      weeks: [],
+      sessions: [],
+      logs: [],
+      activities: planlessActivities,
+      todayIso: "2026-12-09",
+      vdot: null,
+    });
+
+    expect(bundle.hasActivePlan).toBe(false);
+    expect(bundle.totalActivitiesSynced).toBe(2);
+    expect(bundle.totalRunKm).toBe(11);
+    expect(bundle.weeklyVolume).toHaveLength(8);
+    expect(
+      bundle.weeklyVolume.reduce((sum, w) => sum + w.actualKm, 0),
+    ).toBeCloseTo(11, 1);
+    expect(bundle.easyTrend).toHaveLength(2);
+    expect(bundle.banister.series.length).toBeGreaterThan(0);
+    expect(bundle.banister.currentCtl).toBeGreaterThan(0);
+    expect(bundle.consistencySummary).toContain("Buat rencana lari");
   });
 });

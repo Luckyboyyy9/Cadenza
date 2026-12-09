@@ -4,7 +4,7 @@ import type {
   DbSessionRow,
 } from "@/lib/training/dashboard";
 import { isRunningSessionType } from "@/lib/training/dashboard";
-import { addDaysIso } from "@/lib/training/date";
+import { addDaysIso, diffDaysIso } from "@/lib/training/date";
 import {
   predictRaceTimeRange,
   resolveTrainingZones,
@@ -71,6 +71,7 @@ export interface ConsistencyWeekPoint {
 }
 
 export interface ProgressBundle {
+  hasActivePlan: boolean;
   weeklyVolume: WeeklyVolumePoint[];
   volumeSummary: string;
   easyTrend: EasyEfficiencyPoint[];
@@ -125,14 +126,44 @@ export function computeWeeklyVolumeSeries(options: {
   weeks: DbPlanWeekRow[];
   sessions: DbSessionRow[];
   logs: DbSessionLogSummary[];
+  activities?: ProgressActivityInput[];
   todayIso: string;
 }): { series: WeeklyVolumePoint[]; summary: string } {
-  const { weeks, sessions, logs, todayIso } = options;
+  const { weeks, sessions, logs, activities = [], todayIso } = options;
   if (weeks.length === 0) {
+    if (activities.length === 0) {
+      return {
+        series: [],
+        summary:
+          "Belum ada minggu latihan aktif. Buat rencana lari untuk mulai memantau progres volume.",
+      };
+    }
+
+    // Group synced smartwatch activities into 8 trailing 7-day blocks ending on todayIso
+    const bucketKm = new Array<number>(8).fill(0);
+    for (const act of activities) {
+      const actIso = act.startedAt.slice(0, 10);
+      const ageDays = diffDaysIso(actIso, todayIso);
+      if (ageDays < 0 || ageDays >= 56) continue;
+      const bucketFromEnd = Math.floor(ageDays / 7); // 0 = most recent 7 days
+      const idx = 7 - bucketFromEnd;
+      bucketKm[idx] = (bucketKm[idx] ?? 0) + act.distanceM / 1000;
+    }
+
+    const series: WeeklyVolumePoint[] = bucketKm.map((km, idx) => ({
+      weekIndex: idx + 1,
+      phase: "base",
+      isCutback: false,
+      plannedKm: 0,
+      actualKm: Math.round(km * 10) / 10,
+      adherencePct: 0,
+    }));
+    const totalActual =
+      Math.round(series.reduce((sum, p) => sum + p.actualKm, 0) * 10) / 10;
+
     return {
-      series: [],
-      summary:
-        "Belum ada minggu latihan aktif. Buat rencana lari untuk mulai memantau progres volume.",
+      series,
+      summary: `Total ${totalActual.toFixed(1).replace(".", ",")} km tercatat dari jam tangan dalam 8 minggu terakhir. Buat rencana lari untuk membandingkan terhadap target mingguan.`,
     };
   }
 
@@ -483,11 +514,13 @@ export function computeConsistencyMatrix(options: {
       : 0;
 
   const summary =
-    totalElapsedActive === 0
-      ? "Konsistensi mingguan akan dihitung otomatis begitu sesi minggu pertama berjalan."
-      : overallPct >= 70
-        ? `Konsistensi keseluruhan ${overallPct}% (${totalCompleted}/${totalElapsedActive} sesi) — memenuhi target aman ≥ 70%.`
-        : `Konsistensi keseluruhan ${overallPct}% (${totalCompleted}/${totalElapsedActive} sesi). Jaga target ≥ 70% tanpa mengejar utang jarak.`;
+    ordered.length === 0
+      ? "Buat rencana lari untuk mulai melacak kepatuhan jadwal mingguan Anda."
+      : totalElapsedActive === 0
+        ? "Konsistensi mingguan akan dihitung otomatis begitu sesi minggu pertama berjalan."
+        : overallPct >= 70
+          ? `Konsistensi keseluruhan ${overallPct}% (${totalCompleted}/${totalElapsedActive} sesi) — memenuhi target aman ≥ 70%.`
+          : `Konsistensi keseluruhan ${overallPct}% (${totalCompleted}/${totalElapsedActive} sesi). Jaga target ≥ 70% tanpa mengejar utang jarak.`;
 
   return { points, overallPct, summary };
 }
@@ -508,6 +541,7 @@ export function buildProgressBundle(options: {
       weeks: options.weeks,
       sessions: options.sessions,
       logs: options.logs,
+      activities: options.activities,
       todayIso: options.todayIso,
     });
 
@@ -585,6 +619,7 @@ export function buildProgressBundle(options: {
     ) / 10;
 
   return {
+    hasActivePlan: options.weeks.length > 0,
     weeklyVolume,
     volumeSummary,
     easyTrend,

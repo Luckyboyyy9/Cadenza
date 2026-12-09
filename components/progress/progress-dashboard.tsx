@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import * as React from "react";
 import {
   Activity,
+  ArrowRight,
   Award,
   BarChart3,
   CalendarCheck2,
+  CheckCircle2,
   Flame,
   HeartPulse,
   Table2,
@@ -63,6 +66,41 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
 
   return (
     <div className="space-y-4">
+      {!progress.hasActivePlan ? (
+        <BentoCard
+          variant="accent"
+          className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center"
+        >
+          <div className="flex items-start gap-2.5">
+            <CheckCircle2
+              className="mt-0.5 h-5 w-5 shrink-0 text-zone-easy-strong dark:text-zone-easy"
+              aria-hidden="true"
+            />
+            <div>
+              <p className="font-sans text-sm font-bold text-foreground">
+                {progress.totalActivitiesSynced} Aktivitas Smartwatch Sudah
+                Tersinkron
+              </p>
+              <p className="mt-0.5 font-sans text-xs text-muted">
+                Data lari dari jam tanganmu sudah tampil di bawah. Buat rencana
+                lari untuk mengaktifkan target mingguan dan jadwal adaptif.
+              </p>
+            </div>
+          </div>
+          <Link href="/onboarding" className="shrink-0">
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              className="gap-1.5"
+            >
+              <span>Buat Rencana Lari</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+          </Link>
+        </BentoCard>
+      ) : null}
+
       {/* KPI Summary Strip */}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         <BentoCard variant="inset" className="p-4">

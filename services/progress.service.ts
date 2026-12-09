@@ -5,32 +5,39 @@ import {
   type ProgressActivityInput,
   type ProgressBundle,
 } from "@/lib/training/progress";
+import { getTodayIsoInTimezone } from "@/services/onboarding.service";
 import { fetchActivePlanBundle } from "@/services/plan-view.service";
 
 export async function fetchUserProgressBundle(
   supabase: SupabaseClient<Database>,
   userId: string,
 ): Promise<ProgressBundle | null> {
-  const bundle = await fetchActivePlanBundle(supabase, userId);
-  if (!bundle) return null;
-
-  const [{ data: fitness }, { data: activityRows }] = await Promise.all([
-    supabase
-      .from("fitness_snapshots")
-      .select("weekly_km_4w, recent_race_distance_m, recent_race_time_s, vdot")
-      .eq("user_id", userId)
-      .order("captured_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-    supabase
-      .from("activities")
-      .select(
-        "id, provider, matched_session_id, started_at, distance_m, moving_time_s, avg_hr, elevation_m, trimp, aerobic_decoupling_pct",
-      )
-      .eq("user_id", userId)
-      .order("started_at", { ascending: false })
-      .limit(80),
-  ]);
+  const [bundle, { data: profile }, { data: fitness }, { data: activityRows }] =
+    await Promise.all([
+      fetchActivePlanBundle(supabase, userId),
+      supabase
+        .from("profiles")
+        .select("timezone")
+        .eq("user_id", userId)
+        .maybeSingle(),
+      supabase
+        .from("fitness_snapshots")
+        .select(
+          "weekly_km_4w, recent_race_distance_m, recent_race_time_s, vdot",
+        )
+        .eq("user_id", userId)
+        .order("captured_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      supabase
+        .from("activities")
+        .select(
+          "id, provider, matched_session_id, started_at, distance_m, moving_time_s, avg_hr, elevation_m, trimp, aerobic_decoupling_pct",
+        )
+        .eq("user_id", userId)
+        .order("started_at", { ascending: false })
+        .limit(80),
+    ]);
 
   const activities: ProgressActivityInput[] = (activityRows ?? []).map((a) => ({
     id: a.id,
@@ -48,12 +55,20 @@ export async function fetchUserProgressBundle(
         : null,
   }));
 
+  if (!bundle && activities.length === 0) {
+    return null;
+  }
+
+  const todayIso =
+    bundle?.todayIso ??
+    getTodayIsoInTimezone(profile?.timezone ?? "Asia/Jakarta");
+
   return buildProgressBundle({
-    weeks: bundle.weeks,
-    sessions: bundle.sessions,
-    logs: bundle.logs,
+    weeks: bundle?.weeks ?? [],
+    sessions: bundle?.sessions ?? [],
+    logs: bundle?.logs ?? [],
     activities,
-    todayIso: bundle.todayIso,
+    todayIso,
     vdot: fitness?.vdot ? Number(fitness.vdot) : null,
     recentRace:
       fitness?.recent_race_distance_m && fitness?.recent_race_time_s
@@ -62,7 +77,7 @@ export async function fetchUserProgressBundle(
             timeS: fitness.recent_race_time_s,
           }
         : undefined,
-    goal: bundle.goal
+    goal: bundle?.goal
       ? {
           distanceM: bundle.goal.distanceM,
           targetTimeS: bundle.goal.targetTimeS ?? undefined,

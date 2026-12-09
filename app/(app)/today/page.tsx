@@ -34,6 +34,27 @@ export default async function TodayPage(props: {
     userId: user.id,
   });
   const bundle = await fetchActivePlanBundle(supabase, user.id);
+  let syncedActivitiesCount = 0;
+  let syncedTotalKm = 0;
+  let watchConnected = false;
+
+  if (!bundle) {
+    const [{ data: actRows }, { data: intRows }] = await Promise.all([
+      supabase.from("activities").select("distance_m").eq("user_id", user.id),
+      supabase
+        .from("integrations")
+        .select("id")
+        .eq("user_id", user.id)
+        .eq("status", "active")
+        .limit(1),
+    ]);
+    syncedActivitiesCount = (actRows ?? []).length;
+    syncedTotalKm =
+      Math.round(
+        ((actRows ?? []).reduce((sum, r) => sum + r.distance_m, 0) / 1000) * 10,
+      ) / 10;
+    watchConnected = (intRows ?? []).length > 0;
+  }
   const pendingAdaptation = bundle
     ? await fetchPendingAdaptation(supabase, user.id, bundle.plan.id)
     : null;
@@ -108,6 +129,9 @@ export default async function TodayPage(props: {
             title={copy.emptyTitle}
             description={copy.emptyBody}
             ctaLabel={copy.emptyCta}
+            syncedActivitiesCount={syncedActivitiesCount}
+            syncedTotalKm={syncedTotalKm}
+            watchConnected={watchConnected}
           />
           <InstallPromptCard />
         </div>

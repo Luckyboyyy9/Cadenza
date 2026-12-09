@@ -15,6 +15,9 @@ interface EmptyPlanHeroProps {
   title: string;
   description: string;
   ctaLabel: string;
+  syncedActivitiesCount?: number;
+  syncedTotalKm?: number;
+  watchConnected?: boolean;
 }
 
 const SAMPLE_WEEK = [
@@ -31,6 +34,9 @@ export function EmptyPlanHero({
   title,
   description,
   ctaLabel,
+  syncedActivitiesCount = 0,
+  syncedTotalKm = 0,
+  watchConnected = false,
 }: EmptyPlanHeroProps) {
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -44,6 +50,14 @@ export function EmptyPlanHero({
               <Compass className="h-5 w-5" aria-hidden="true" />
             </span>
             <StickerChip variant="volt">Program Lari Adaptif</StickerChip>
+            {syncedActivitiesCount > 0 ? (
+              <StickerChip variant="easy">
+                {syncedActivitiesCount} Lari Tersinkron (
+                {syncedTotalKm.toFixed(1).replace(".", ",")} km)
+              </StickerChip>
+            ) : watchConnected ? (
+              <StickerChip variant="easy">Jam Terhubung</StickerChip>
+            ) : null}
           </div>
 
           <div className="space-y-2">
@@ -101,17 +115,33 @@ export function EmptyPlanHero({
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Button>
           </Link>
-          <Link href="/profile" className="w-full sm:w-auto">
-            <Button
-              type="button"
-              variant="secondary"
-              size="lg"
-              className="w-full gap-2 sm:w-auto"
-            >
-              <Watch className="h-4 w-4" aria-hidden="true" />
-              <span>Hubungkan Jam Dulu</span>
-            </Button>
-          </Link>
+          {syncedActivitiesCount > 0 ? (
+            <Link href="/progress" className="w-full sm:w-auto">
+              <Button
+                type="button"
+                variant="secondary"
+                size="lg"
+                className="w-full gap-2 sm:w-auto"
+              >
+                <Activity className="h-4 w-4" aria-hidden="true" />
+                <span>Lihat Analisis ({syncedActivitiesCount} Lari)</span>
+              </Button>
+            </Link>
+          ) : (
+            <Link href="/profile" className="w-full sm:w-auto">
+              <Button
+                type="button"
+                variant="secondary"
+                size="lg"
+                className="w-full gap-2 sm:w-auto"
+              >
+                <Watch className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  {watchConnected ? "Kelola Koneksi Jam" : "Hubungkan Jam Dulu"}
+                </span>
+              </Button>
+            </Link>
+          )}
         </div>
       </BentoCard>
 
