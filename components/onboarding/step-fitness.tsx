@@ -31,6 +31,61 @@ const ZONE_EDIT_FIELDS = [
   { key: "interval", zoneNumber: 5 as const, label: "Zona 5 · Lari Cepat" },
 ] as const;
 
+interface BpmNumberInputProps {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  onCommit: (nextVal: number) => void;
+}
+
+function BpmNumberInput({
+  label,
+  value,
+  min,
+  max,
+  onCommit,
+}: BpmNumberInputProps) {
+  const [draft, setDraft] = React.useState<string | null>(null);
+
+  return (
+    <label className="flex-1 text-[11px] text-muted">
+      {label}
+      <input
+        type="number"
+        min={min}
+        max={max}
+        value={draft ?? String(value)}
+        onFocus={() => setDraft(String(value))}
+        onChange={(e) => {
+          const nextRaw = e.target.value;
+          setDraft(nextRaw);
+          const parsed = Number(nextRaw);
+          if (
+            nextRaw.trim() !== "" &&
+            Number.isFinite(parsed) &&
+            parsed >= min &&
+            parsed <= max
+          ) {
+            onCommit(Math.round(parsed));
+          }
+        }}
+        onBlur={() => {
+          if (draft !== null) {
+            const parsed = Number(draft);
+            const clamped = Number.isFinite(parsed)
+              ? Math.max(min, Math.min(max, Math.round(parsed)))
+              : value;
+            onCommit(clamped);
+            setDraft(null);
+          }
+        }}
+        className="mt-1 min-h-[38px] w-full rounded-lg border border-border bg-surface-2 px-2.5 text-xs font-semibold text-foreground tabular-nums focus:border-primary focus:outline-none"
+      />
+    </label>
+  );
+}
+
 export function StepFitness({
   data,
   onChange,
@@ -338,41 +393,25 @@ export function StepFitness({
                           {field.label}
                         </p>
                         <div className="mt-2 flex items-center gap-2">
-                          <label className="flex-1 text-[11px] text-muted">
-                            Minimal
-                            <input
-                              type="number"
-                              min={70}
-                              max={220}
-                              value={z.minBpm}
-                              onChange={(e) =>
-                                updateZoneBound(
-                                  field.key,
-                                  "minBpm",
-                                  Number(e.target.value),
-                                )
-                              }
-                              className="mt-1 min-h-[38px] w-full rounded-lg border border-border bg-surface-2 px-2.5 text-xs font-semibold text-foreground tabular-nums focus:border-primary focus:outline-none"
-                            />
-                          </label>
+                          <BpmNumberInput
+                            label="Minimal"
+                            value={z.minBpm}
+                            min={70}
+                            max={220}
+                            onCommit={(nextVal) =>
+                              updateZoneBound(field.key, "minBpm", nextVal)
+                            }
+                          />
                           <span className="pt-5 text-xs text-muted">–</span>
-                          <label className="flex-1 text-[11px] text-muted">
-                            Maksimal
-                            <input
-                              type="number"
-                              min={75}
-                              max={230}
-                              value={z.maxBpm}
-                              onChange={(e) =>
-                                updateZoneBound(
-                                  field.key,
-                                  "maxBpm",
-                                  Number(e.target.value),
-                                )
-                              }
-                              className="mt-1 min-h-[38px] w-full rounded-lg border border-border bg-surface-2 px-2.5 text-xs font-semibold text-foreground tabular-nums focus:border-primary focus:outline-none"
-                            />
-                          </label>
+                          <BpmNumberInput
+                            label="Maksimal"
+                            value={z.maxBpm}
+                            min={75}
+                            max={230}
+                            onCommit={(nextVal) =>
+                              updateZoneBound(field.key, "maxBpm", nextVal)
+                            }
+                          />
                         </div>
                       </div>
                     );

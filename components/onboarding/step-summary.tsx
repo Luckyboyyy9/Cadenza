@@ -353,23 +353,23 @@ export function StepSummary({ summary }: StepSummaryProps) {
                   </div>
                 </div>
 
-                <div className="flex shrink-0 flex-row items-baseline justify-between gap-2 border-t border-border/60 pt-2 pl-4 tabular-nums sm:flex-col sm:items-end sm:justify-center sm:border-t-0 sm:pt-0 sm:pl-0 sm:text-right">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t border-border/60 pt-2 tabular-nums sm:shrink-0 sm:flex-col sm:items-end sm:justify-center sm:border-t-0 sm:pt-0 sm:text-right">
                   {isHeartRateMode && hrLabel ? (
                     <>
-                      <span className="text-sm font-bold whitespace-nowrap text-foreground">
+                      <span className="text-sm font-bold text-foreground">
                         {hrLabel}
                       </span>
-                      <span className="text-[11px] whitespace-nowrap text-muted sm:mt-0.5">
+                      <span className="text-[11px] text-muted sm:mt-0.5">
                         Acuan {paceLabel}
                       </span>
                     </>
                   ) : (
                     <>
-                      <span className="text-sm font-bold whitespace-nowrap text-foreground">
+                      <span className="text-sm font-bold text-foreground">
                         {paceLabel}
                       </span>
                       {hrLabel ? (
-                        <span className="text-[11px] whitespace-nowrap text-muted sm:mt-0.5">
+                        <span className="text-[11px] text-muted sm:mt-0.5">
                           {hrLabel}
                         </span>
                       ) : null}
