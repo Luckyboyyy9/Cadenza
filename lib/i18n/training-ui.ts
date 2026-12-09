@@ -9,17 +9,31 @@ export type ZoneStyleVariant =
   "easy" | "steady" | "tempo" | "hard" | "strength" | "mobility" | "rest";
 
 export const SESSION_TYPE_LABELS: Record<SessionType, string> = {
-  easy: "Easy Run",
+  easy: "Lari Santai",
   long_run: "Long Run",
-  tempo: "Tempo Run",
-  interval: "Interval",
-  hill_strides: "Hill / Strides",
-  recovery: "Recovery Run",
+  tempo: "Lari Tempo",
+  interval: "Lari Cepat",
+  hill_strides: "Strides / Tanjakan",
+  recovery: "Lari Pemulihan",
   race: "Hari Lomba",
-  cross_training: "Cross Training",
-  strength: "Strength",
-  mobility: "Mobility",
-  rest: "Rest Day",
+  cross_training: "Latihan Silang",
+  strength: "Kekuatan",
+  mobility: "Mobilitas",
+  rest: "Istirahat",
+};
+
+export const SESSION_TYPE_SHORT_LABELS: Record<SessionType, string> = {
+  easy: "Santai",
+  long_run: "Long",
+  tempo: "Tempo",
+  interval: "Cepat",
+  hill_strides: "Strides",
+  recovery: "Pulih",
+  race: "Lomba",
+  cross_training: "Silang",
+  strength: "Otot",
+  mobility: "Lentur",
+  rest: "Libur",
 };
 
 export const SESSION_TYPE_ZONE_VARIANT: Record<SessionType, ZoneStyleVariant> =
@@ -45,10 +59,10 @@ export const SESSION_STATUS_LABELS: Record<SessionStatus, string> = {
 };
 
 export const PHASE_LABELS: Record<TrainingPhase, string> = {
-  base: "Base",
-  build: "Build",
-  peak: "Peak",
-  taper: "Taper",
+  base: "Adaptasi Dasar",
+  build: "Peningkatan",
+  peak: "Puncak Latihan",
+  taper: "Pemulihan Lomba",
 };
 
 export const FEELING_OPTIONS: ReadonlyArray<{
@@ -107,7 +121,7 @@ export const TRAINING_UI_COPY = {
           ? `H-${days} lomba`
           : "Blok latihan aktif",
     weekLabel: (index: number) => `Minggu ${index}`,
-    cutbackBadge: "Cutback",
+    cutbackBadge: "Minggu Ringan",
     targetVolumeLabel: (completedKm: number, targetKm: number) =>
       `${formatKmId(completedKm)} / ${formatKmId(targetKm)} km`,
     emptyDay: "Tidak ada jadwal di tanggal ini.",

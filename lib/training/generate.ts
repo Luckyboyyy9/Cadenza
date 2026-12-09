@@ -724,10 +724,10 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
           type: sessionQualityType,
           title:
             sessionQualityType === "interval"
-              ? "Interval VO2max"
+              ? "Lari Cepat (Interval)"
               : sessionQualityType === "tempo"
-                ? "Cruise Tempo"
-                : "Easy + Strides",
+                ? "Lari Tempo"
+                : "Lari Santai + Strides",
           purpose:
             sessionQualityType === "interval"
               ? "Meningkatkan kapasitas aerobik puncak dan kecepatan spesifik lomba."
@@ -764,7 +764,7 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
           date: slot.date,
           dayOfWeek: slot.dow,
           type: "easy",
-          title: isBeginnerRunWalk ? "Run / Walk Fondasi" : "Easy Aerobic Run",
+          title: isBeginnerRunWalk ? "Lari & Jalan Santai" : "Lari Santai",
           purpose: isBeginnerRunWalk
             ? "Membangun adaptasi tendon dan napas nyaman secara bertahap."
             : "Membangun fondasi aerobik di zona nyaman (talk test).",
@@ -800,7 +800,7 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
       type: isFinalRaceWeek ? "race" : "long_run",
       title: isFinalRaceWeek
         ? `Hari Lomba ${(input.goal.distanceM / 1000).toFixed(input.goal.distanceM % 1000 === 0 ? 0 : 1)}K`
-        : "Long Run Aerobik",
+        : "Long Run Santai",
       purpose: isFinalRaceWeek
         ? "Eksekusi strategi pacing terkontrol dan nikmati hasil latihan."
         : "Meningkatkan daya tahan aerobik dan ketahanan otot untuk jarak lomba.",
@@ -821,47 +821,70 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
     if (isFinalRaceWeek) lastHardDate = anchorDay.date;
     runHistory.push({ date: anchorDay.date, distanceM: plannedLongRunM });
 
-    // Optional Strength & Mobility placement (respecting Rule 9: never H-1 before hard/long_run or same day as hard)
+    // Optional Strength & Mobility placement: prefer pairing onto safe Easy Run days first
+    // (respecting Rule 9: never same day as hard/long_run or H-1 before hard/long_run)
+    // so rest days stay clean and non-running days aren't turned into isolated mobility/strength days.
     const hardOrLongDates = new Set(
       sessions
         .filter((s) => s.isHard || s.type === "long_run")
         .map((s) => s.date),
     );
-    const hardDates = new Set(
-      sessions.filter((s) => s.isHard).map((s) => s.date),
-    );
     const nextWeekStart = addDaysIso(meta.startDate, 7);
 
-    let strengthAdded = 0;
-    let mobilityAdded = 0;
-
-    for (let offset = 0; offset < 7; offset++) {
+    const weekDayPool = Array.from({ length: 7 }, (_, offset) => {
       const candidateDate = addDaysIso(meta.startDate, offset);
       const tomorrowDate = addDaysIso(candidateDate, 1);
       const dow = getDayOfWeekIso(candidateDate);
       const maxMin = input.availability.maxMinutesByDay[dow];
+      const daySessions = sessions.filter((s) => s.date === candidateDate);
+      const hasEasyRun = daySessions.some(
+        (s) => s.type === "easy" || s.type === "recovery",
+      );
+      const isEmptyDay = daySessions.length === 0;
+      return {
+        candidateDate,
+        tomorrowDate,
+        dow,
+        maxMin,
+        hasEasyRun,
+        isEmptyDay,
+      };
+    });
 
-      const hasSessionAlready = sessions.some((s) => s.date === candidateDate);
-      const isDayBeforeNextWeek = tomorrowDate === nextWeekStart;
+    // Order candidates: Easy Run days first, then empty rest days
+    const prioritizedForSupport = [...weekDayPool].sort((a, b) => {
+      const aRank = a.hasEasyRun ? 0 : a.isEmptyDay ? 1 : 2;
+      const bRank = b.hasEasyRun ? 0 : b.isEmptyDay ? 1 : 2;
+      return aRank - bRank;
+    });
 
-      if (
-        input.prefs.strength &&
-        strengthAdded < (meta.phase === "taper" ? 1 : 2) &&
-        !hardDates.has(candidateDate) &&
-        !hardOrLongDates.has(tomorrowDate) &&
-        !isDayBeforeNextWeek &&
-        !hasSessionAlready &&
-        (typeof maxMin !== "number" || maxMin >= 35)
-      ) {
+    let strengthAdded = 0;
+    const strengthDates = new Set<string>();
+    const maxStrengthCount = meta.phase === "taper" ? 1 : 2;
+
+    if (input.prefs.strength) {
+      for (const slot of prioritizedForSupport) {
+        if (strengthAdded >= maxStrengthCount) break;
+        if (!slot.hasEasyRun && !slot.isEmptyDay) continue;
+        if (
+          hardOrLongDates.has(slot.candidateDate) ||
+          hardOrLongDates.has(slot.tomorrowDate) ||
+          slot.tomorrowDate === nextWeekStart
+        ) {
+          continue;
+        }
+        if (typeof slot.maxMin === "number" && slot.maxMin < 35) continue;
+        if (strengthDates.has(slot.candidateDate)) continue;
+
         sessions.push({
-          id: `w${meta.weekIndex}-${candidateDate}-strength`,
+          id: `w${meta.weekIndex}-${slot.candidateDate}-strength`,
           weekIndex: meta.weekIndex,
-          date: candidateDate,
-          dayOfWeek: dow,
+          date: slot.candidateDate,
+          dayOfWeek: slot.dow,
           type: "strength",
-          title: "Runner Strength & Core",
+          title: "Latihan Kekuatan & Core",
           purpose:
-            "Meningkatkan running economy dan kekuatan tendon kaki (squat, RDL, calf raise, core).",
+            "Meningkatkan kekuatan otot pinggul, betis, dan core untuk mencegah cedera lari.",
           plannedDistanceM: 0,
           plannedDurationS: 1_800,
           structure: [],
@@ -872,25 +895,51 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
           status: "scheduled",
           movedFrom: null,
         });
+        strengthDates.add(slot.candidateDate);
         strengthAdded += 1;
-        continue;
       }
+    }
 
-      if (
-        input.prefs.mobility &&
-        mobilityAdded < 2 &&
-        !hasSessionAlready &&
-        (typeof maxMin !== "number" || maxMin >= 15)
-      ) {
+    let mobilityAdded = 0;
+    const mobilityDates = new Set<string>();
+
+    if (input.prefs.mobility) {
+      // Prefer Easy Run days without Strength first, then any Easy Run day, then empty rest days
+      const prioritizedForMobility = [...weekDayPool].sort((a, b) => {
+        const aRank =
+          a.hasEasyRun && !strengthDates.has(a.candidateDate)
+            ? 0
+            : a.hasEasyRun
+              ? 1
+              : a.isEmptyDay && !strengthDates.has(a.candidateDate)
+                ? 2
+                : 3;
+        const bRank =
+          b.hasEasyRun && !strengthDates.has(b.candidateDate)
+            ? 0
+            : b.hasEasyRun
+              ? 1
+              : b.isEmptyDay && !strengthDates.has(b.candidateDate)
+                ? 2
+                : 3;
+        return aRank - bRank;
+      });
+
+      for (const slot of prioritizedForMobility) {
+        if (mobilityAdded >= 2) break;
+        if (!slot.hasEasyRun && !slot.isEmptyDay) continue;
+        if (mobilityDates.has(slot.candidateDate)) continue;
+        if (typeof slot.maxMin === "number" && slot.maxMin < 15) continue;
+
         sessions.push({
-          id: `w${meta.weekIndex}-${candidateDate}-mobility`,
+          id: `w${meta.weekIndex}-${slot.candidateDate}-mobility`,
           weekIndex: meta.weekIndex,
-          date: candidateDate,
-          dayOfWeek: dow,
+          date: slot.candidateDate,
+          dayOfWeek: slot.dow,
           type: "mobility",
-          title: "Mobility & Pemulihan Aktif",
+          title: "Mobilitas & Peregangan",
           purpose:
-            "Menjaga fleksibilitas pinggul, pergelangan kaki, dan toraks.",
+            "Menjaga kelenturan pinggul, pergelangan kaki, dan memulihkan otot setelah berlari.",
           plannedDistanceM: 0,
           plannedDurationS: 900,
           structure: [],
@@ -901,6 +950,7 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
           status: "scheduled",
           movedFrom: null,
         });
+        mobilityDates.add(slot.candidateDate);
         mobilityAdded += 1;
       }
     }

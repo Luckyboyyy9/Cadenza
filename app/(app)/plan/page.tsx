@@ -3,6 +3,7 @@ import { createClient, getAuthenticatedUser } from "@/lib/db/server";
 import { TRAINING_UI_COPY } from "@/lib/i18n/training-ui";
 import { fetchActivePlanBundle } from "@/services/plan-view.service";
 import { fetchPendingAdaptation } from "@/services/adaptation.service";
+import { resolveTrainingZones } from "@/lib/training/zones";
 import { AppShell } from "@/components/pwa/app-shell";
 import { PlanOfflineSync } from "@/components/pwa/plan-offline-sync";
 import { AppHeader } from "@/components/ui/app-header";
@@ -24,6 +25,20 @@ export default async function PlanPage() {
   const bundle = await fetchActivePlanBundle(supabase, user.id);
   const pendingAdaptation = bundle
     ? await fetchPendingAdaptation(supabase, user.id, bundle.plan.id)
+    : null;
+  const trainingZones = bundle
+    ? resolveTrainingZones({
+        goal: bundle.goal
+          ? {
+              distanceM: bundle.goal.distanceM,
+              targetTimeS: bundle.goal.targetTimeS ?? undefined,
+            }
+          : undefined,
+        hrMax: bundle.userHr?.hrMax ?? undefined,
+        hrRest: bundle.userHr?.hrRest ?? undefined,
+        customHrZones: bundle.userHr?.hrZones,
+        hrZonesSource: bundle.userHr?.hrZonesSource,
+      })
     : null;
 
   return (
@@ -58,6 +73,7 @@ export default async function PlanPage() {
               sessions={bundle.sessions}
               logs={bundle.logs}
               raceDate={bundle.goal?.raceDate ?? null}
+              trainingZones={trainingZones}
             />
           </div>
         </>

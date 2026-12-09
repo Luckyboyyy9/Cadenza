@@ -133,4 +133,39 @@ describe("Prompt 1.3 — generatePlan() Matrix & Validation Guarantee", () => {
     expect(plan.warnings.length).toBeGreaterThan(0);
     expect(validatePlan(plan, input).violations).toEqual([]);
   });
+
+  it("pairs strength and mobility onto safe Easy Run days instead of creating isolated workout-only rest days", () => {
+    const input: PlanInput = {
+      goal: { distanceM: 10_000 },
+      fitness: { weeklyKm4w: 24, longestRunM: 8_000 },
+      availability: {
+        daysAvailable: [1, 2, 3, 4, 5, 0],
+        longRunDay: 0,
+        maxMinutesByDay: { 1: 60, 2: 60, 3: 60, 4: 60, 5: 60, 0: 120 },
+        runsPerWeek: 5,
+      },
+      prefs: { riskTolerance: "normal", strength: true, mobility: true },
+      startDate: "2026-12-09",
+      blockWeeks: 10,
+    };
+
+    const plan = generatePlan(input);
+    const w1 = plan.weeks[0]!;
+    const strengthSessions = w1.sessions.filter((s) => s.type === "strength");
+    const mobilitySessions = w1.sessions.filter((s) => s.type === "mobility");
+
+    expect(strengthSessions.length).toBeGreaterThanOrEqual(1);
+    expect(mobilitySessions.length).toBeGreaterThanOrEqual(1);
+
+    for (const s of [...strengthSessions, ...mobilitySessions]) {
+      const sameDayEasy = w1.sessions.some(
+        (other) =>
+          other.date === s.date &&
+          (other.type === "easy" || other.type === "recovery"),
+      );
+      expect(sameDayEasy).toBe(true);
+    }
+
+    expect(validatePlan(plan, input).violations).toEqual([]);
+  });
 });
