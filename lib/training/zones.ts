@@ -1,0 +1,366 @@
+import type {
+  PaceRange,
+  PaceZoneKey,
+  RacePrediction,
+  TrainingZones,
+  TropicalAdjustment,
+} from "@/types/training";
+
+const MIN_VDOT = 18;
+const MAX_VDOT = 85;
+
+/**
+ * Jack Daniels & Jimmy Gilbert (1979) VDOT calculation from a race or time trial.
+ * Pure function: accepts distance in meters and elapsed time in seconds.
+ */
+export function calculateVdot(distanceM: number, timeS: number): number {
+  if (!Number.isFinite(distanceM) || distanceM < 800 || distanceM > 100_000) {
+    throw new Error("Jarak lomba/tes harus antara 800 m hingga 100 km.");
+  }
+  if (!Number.isFinite(timeS) || timeS <= 0) {
+    throw new Error("Waktu tempuh harus lebih dari 0 detik.");
+  }
+
+  const timeMin = timeS / 60;
+  const velocityMPerMin = distanceM / timeMin;
+
+  const vo2 =
+    -4.6 +
+    0.182258 * velocityMPerMin +
+    0.000104 * velocityMPerMin * velocityMPerMin;
+
+  const pctVo2Max =
+    0.8 +
+    0.1894393 * Math.exp(-0.012778 * timeMin) +
+    0.2989558 * Math.exp(-0.1932605 * timeMin);
+
+  const rawVdot = vo2 / pctVo2Max;
+  const clamped = Math.min(MAX_VDOT, Math.max(MIN_VDOT, rawVdot));
+  return Math.round(clamped * 100) / 100;
+}
+
+/**
+ * Solves Jack Daniels velocity (m/min) for a target VO2 (ml/kg/min),
+ * returning pace in seconds per kilometer.
+ */
+function secPerKmFromVo2(targetVo2: number): number {
+  const a = 0.000104;
+  const b = 0.182258;
+  const c = -(targetVo2 + 4.6);
+  const discriminant = b * b - 4 * a * c;
+  const velocityMPerMin = (-b + Math.sqrt(Math.max(0, discriminant))) / (2 * a);
+  return Math.round(60_000 / velocityMPerMin);
+}
+
+/**
+ * Derives 5 Daniels training pace zones from a known VDOT score.
+ */
+export function deriveTrainingZonesFromVdot(
+  vdot: number,
+  source: "vdot" | "target_estimate" = "vdot",
+): TrainingZones {
+  const safeVdot = Math.min(MAX_VDOT, Math.max(MIN_VDOT, vdot));
+
+  const zones: Record<PaceZoneKey, PaceRange> = {
+    easy: {
+      fastSecPerKm: secPerKmFromVo2(safeVdot * 0.74),
+      slowSecPerKm: secPerKmFromVo2(safeVdot * 0.62),
+      targetRpe: [2, 4],
+      label: "Easy / Recovery",
+      purpose: "Fondasi aerobik, kapilerisasi, dan pemulihan aktif.",
+    },
+    marathon: {
+      fastSecPerKm: secPerKmFromVo2(safeVdot * 0.84),
+      slowSecPerKm: secPerKmFromVo2(safeVdot * 0.79),
+      targetRpe: [5, 6],
+      label: "Steady / Marathon",
+      purpose: "Ketahanan aerobik stabil pada upaya nyaman-tegas.",
+    },
+    threshold: {
+      fastSecPerKm: secPerKmFromVo2(safeVdot * 0.89),
+      slowSecPerKm: secPerKmFromVo2(safeVdot * 0.86),
+      targetRpe: [7, 7],
+      label: "Tempo / Threshold",
+      purpose: "Meningkatkan ambang laktat dan daya tahan kecepatan.",
+    },
+    interval: {
+      fastSecPerKm: secPerKmFromVo2(safeVdot * 1.0),
+      slowSecPerKm: secPerKmFromVo2(safeVdot * 0.96),
+      targetRpe: [8, 9],
+      label: "Interval VO2max",
+      purpose: "Mendorong kapasitas aerobik puncak (VO2max).",
+    },
+    repetition: {
+      fastSecPerKm: secPerKmFromVo2(safeVdot * 1.1),
+      slowSecPerKm: secPerKmFromVo2(safeVdot * 1.05),
+      targetRpe: [8, 9],
+      label: "Repetition / Strides",
+      purpose: "Ekonomi lari, koordinasi neuromuskular, dan efisiensi langkah.",
+    },
+  };
+
+  return {
+    source,
+    vdot: Math.round(safeVdot * 100) / 100,
+    zones,
+  };
+}
+
+/**
+ * Conservative RPE-first fallback when the runner has no recent race or test data.
+ * Placeholder pace bounds remain conservative until 2-3 weeks of calibration.
+ */
+export function getRpeFallbackZones(): TrainingZones {
+  return {
+    source: "rpe_fallback",
+    vdot: null,
+    zones: {
+      easy: {
+        fastSecPerKm: 420, // 7:00/km
+        slowSecPerKm: 480, // 8:00/km
+        targetRpe: [2, 4],
+        label: "Easy / Talk Test",
+        purpose: "Bisa mengobrol kalimat penuh tanpa terengah-engah.",
+      },
+      marathon: {
+        fastSecPerKm: 390,
+        slowSecPerKm: 420,
+        targetRpe: [5, 6],
+        label: "Steady / Nyaman-Tegas",
+        purpose: "Usaha terukur, masih bisa berbicara kalimat pendek.",
+      },
+      threshold: {
+        fastSecPerKm: 360,
+        slowSecPerKm: 385,
+        targetRpe: [7, 7],
+        label: "Tempo / Ambang",
+        purpose: "Nyaman-keras, hanya mampu mengucapkan beberapa kata.",
+      },
+      interval: {
+        fastSecPerKm: 330,
+        slowSecPerKm: 355,
+        targetRpe: [8, 9],
+        label: "Interval",
+        purpose: "Upaya keras terkontrol dengan jeda pemulihan jog.",
+      },
+      repetition: {
+        fastSecPerKm: 305,
+        slowSecPerKm: 325,
+        targetRpe: [8, 9],
+        label: "Strides / Ekonomi",
+        purpose: "Cepat, rileks, durasi singkat dengan pemulihan penuh.",
+      },
+    },
+  };
+}
+
+export interface ResolveZonesOptions {
+  recentRace?: { distanceM: number; timeS: number };
+  goal?: { distanceM: number; targetTimeS?: number };
+}
+
+/**
+ * Resolves training zones with priority:
+ * 1. Recent race/test VDOT
+ * 2. Conservative target-time VDOT estimate (reduced 3% to avoid overtraining)
+ * 3. RPE + Talk Test fallback
+ */
+export function resolveTrainingZones(
+  options: ResolveZonesOptions,
+): TrainingZones {
+  if (options.recentRace) {
+    const vdot = calculateVdot(
+      options.recentRace.distanceM,
+      options.recentRace.timeS,
+    );
+    return deriveTrainingZonesFromVdot(vdot, "vdot");
+  }
+
+  if (options.goal?.targetTimeS && options.goal.distanceM >= 800) {
+    const rawTargetVdot = calculateVdot(
+      options.goal.distanceM,
+      options.goal.targetTimeS,
+    );
+    // Conservative 3% buffer so an aspirational goal does not prescribe dangerous paces
+    const conservativeVdot = Math.max(MIN_VDOT, rawTargetVdot * 0.97);
+    return deriveTrainingZonesFromVdot(conservativeVdot, "target_estimate");
+  }
+
+  return getRpeFallbackZones();
+}
+
+export interface RacePredictionOptions {
+  knownDistanceM: number;
+  knownTimeS: number;
+  targetDistanceM: number;
+  /** Average weekly volume (km) over the last 4 weeks — used for Marathon Vickers & Vertosick adjustment */
+  weeklyKm4w?: number;
+}
+
+/**
+ * Predicts race completion time as a realistic range.
+ * - Uses Riegel (k = 1.06) up to Half Marathon.
+ * - Uses volume-adjusted fatigue exponent (Vickers & Vertosick, 2016) for Marathon (>= 35 km)
+ *   so recreational runners with lower weekly mileage are not given overly optimistic predictions.
+ */
+export function predictRaceTimeRange(
+  options: RacePredictionOptions,
+): RacePrediction {
+  const { knownDistanceM, knownTimeS, targetDistanceM, weeklyKm4w } = options;
+
+  if (knownDistanceM <= 0 || knownTimeS <= 0 || targetDistanceM <= 0) {
+    throw new Error("Jarak dan waktu referensi harus bernilai positif.");
+  }
+
+  const isMarathonScale = targetDistanceM >= 35_000 && knownDistanceM < 35_000;
+  let exponent = 1.06;
+  let model: RacePrediction["model"] = "riegel";
+  let note =
+    "Estimasi rentang Riegel berdasarkan kebugaran saat ini, bukan jaminan hasil.";
+
+  if (isMarathonScale) {
+    model = "vickers_vertosick_adjusted";
+    const vol = weeklyKm4w ?? 35;
+    if (vol >= 70) {
+      exponent = 1.06;
+    } else if (vol >= 50) {
+      exponent = 1.075;
+    } else if (vol >= 35) {
+      exponent = 1.09;
+    } else if (vol >= 20) {
+      exponent = 1.105;
+    } else {
+      exponent = 1.12;
+    }
+    note =
+      "Estimasi Marathon dikoreksi dengan volume mingguan (Vickers & Vertosick) agar lebih realistis untuk pelari rekreasional.";
+  }
+
+  const expectedTimeS = Math.round(
+    knownTimeS * Math.pow(targetDistanceM / knownDistanceM, exponent),
+  );
+  const optimisticTimeS = Math.round(expectedTimeS * 0.98);
+  const conservativeTimeS = Math.round(
+    expectedTimeS * (isMarathonScale ? 1.035 : 1.025),
+  );
+
+  return {
+    targetDistanceM,
+    optimisticTimeS,
+    expectedTimeS,
+    conservativeTimeS,
+    exponentUsed: exponent,
+    model,
+    note,
+  };
+}
+
+/**
+ * Tropical heat & humidity pace adjustment based on Temp(°F) + DewPoint(°F).
+ * Tailored for Indonesian tropical training conditions.
+ */
+export function adjustPaceForTropicalWeather(
+  tempC: number,
+  dewPointC: number,
+): TropicalAdjustment {
+  const tempF = (tempC * 9) / 5 + 32;
+  const dewPointF = (dewPointC * 9) / 5 + 32;
+  const heatIndexSumF = Math.round((tempF + dewPointF) * 10) / 10;
+
+  if (heatIndexSumF <= 100) {
+    return {
+      tempC,
+      dewPointC,
+      heatIndexSumF,
+      slowdownPctLow: 0,
+      slowdownPctHigh: 0,
+      recommendedMode: "pace",
+      guidance: "Kondisi sejuk. Ikuti target pace normal.",
+    };
+  }
+  if (heatIndexSumF <= 120) {
+    return {
+      tempC,
+      dewPointC,
+      heatIndexSumF,
+      slowdownPctLow: 0.5,
+      slowdownPctHigh: 2.0,
+      recommendedMode: "pace",
+      guidance: "Sedikit hangat. Jaga hidrasi dan ikuti target pace normal.",
+    };
+  }
+  if (heatIndexSumF <= 140) {
+    return {
+      tempC,
+      dewPointC,
+      heatIndexSumF,
+      slowdownPctLow: 2.0,
+      slowdownPctHigh: 5.0,
+      recommendedMode: "pace_relaxed",
+      guidance: "Hangat-lembap. Longgarkan pace Easy & Tempo 2–5%.",
+    };
+  }
+  if (heatIndexSumF <= 150) {
+    return {
+      tempC,
+      dewPointC,
+      heatIndexSumF,
+      slowdownPctLow: 5.0,
+      slowdownPctHigh: 7.0,
+      recommendedMode: "rpe_priority",
+      guidance:
+        "Lembap tropis. Prioritaskan RPE/detak jantung dan perlambat pace 5–7%.",
+    };
+  }
+  if (heatIndexSumF <= 160) {
+    return {
+      tempC,
+      dewPointC,
+      heatIndexSumF,
+      slowdownPctLow: 7.0,
+      slowdownPctHigh: 9.5,
+      recommendedMode: "rpe_priority",
+      guidance:
+        "Panas lembap tinggi. Pecah sesi Tempo kontinu jadi cruise intervals dan perlambat 7–9,5%.",
+    };
+  }
+
+  return {
+    tempC,
+    dewPointC,
+    heatIndexSumF,
+    slowdownPctLow: 10.0,
+    slowdownPctHigh: 15.0,
+    recommendedMode: "rpe_priority",
+    guidance:
+      "Peringatan panas tropis ekstrem. Pindah jam lari ke pagi/malam, perbanyak cairan, dan ikuti RPE (perlambatan 10–15%+).",
+  };
+}
+
+export function applyTropicalPaceAdjustment(
+  pace: PaceRange,
+  adjustment: TropicalAdjustment,
+  options: { acclimatized?: boolean } = {},
+): PaceRange {
+  const pct = options.acclimatized
+    ? adjustment.slowdownPctLow
+    : adjustment.slowdownPctHigh;
+  const multiplier = 1 + pct / 100;
+
+  return {
+    ...pace,
+    fastSecPerKm: Math.round(pace.fastSecPerKm * multiplier),
+    slowSecPerKm: Math.round(pace.slowSecPerKm * multiplier),
+  };
+}
+
+/** Formats seconds/km as "5:15 /km" */
+export function formatPaceSecPerKm(
+  secPerKm: number,
+  options: { includeUnit?: boolean } = {},
+): string {
+  const rounded = Math.round(secPerKm);
+  const mins = Math.floor(rounded / 60);
+  const secs = String(rounded % 60).padStart(2, "0");
+  return options.includeUnit ? `${mins}:${secs} /km` : `${mins}:${secs}`;
+}

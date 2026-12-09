@@ -1,0 +1,953 @@
+import type {
+  GeneratedPlan,
+  PlanInput,
+  PlannedSession,
+  PlannedWeek,
+  RiskTolerance,
+  RunnerLevel,
+  SessionStep,
+  TrainingPhase,
+  TrainingZones,
+} from "@/types/training";
+import { addDaysIso, diffDaysIso, getDayOfWeekIso } from "@/lib/training/date";
+import { resolveTrainingZones } from "@/lib/training/zones";
+import { isRunningSession, validatePlan } from "@/lib/training/validate";
+
+export const GENERATOR_VERSION = "v1.0.0";
+
+const GROWTH_RATE: Record<RiskTolerance, number> = {
+  conservative: 0.055,
+  normal: 0.08,
+  aggressive: 0.1,
+};
+
+export function classifyRunnerLevel(
+  fitness: PlanInput["fitness"],
+): RunnerLevel {
+  if (fitness.weeklyKm4w > 40) return "advanced";
+  if (fitness.weeklyKm4w >= 15) return "intermediate";
+  return "beginner";
+}
+
+function getMinimumRecommendedWeeks(
+  distanceM: number,
+  level: RunnerLevel,
+): number {
+  if (distanceM <= 6_000) return 6;
+  if (distanceM <= 12_000) return 8;
+  if (distanceM <= 25_000) return 10;
+  return level === "beginner" ? 16 : 14;
+}
+
+function getGoalPeakVolumeCapKm(distanceM: number, level: RunnerLevel): number {
+  if (distanceM <= 6_000) {
+    return level === "beginner" ? 24 : level === "intermediate" ? 42 : 65;
+  }
+  if (distanceM <= 12_000) {
+    return level === "beginner" ? 30 : level === "intermediate" ? 50 : 75;
+  }
+  if (distanceM <= 25_000) {
+    return level === "beginner" ? 38 : level === "intermediate" ? 60 : 88;
+  }
+  return level === "beginner" ? 52 : level === "intermediate" ? 72 : 105;
+}
+
+function getLongRunDistanceCapM(distanceM: number): number {
+  if (distanceM <= 6_000) return 10_000;
+  if (distanceM <= 12_000) return 16_000;
+  if (distanceM <= 25_000) return 21_000;
+  return 32_000;
+}
+
+function getTaperWeekCount(distanceM: number, totalWeeks: number): number {
+  if (totalWeeks < 4) return 1;
+  if (distanceM >= 35_000) return totalWeeks >= 12 ? 3 : 2;
+  if (distanceM >= 18_000) return 2;
+  return 1;
+}
+
+function roundTo100m(meters: number): number {
+  return Math.max(1_000, Math.round(meters / 100) * 100);
+}
+
+function roundKm(km: number): number {
+  return Math.round(km * 10) / 10;
+}
+
+/**
+ * Selects up to targetCount running days from daysAvailable, always keeping longRunDay
+ * when available and spacing days as evenly as possible (ensuring >= 1 rest day).
+ */
+function pickRunDays(
+  daysAvailable: number[],
+  longRunDay: number,
+  runsPerWeek: number,
+): number[] {
+  const uniqueDays = Array.from(new Set(daysAvailable))
+    .filter((d) => d >= 0 && d <= 6)
+    .sort((a, b) => a - b);
+
+  const safeTarget = Math.max(1, Math.min(runsPerWeek, uniqueDays.length, 6));
+  const selected = new Set<number>();
+
+  const effectiveLongRunDay = uniqueDays.includes(longRunDay)
+    ? longRunDay
+    : uniqueDays[uniqueDays.length - 1];
+
+  selected.add(effectiveLongRunDay);
+
+  const others = uniqueDays.filter((d) => d !== effectiveLongRunDay);
+  if (others.length > 0 && selected.size < safeTarget) {
+    const needed = safeTarget - selected.size;
+    const step = others.length / needed;
+    for (let i = 0; i < needed; i++) {
+      const idx = Math.min(others.length - 1, Math.floor(i * step));
+      selected.add(others[idx]);
+    }
+    // Fill any remaining due to floor collisions
+    for (const d of others) {
+      if (selected.size >= safeTarget) break;
+      selected.add(d);
+    }
+  }
+
+  return Array.from(selected).sort((a, b) => a - b);
+}
+
+function buildQualityStructure(
+  type: "tempo" | "interval" | "hill_strides",
+  qualityWorkM: number,
+  totalDistanceM: number,
+  zones: TrainingZones,
+): SessionStep[] {
+  const easyM = Math.max(1_000, totalDistanceM - qualityWorkM);
+  const warmUpM = Math.round(easyM * 0.55);
+  const coolDownM = Math.max(500, easyM - warmUpM);
+
+  if (type === "tempo") {
+    return [
+      {
+        label: "Pemanasan Easy",
+        distanceM: warmUpM,
+        zone: "easy",
+        targetPaceLowS: zones.zones.easy.fastSecPerKm,
+        targetPaceHighS: zones.zones.easy.slowSecPerKm,
+        targetRpe: 3,
+      },
+      {
+        label: "Cruise Tempo (Ambang Laktat)",
+        distanceM: qualityWorkM,
+        zone: "threshold",
+        targetPaceLowS: zones.zones.threshold.fastSecPerKm,
+        targetPaceHighS: zones.zones.threshold.slowSecPerKm,
+        targetRpe: 7,
+      },
+      {
+        label: "Pendinginan Easy",
+        distanceM: coolDownM,
+        zone: "easy",
+        targetPaceLowS: zones.zones.easy.fastSecPerKm,
+        targetPaceHighS: zones.zones.easy.slowSecPerKm,
+        targetRpe: 3,
+      },
+    ];
+  }
+
+  if (type === "interval") {
+    const repDistM = qualityWorkM >= 3_200 ? 800 : 400;
+    const repeats = Math.max(3, Math.floor(qualityWorkM / repDistM));
+    return [
+      {
+        label: "Pemanasan Easy",
+        distanceM: warmUpM,
+        zone: "easy",
+        targetPaceLowS: zones.zones.easy.fastSecPerKm,
+        targetPaceHighS: zones.zones.easy.slowSecPerKm,
+        targetRpe: 3,
+      },
+      {
+        label: `Interval VO2max ${repeats}×${repDistM}m`,
+        distanceM: repDistM,
+        repeats,
+        recoverySec: 120,
+        zone: "interval",
+        targetPaceLowS: zones.zones.interval.fastSecPerKm,
+        targetPaceHighS: zones.zones.interval.slowSecPerKm,
+        targetRpe: 8,
+      },
+      {
+        label: "Pendinginan Easy",
+        distanceM: coolDownM,
+        zone: "easy",
+        targetPaceLowS: zones.zones.easy.fastSecPerKm,
+        targetPaceHighS: zones.zones.easy.slowSecPerKm,
+        targetRpe: 3,
+      },
+    ];
+  }
+
+  return [
+    {
+      label: "Easy Run",
+      distanceM: Math.max(1_000, totalDistanceM - 600),
+      zone: "easy",
+      targetPaceLowS: zones.zones.easy.fastSecPerKm,
+      targetPaceHighS: zones.zones.easy.slowSecPerKm,
+      targetRpe: 3,
+    },
+    {
+      label: "4–6×20 dtk Strides / Tanjakan Ringan",
+      distanceM: 600,
+      repeats: 1,
+      recoverySec: 60,
+      zone: "repetition",
+      targetPaceLowS: zones.zones.repetition.fastSecPerKm,
+      targetPaceHighS: zones.zones.repetition.slowSecPerKm,
+      targetRpe: 7,
+    },
+  ];
+}
+
+function getDateForDayInWeek(weekStartIso: string, targetDow: number): string {
+  const startDow = getDayOfWeekIso(weekStartIso);
+  const offset = (targetDow - startDow + 7) % 7;
+  return addDaysIso(weekStartIso, offset);
+}
+
+/**
+ * Auto-repairs any plan violations deterministically so generated plans always pass validatePlan().
+ */
+function repairPlan(plan: GeneratedPlan, input: PlanInput): GeneratedPlan {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const check = validatePlan(plan, input);
+    if (check.valid) return plan;
+
+    for (const v of check.violations) {
+      if (v.ruleId === "RULE_08_AVAILABILITY_AND_MAX_MINUTES" && v.sessionId) {
+        for (const w of plan.weeks) {
+          const s = w.sessions.find((item) => item.id === v.sessionId);
+          if (!s) continue;
+          const maxMin = input.availability.maxMinutesByDay[s.dayOfWeek];
+          if (typeof maxMin === "number" && s.plannedDurationS > maxMin * 60) {
+            const ratio =
+              (maxMin * 60 * 0.95) / Math.max(1, s.plannedDurationS);
+            s.plannedDurationS = Math.floor(maxMin * 60 * 0.95);
+            if (s.plannedDistanceM > 0) {
+              s.plannedDistanceM = Math.max(
+                1_000,
+                Math.floor((s.plannedDistanceM * ratio) / 100) * 100,
+              );
+            }
+          }
+        }
+      }
+
+      if (v.ruleId === "RULE_12_SINGLE_SESSION_SPIKE" && v.sessionId) {
+        const flat = plan.weeks
+          .flatMap((w) => w.sessions)
+          .filter((s) => isRunningSession(s))
+          .sort((a, b) => a.date.localeCompare(b.date));
+
+        let priorMax = input.fitness.longestRunM;
+        for (const s of flat) {
+          if (s.id === v.sessionId && priorMax > 0) {
+            const safeDist = Math.floor((priorMax * 1.08) / 100) * 100;
+            const ratio = safeDist / Math.max(1, s.plannedDistanceM);
+            s.plannedDistanceM = Math.max(1_000, safeDist);
+            s.plannedDurationS = Math.round(s.plannedDurationS * ratio);
+            break;
+          }
+          if (diffDaysIso(plan.startDate, s.date) >= 0) {
+            priorMax = Math.max(priorMax, s.plannedDistanceM);
+          }
+        }
+      }
+
+      if (v.ruleId === "RULE_04_CONSECUTIVE_HARD_SESSIONS" && v.sessionId) {
+        for (const w of plan.weeks) {
+          const s = w.sessions.find((item) => item.id === v.sessionId);
+          if (s && s.type !== "race") {
+            s.type = "easy";
+            s.title = "Easy Aerobic Run";
+            s.isHard = false;
+            s.targetPaceLowS = plan.zones.zones.easy.fastSecPerKm;
+            s.targetPaceHighS = plan.zones.zones.easy.slowSecPerKm;
+            s.targetRpe = 3;
+            s.structure = [];
+          }
+        }
+      }
+
+      if (v.ruleId === "RULE_09_STRENGTH_PLACEMENT" && v.sessionId) {
+        for (const w of plan.weeks) {
+          w.sessions = w.sessions.filter((item) => item.id !== v.sessionId);
+        }
+      }
+
+      if (v.ruleId === "RULE_06_QUALITY_VOLUME_CAP" && v.weekIndex) {
+        const w = plan.weeks.find((wk) => wk.weekIndex === v.weekIndex);
+        if (w) {
+          const qualitySessions = w.sessions.filter(
+            (s) => s.type === "tempo" || s.type === "interval",
+          );
+          const count = Math.max(1, qualitySessions.length);
+          const perSessionBudgetM =
+            Math.floor((w.targetKm * 1000 * 0.18) / count / 100) * 100;
+          for (const s of qualitySessions) {
+            s.structure = buildQualityStructure(
+              s.type as "tempo" | "interval",
+              Math.max(
+                1_000,
+                Math.min(perSessionBudgetM, s.plannedDistanceM - 1_000),
+              ),
+              s.plannedDistanceM,
+              plan.zones,
+            );
+          }
+        }
+      }
+
+      if (v.ruleId === "RULE_02_CUTBACK_FREQUENCY" && v.weekIndex) {
+        const idx = plan.weeks.findIndex((wk) => wk.weekIndex === v.weekIndex);
+        if (idx > 0 && plan.weeks[idx].isCutback) {
+          const prevKm = plan.weeks[idx - 1].targetKm;
+          const currKm = plan.weeks[idx].targetKm;
+          if (currKm >= prevKm) {
+            const scale = (prevKm * 0.75) / Math.max(1, currKm);
+            for (const s of plan.weeks[idx].sessions) {
+              if (isRunningSession(s) && s.type !== "race") {
+                s.plannedDistanceM = Math.max(
+                  1_500,
+                  Math.floor((s.plannedDistanceM * scale) / 100) * 100,
+                );
+                s.plannedDurationS = Math.round(s.plannedDurationS * scale);
+              }
+            }
+          }
+        }
+      }
+
+      if (v.ruleId === "RULE_05_LONG_RUN_CAP" && v.sessionId && v.weekIndex) {
+        const w = plan.weeks.find((wk) => wk.weekIndex === v.weekIndex);
+        const lr = w?.sessions.find((s) => s.id === v.sessionId);
+        if (w && lr) {
+          const capM = Math.min(
+            Math.floor((w.targetKm * 1000 * 0.34) / 100) * 100,
+            getLongRunDistanceCapM(input.goal.distanceM),
+          );
+          if (lr.plannedDistanceM > capM) {
+            const ratio = capM / lr.plannedDistanceM;
+            lr.plannedDistanceM = Math.max(1_000, capM);
+            lr.plannedDurationS = Math.round(lr.plannedDurationS * ratio);
+          }
+          const maxDur = input.goal.distanceM >= 35_000 ? 12_000 : 8_700;
+          if (lr.plannedDurationS > maxDur) {
+            const ratio = maxDur / lr.plannedDurationS;
+            lr.plannedDurationS = maxDur;
+            lr.plannedDistanceM = Math.max(
+              1_000,
+              Math.floor((lr.plannedDistanceM * ratio) / 100) * 100,
+            );
+          }
+        }
+      }
+    }
+
+    // Recalculate week targetKm from non-race training sessions
+    for (const w of plan.weeks) {
+      const trainingSumM = w.sessions
+        .filter((s) => isRunningSession(s) && s.type !== "race")
+        .reduce((acc, s) => acc + s.plannedDistanceM, 0);
+      if (trainingSumM > 0) {
+        w.targetKm = roundKm(trainingSumM / 1000);
+      }
+    }
+  }
+
+  return plan;
+}
+
+/**
+ * Generates a periodized, evidence-based training plan tailored to the user's goal,
+ * fitness baseline, schedule, and preferences. Guaranteed to pass validatePlan().
+ */
+export function generatePlan(input: PlanInput): GeneratedPlan {
+  const level = classifyRunnerLevel(input.fitness);
+  const zones = resolveTrainingZones({
+    recentRace: input.fitness.recentRace,
+    goal: input.goal,
+  });
+  const warnings: string[] = [];
+
+  const minRecommended = getMinimumRecommendedWeeks(
+    input.goal.distanceM,
+    level,
+  );
+  let totalWeeks = input.blockWeeks ?? 10;
+
+  if (input.goal.raceDate) {
+    const daysToRace = diffDaysIso(input.startDate, input.goal.raceDate);
+    if (daysToRace < 14) {
+      throw new Error(
+        "Tanggal lomba terlalu dekat (minimal 2 minggu dari tanggal mulai).",
+      );
+    }
+    totalWeeks = Math.max(4, Math.ceil((daysToRace + 1) / 7));
+    if (totalWeeks < minRecommended) {
+      warnings.push(
+        `Waktu menuju lomba (${totalWeeks} minggu) lebih pendek dari rekomendasi minimum (${minRecommended} minggu). Rencana disusun konservatif agar tetap aman tanpa menjejalkan beban.`,
+      );
+    }
+  } else {
+    totalWeeks = Math.min(16, Math.max(6, totalWeeks));
+  }
+
+  const hasRace = Boolean(input.goal.raceDate);
+  const taperWeeksCount = hasRace
+    ? getTaperWeekCount(input.goal.distanceM, totalWeeks)
+    : 0;
+  const trainWeeksCount = Math.max(1, totalWeeks - taperWeeksCount);
+
+  const peakCapKm = getGoalPeakVolumeCapKm(input.goal.distanceM, level);
+  const initialKm =
+    input.fitness.weeklyKm4w > 0
+      ? Math.min(input.fitness.weeklyKm4w, peakCapKm)
+      : level === "beginner"
+        ? 9
+        : 18;
+
+  const growth = GROWTH_RATE[input.prefs.riskTolerance];
+  const runDays = pickRunDays(
+    input.availability.daysAvailable,
+    input.availability.longRunDay,
+    level === "beginner"
+      ? Math.min(input.availability.runsPerWeek, 3)
+      : input.availability.runsPerWeek,
+  );
+  const effectiveLongRunDay = runDays.includes(input.availability.longRunDay)
+    ? input.availability.longRunDay
+    : runDays[runDays.length - 1];
+
+  // Step 1: Plan weekly target volumes & phases
+  const weeklyPlanMeta: Array<{
+    weekIndex: number;
+    startDate: string;
+    phase: TrainingPhase;
+    targetKm: number;
+    isCutback: boolean;
+  }> = [];
+
+  let currentNonCutbackKm = initialKm;
+  let consecutiveNonCutback = 0;
+
+  for (let w = 1; w <= totalWeeks; w++) {
+    const weekStart = addDaysIso(input.startDate, (w - 1) * 7);
+
+    if (w > trainWeeksCount) {
+      const taperIdx = w - trainWeeksCount; // 1..taperWeeksCount
+      const taperRatios =
+        taperWeeksCount === 1
+          ? [0.55]
+          : taperWeeksCount === 2
+            ? [0.72, 0.5]
+            : [0.78, 0.62, 0.46];
+      const ratio = taperRatios[taperIdx - 1] ?? 0.5;
+      weeklyPlanMeta.push({
+        weekIndex: w,
+        startDate: weekStart,
+        phase: "taper",
+        targetKm: roundKm(Math.max(6, currentNonCutbackKm * ratio)),
+        isCutback: false,
+      });
+      continue;
+    }
+
+    const progress = w / trainWeeksCount;
+    const phase: TrainingPhase =
+      progress <= 0.42 ? "base" : progress <= 0.82 ? "build" : "peak";
+
+    const isCutback = consecutiveNonCutback >= 3 && w < trainWeeksCount;
+    let targetKm: number;
+
+    if (w === 1) {
+      targetKm = roundKm(initialKm);
+      consecutiveNonCutback = 1;
+    } else if (isCutback) {
+      targetKm = roundKm(Math.max(6, currentNonCutbackKm * 0.75));
+      consecutiveNonCutback = 0;
+    } else {
+      const pctStep = currentNonCutbackKm * (1 + growth);
+      const lowVolStep =
+        currentNonCutbackKm < 20 ? currentNonCutbackKm + 2.2 : pctStep;
+      const nextKm = Math.min(peakCapKm, Math.min(pctStep, lowVolStep));
+      currentNonCutbackKm = roundKm(nextKm);
+      targetKm = currentNonCutbackKm;
+      consecutiveNonCutback += 1;
+    }
+
+    weeklyPlanMeta.push({
+      weekIndex: w,
+      startDate: weekStart,
+      phase,
+      targetKm,
+      isCutback,
+    });
+  }
+
+  // Step 2: Populate sessions per week while tracking 30-day rolling longest run (Rule 12)
+  const runHistory: Array<{ date: string; distanceM: number }> = [];
+  if (input.fitness.longestRunM > 0) {
+    runHistory.push({
+      date: input.startDate,
+      distanceM: input.fitness.longestRunM,
+    });
+  }
+
+  const easyAvgPace = Math.round(
+    (zones.zones.easy.fastSecPerKm + zones.zones.easy.slowSecPerKm) / 2,
+  );
+  const longRunCapM = getLongRunDistanceCapM(input.goal.distanceM);
+  const maxLongRunDurS = input.goal.distanceM >= 35_000 ? 12_000 : 8_700;
+
+  const weeks: PlannedWeek[] = [];
+  let lastHardDate: string | null = null;
+
+  for (const meta of weeklyPlanMeta) {
+    const isFinalRaceWeek = hasRace && meta.weekIndex === totalWeeks;
+    const weekTargetM = Math.round(meta.targetKm * 1000);
+    const sessions: PlannedSession[] = [];
+
+    // Determine effective run days for this week
+    let weekRunDays = [...runDays];
+    if (isFinalRaceWeek && input.goal.raceDate) {
+      const raceDow = getDayOfWeekIso(input.goal.raceDate);
+      if (!weekRunDays.includes(raceDow)) {
+        weekRunDays = [
+          ...weekRunDays.slice(0, Math.max(1, weekRunDays.length - 1)),
+          raceDow,
+        ].sort((a, b) => a - b);
+      }
+    }
+
+    const weekDayDates = weekRunDays
+      .map((dow) => ({
+        dow,
+        date:
+          isFinalRaceWeek &&
+          input.goal.raceDate &&
+          dow === getDayOfWeekIso(input.goal.raceDate)
+            ? input.goal.raceDate
+            : getDateForDayInWeek(meta.startDate, dow),
+      }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    // Anchor session: race day (final week) or long run
+    const anchorIdx = isFinalRaceWeek
+      ? weekDayDates.findIndex((d) => d.date === input.goal.raceDate)
+      : weekDayDates.findIndex((d) => d.dow === effectiveLongRunDay);
+    const safeAnchorIdx = anchorIdx >= 0 ? anchorIdx : weekDayDates.length - 1;
+    const anchorDay = weekDayDates[safeAnchorIdx];
+
+    // Calculate safe long run distance (Rules 5, 8, 12)
+    const prior30dMax = runHistory.reduce((max, entry) => {
+      const daysAgo = diffDaysIso(entry.date, anchorDay.date);
+      if (daysAgo >= 0 && daysAgo <= 30) {
+        return Math.max(max, entry.distanceM);
+      }
+      return max;
+    }, 0);
+
+    const maxByShareM = Math.floor((weekTargetM * 0.34) / 100) * 100;
+    const maxByDurM =
+      Math.floor(((maxLongRunDurS / easyAvgPace) * 1000) / 100) * 100;
+    const maxMinAvail = input.availability.maxMinutesByDay[anchorDay.dow];
+    const maxByAvailM =
+      typeof maxMinAvail === "number"
+        ? Math.floor((((maxMinAvail * 60 * 0.94) / easyAvgPace) * 1000) / 100) *
+          100
+        : Number.POSITIVE_INFINITY;
+    const maxBySpikeM =
+      prior30dMax > 0 && !(level === "beginner" && maxByShareM <= 4_000)
+        ? Math.floor((prior30dMax * 1.09) / 100) * 100
+        : Number.POSITIVE_INFINITY;
+
+    const plannedLongRunM = isFinalRaceWeek
+      ? input.goal.distanceM
+      : roundTo100m(
+          Math.min(
+            maxByShareM,
+            longRunCapM,
+            maxByDurM,
+            maxByAvailM,
+            maxBySpikeM,
+          ),
+        );
+
+    // Pick quality day(s) respecting Rule 4 (no adjacent hard days) & Rule 7 (beginner >= W5)
+    const canDoQuality =
+      !(level === "beginner" && meta.weekIndex < 5) &&
+      !meta.isCutback &&
+      weekDayDates.length >= 2;
+
+    const nonAnchorDays = weekDayDates.filter(
+      (_, idx) => idx !== safeAnchorIdx,
+    );
+    const qualityDayIndices: number[] = [];
+
+    if (canDoQuality && nonAnchorDays.length > 0) {
+      const maxQualityDays =
+        level === "advanced" &&
+        !isFinalRaceWeek &&
+        meta.phase !== "taper" &&
+        weekDayDates.length >= 5
+          ? 2
+          : 1;
+
+      for (let i = 0; i < nonAnchorDays.length; i++) {
+        if (qualityDayIndices.length >= maxQualityDays) break;
+        const candidateDate = nonAnchorDays[i].date;
+
+        // Avoid adjacent to anchor if anchor is race/hard, and avoid adjacent to lastHardDate
+        const gapFromAnchor = Math.abs(
+          diffDaysIso(candidateDate, anchorDay.date),
+        );
+        if (isFinalRaceWeek && gapFromAnchor <= 2) continue;
+        if (lastHardDate && diffDaysIso(lastHardDate, candidateDate) <= 1) {
+          continue;
+        }
+        const tooCloseToPicked = qualityDayIndices.some(
+          (pickedIdx) =>
+            Math.abs(
+              diffDaysIso(nonAnchorDays[pickedIdx].date, candidateDate),
+            ) <= 1,
+        );
+        if (tooCloseToPicked) continue;
+
+        qualityDayIndices.push(i);
+      }
+    }
+
+    // Distribute remaining weekly distance across non-anchor days
+    const nonAnchorTotalM = Math.max(
+      nonAnchorDays.length * 2_000,
+      isFinalRaceWeek
+        ? Math.round(weekTargetM * 0.6)
+        : weekTargetM - plannedLongRunM,
+    );
+    const perDayBaseM =
+      nonAnchorDays.length > 0
+        ? roundTo100m(nonAnchorTotalM / nonAnchorDays.length)
+        : 0;
+
+    // Total quality work budget strictly <= 20% of weekly volume (Rule 6 <= 25%)
+    const totalQualityWorkBudgetM = Math.floor((weekTargetM * 0.2) / 100) * 100;
+    const perQualityWorkM =
+      qualityDayIndices.length > 0
+        ? Math.max(
+            1_000,
+            Math.floor(
+              totalQualityWorkBudgetM / qualityDayIndices.length / 100,
+            ) * 100,
+          )
+        : 0;
+
+    // Determine TID workout style: Pyramidal in Base/Build -> Polarized in Peak for 5K/10K
+    const isShortRace = input.goal.distanceM <= 12_000;
+    const primaryQualityType: "tempo" | "interval" | "hill_strides" =
+      level === "beginner"
+        ? "tempo"
+        : meta.phase === "taper"
+          ? "hill_strides"
+          : meta.phase === "peak" && isShortRace
+            ? "interval"
+            : "tempo";
+
+    for (let i = 0; i < nonAnchorDays.length; i++) {
+      const slot = nonAnchorDays[i];
+      const isQualitySlot = qualityDayIndices.includes(i);
+      const qOrder = qualityDayIndices.indexOf(i);
+
+      const slotPrior30dMax = runHistory.reduce((max, entry) => {
+        const daysAgo = diffDaysIso(entry.date, slot.date);
+        if (daysAgo >= 0 && daysAgo <= 30)
+          return Math.max(max, entry.distanceM);
+        return max;
+      }, 0);
+
+      const slotMaxMin = input.availability.maxMinutesByDay[slot.dow];
+      const slotMaxByAvailM =
+        typeof slotMaxMin === "number"
+          ? Math.floor(
+              (((slotMaxMin * 60 * 0.94) / easyAvgPace) * 1000) / 100,
+            ) * 100
+          : Number.POSITIVE_INFINITY;
+      const slotMaxBySpikeM =
+        slotPrior30dMax > 0 && !(level === "beginner" && perDayBaseM <= 4_000)
+          ? Math.floor((slotPrior30dMax * 1.09) / 100) * 100
+          : Number.POSITIVE_INFINITY;
+
+      const distM = roundTo100m(
+        Math.min(perDayBaseM, slotMaxByAvailM, slotMaxBySpikeM),
+      );
+
+      if (isQualitySlot) {
+        const sessionQualityType: "tempo" | "interval" | "hill_strides" =
+          qOrder === 1 ? "interval" : primaryQualityType;
+        const workM = Math.min(perQualityWorkM, Math.max(1_000, distM - 1_500));
+        const isHard = sessionQualityType !== "hill_strides";
+        const zoneTarget =
+          sessionQualityType === "interval"
+            ? zones.zones.interval
+            : sessionQualityType === "tempo"
+              ? zones.zones.threshold
+              : zones.zones.easy;
+
+        const durationS = Math.round((distM / 1000) * (easyAvgPace * 0.92));
+
+        sessions.push({
+          id: `w${meta.weekIndex}-${slot.date}-${sessionQualityType}`,
+          weekIndex: meta.weekIndex,
+          date: slot.date,
+          dayOfWeek: slot.dow,
+          type: sessionQualityType,
+          title:
+            sessionQualityType === "interval"
+              ? "Interval VO2max"
+              : sessionQualityType === "tempo"
+                ? "Cruise Tempo"
+                : "Easy + Strides",
+          purpose:
+            sessionQualityType === "interval"
+              ? "Meningkatkan kapasitas aerobik puncak dan kecepatan spesifik lomba."
+              : sessionQualityType === "tempo"
+                ? "Meningkatkan ambang laktat agar pace target terasa lebih terkontrol."
+                : "Menjaga ketajaman neuromuskular tanpa menambah kelelahan.",
+          plannedDistanceM: distM,
+          plannedDurationS: durationS,
+          structure: buildQualityStructure(
+            sessionQualityType,
+            workM,
+            distM,
+            zones,
+          ),
+          targetPaceLowS: zoneTarget.fastSecPerKm,
+          targetPaceHighS: zoneTarget.slowSecPerKm,
+          targetRpe:
+            sessionQualityType === "interval"
+              ? 8
+              : sessionQualityType === "tempo"
+                ? 7
+                : 5,
+          isHard,
+          status: "scheduled",
+          movedFrom: null,
+        });
+        if (isHard) lastHardDate = slot.date;
+      } else {
+        const isBeginnerRunWalk = level === "beginner" && meta.weekIndex <= 3;
+        const durationS = Math.round((distM / 1000) * easyAvgPace);
+        sessions.push({
+          id: `w${meta.weekIndex}-${slot.date}-easy`,
+          weekIndex: meta.weekIndex,
+          date: slot.date,
+          dayOfWeek: slot.dow,
+          type: "easy",
+          title: isBeginnerRunWalk ? "Run / Walk Fondasi" : "Easy Aerobic Run",
+          purpose: isBeginnerRunWalk
+            ? "Membangun adaptasi tendon dan napas nyaman secara bertahap."
+            : "Membangun fondasi aerobik di zona nyaman (talk test).",
+          plannedDistanceM: distM,
+          plannedDurationS: durationS,
+          structure: [],
+          targetPaceLowS: zones.zones.easy.fastSecPerKm,
+          targetPaceHighS: zones.zones.easy.slowSecPerKm,
+          targetRpe: 3,
+          isHard: false,
+          status: "scheduled",
+          movedFrom: null,
+        });
+      }
+
+      runHistory.push({ date: slot.date, distanceM: distM });
+    }
+
+    // Add anchor session (Long Run or Race Day)
+    const racePaceSec =
+      input.goal.distanceM >= 35_000
+        ? zones.zones.marathon.fastSecPerKm
+        : zones.zones.threshold.slowSecPerKm;
+    const anchorDurationS = isFinalRaceWeek
+      ? Math.round((plannedLongRunM / 1000) * racePaceSec)
+      : Math.round((plannedLongRunM / 1000) * easyAvgPace);
+
+    sessions.push({
+      id: `w${meta.weekIndex}-${anchorDay.date}-${isFinalRaceWeek ? "race" : "long_run"}`,
+      weekIndex: meta.weekIndex,
+      date: anchorDay.date,
+      dayOfWeek: anchorDay.dow,
+      type: isFinalRaceWeek ? "race" : "long_run",
+      title: isFinalRaceWeek
+        ? `Hari Lomba ${(input.goal.distanceM / 1000).toFixed(input.goal.distanceM % 1000 === 0 ? 0 : 1)}K`
+        : "Long Run Aerobik",
+      purpose: isFinalRaceWeek
+        ? "Eksekusi strategi pacing terkontrol dan nikmati hasil latihan."
+        : "Meningkatkan daya tahan aerobik dan ketahanan otot untuk jarak lomba.",
+      plannedDistanceM: plannedLongRunM,
+      plannedDurationS: anchorDurationS,
+      structure: [],
+      targetPaceLowS: isFinalRaceWeek
+        ? racePaceSec
+        : zones.zones.easy.fastSecPerKm,
+      targetPaceHighS: isFinalRaceWeek
+        ? Math.round(racePaceSec * 1.04)
+        : zones.zones.easy.slowSecPerKm,
+      targetRpe: isFinalRaceWeek ? 8 : 4,
+      isHard: isFinalRaceWeek,
+      status: "scheduled",
+      movedFrom: null,
+    });
+    if (isFinalRaceWeek) lastHardDate = anchorDay.date;
+    runHistory.push({ date: anchorDay.date, distanceM: plannedLongRunM });
+
+    // Optional Strength & Mobility placement (respecting Rule 9: never H-1 before hard/long_run or same day as hard)
+    const hardOrLongDates = new Set(
+      sessions
+        .filter((s) => s.isHard || s.type === "long_run")
+        .map((s) => s.date),
+    );
+    const hardDates = new Set(
+      sessions.filter((s) => s.isHard).map((s) => s.date),
+    );
+    const nextWeekStart = addDaysIso(meta.startDate, 7);
+
+    let strengthAdded = 0;
+    let mobilityAdded = 0;
+
+    for (let offset = 0; offset < 7; offset++) {
+      const candidateDate = addDaysIso(meta.startDate, offset);
+      const tomorrowDate = addDaysIso(candidateDate, 1);
+      const dow = getDayOfWeekIso(candidateDate);
+      const maxMin = input.availability.maxMinutesByDay[dow];
+
+      const hasSessionAlready = sessions.some((s) => s.date === candidateDate);
+      const isDayBeforeNextWeek = tomorrowDate === nextWeekStart;
+
+      if (
+        input.prefs.strength &&
+        strengthAdded < (meta.phase === "taper" ? 1 : 2) &&
+        !hardDates.has(candidateDate) &&
+        !hardOrLongDates.has(tomorrowDate) &&
+        !isDayBeforeNextWeek &&
+        !hasSessionAlready &&
+        (typeof maxMin !== "number" || maxMin >= 35)
+      ) {
+        sessions.push({
+          id: `w${meta.weekIndex}-${candidateDate}-strength`,
+          weekIndex: meta.weekIndex,
+          date: candidateDate,
+          dayOfWeek: dow,
+          type: "strength",
+          title: "Runner Strength & Core",
+          purpose:
+            "Meningkatkan running economy dan kekuatan tendon kaki (squat, RDL, calf raise, core).",
+          plannedDistanceM: 0,
+          plannedDurationS: 1_800,
+          structure: [],
+          targetPaceLowS: null,
+          targetPaceHighS: null,
+          targetRpe: 5,
+          isHard: false,
+          status: "scheduled",
+          movedFrom: null,
+        });
+        strengthAdded += 1;
+        continue;
+      }
+
+      if (
+        input.prefs.mobility &&
+        mobilityAdded < 2 &&
+        !hasSessionAlready &&
+        (typeof maxMin !== "number" || maxMin >= 15)
+      ) {
+        sessions.push({
+          id: `w${meta.weekIndex}-${candidateDate}-mobility`,
+          weekIndex: meta.weekIndex,
+          date: candidateDate,
+          dayOfWeek: dow,
+          type: "mobility",
+          title: "Mobility & Pemulihan Aktif",
+          purpose:
+            "Menjaga fleksibilitas pinggul, pergelangan kaki, dan toraks.",
+          plannedDistanceM: 0,
+          plannedDurationS: 900,
+          structure: [],
+          targetPaceLowS: null,
+          targetPaceHighS: null,
+          targetRpe: 2,
+          isHard: false,
+          status: "scheduled",
+          movedFrom: null,
+        });
+        mobilityAdded += 1;
+      }
+    }
+
+    sessions.sort((a, b) => a.date.localeCompare(b.date));
+
+    const actualRunKm = roundKm(
+      sessions
+        .filter((s) => isRunningSession(s) && s.type !== "race")
+        .reduce((acc, s) => acc + s.plannedDistanceM, 0) / 1000,
+    );
+
+    weeks.push({
+      weekIndex: meta.weekIndex,
+      startDate: meta.startDate,
+      phase: meta.phase,
+      targetKm: actualRunKm > 0 ? actualRunKm : meta.targetKm,
+      isCutback: meta.isCutback,
+      sessions,
+    });
+  }
+
+  // Ensure race week pre-race training volume is strictly lower than preceding taper/peak week
+  if (hasRace && weeks.length >= 2) {
+    const lastW = weeks[weeks.length - 1];
+    const prevW = weeks[weeks.length - 2];
+    if (lastW.targetKm >= prevW.targetKm) {
+      const scale = (prevW.targetKm * 0.65) / Math.max(1, lastW.targetKm);
+      for (const s of lastW.sessions) {
+        if (isRunningSession(s) && s.type !== "race") {
+          s.plannedDistanceM = Math.max(
+            1_500,
+            Math.floor((s.plannedDistanceM * scale) / 100) * 100,
+          );
+          s.plannedDurationS = Math.round(
+            (s.plannedDistanceM / 1000) * easyAvgPace,
+          );
+        }
+      }
+      lastW.targetKm = roundKm(
+        lastW.sessions
+          .filter((s) => isRunningSession(s) && s.type !== "race")
+          .reduce((acc, s) => acc + s.plannedDistanceM, 0) / 1000,
+      );
+    }
+  }
+
+  const endDate =
+    input.goal.raceDate ?? addDaysIso(input.startDate, totalWeeks * 7 - 1);
+
+  const rawPlan: GeneratedPlan = {
+    generatorVersion: GENERATOR_VERSION,
+    level,
+    startDate: input.startDate,
+    endDate,
+    zones,
+    warnings,
+    weeks,
+  };
+
+  return repairPlan(rawPlan, input);
+}

@@ -1,0 +1,50 @@
+/**
+ * Pure UTC ISO date (YYYY-MM-DD) arithmetic helpers for /lib/training.
+ * Never calls Date.now() or implicit local timezones.
+ */
+
+const MS_PER_DAY = 86_400_000;
+
+export function parseIsoDateUtc(isoDate: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
+  if (!match) {
+    throw new Error(
+      `Invalid ISO date format (expected YYYY-MM-DD): ${isoDate}`,
+    );
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const dt = new Date(Date.UTC(year, month, day));
+  if (
+    dt.getUTCFullYear() !== year ||
+    dt.getUTCMonth() !== month ||
+    dt.getUTCDate() !== day
+  ) {
+    throw new Error(`Invalid calendar date: ${isoDate}`);
+  }
+  return dt;
+}
+
+export function formatIsoDateUtc(date: Date): string {
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(date.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function addDaysIso(isoDate: string, days: number): string {
+  const dt = parseIsoDateUtc(isoDate);
+  return formatIsoDateUtc(new Date(dt.getTime() + days * MS_PER_DAY));
+}
+
+export function diffDaysIso(startIso: string, endIso: string): number {
+  const start = parseIsoDateUtc(startIso);
+  const end = parseIsoDateUtc(endIso);
+  return Math.round((end.getTime() - start.getTime()) / MS_PER_DAY);
+}
+
+/** Returns 0 (Sunday) .. 6 (Saturday) in UTC */
+export function getDayOfWeekIso(isoDate: string): number {
+  return parseIsoDateUtc(isoDate).getUTCDay();
+}

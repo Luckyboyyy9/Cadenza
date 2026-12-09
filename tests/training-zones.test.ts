@@ -1,0 +1,153 @@
+import { describe, it, expect } from "vitest";
+import {
+  adjustPaceForTropicalWeather,
+  applyTropicalPaceAdjustment,
+  calculateVdot,
+  deriveTrainingZonesFromVdot,
+  formatPaceSecPerKm,
+  getRpeFallbackZones,
+  predictRaceTimeRange,
+  resolveTrainingZones,
+} from "@/lib/training/zones";
+
+describe("Prompt 1.1 — /lib/training/zones.ts", () => {
+  describe("calculateVdot & deriveTrainingZonesFromVdot", () => {
+    it("computes accurate VDOT ~40 for a 50:00 10K runner", () => {
+      const vdot = calculateVdot(10_000, 3000);
+      expect(vdot).toBeGreaterThanOrEqual(39.5);
+      expect(vdot).toBeLessThanOrEqual(40.5);
+    });
+
+    it("computes accurate VDOT ~50 for a 20:00 5K runner", () => {
+      const vdot = calculateVdot(5_000, 1200);
+      expect(vdot).toBeGreaterThanOrEqual(49.2);
+      expect(vdot).toBeLessThanOrEqual(50.5);
+    });
+
+    it("orders all 5 training zones monotonically from slowest (easy) to fastest (repetition)", () => {
+      const { zones } = deriveTrainingZonesFromVdot(45);
+      expect(zones.easy.slowSecPerKm).toBeGreaterThan(zones.easy.fastSecPerKm);
+      expect(zones.easy.fastSecPerKm).toBeGreaterThan(
+        zones.marathon.slowSecPerKm,
+      );
+      expect(zones.marathon.fastSecPerKm).toBeGreaterThan(
+        zones.threshold.slowSecPerKm,
+      );
+      expect(zones.threshold.fastSecPerKm).toBeGreaterThan(
+        zones.interval.slowSecPerKm,
+      );
+      expect(zones.interval.fastSecPerKm).toBeGreaterThan(
+        zones.repetition.slowSecPerKm,
+      );
+    });
+
+    it("throws on invalid distance or non-positive time", () => {
+      expect(() => calculateVdot(200, 60)).toThrow();
+      expect(() => calculateVdot(5_000, 0)).toThrow();
+    });
+  });
+
+  describe("resolveTrainingZones & RPE fallback", () => {
+    it("uses VDOT when recentRace is provided", () => {
+      const result = resolveTrainingZones({
+        recentRace: { distanceM: 10_000, timeS: 3000 },
+      });
+      expect(result.source).toBe("vdot");
+      expect(result.vdot).not.toBeNull();
+    });
+
+    it("applies conservative 3% buffer when estimating from goal targetTimeS", () => {
+      const directVdot = calculateVdot(10_000, 3000);
+      const fromTarget = resolveTrainingZones({
+        goal: { distanceM: 10_000, targetTimeS: 3000 },
+      });
+      expect(fromTarget.source).toBe("target_estimate");
+      expect(fromTarget.vdot!).toBeLessThan(directVdot);
+    });
+
+    it("falls back to RPE + Talk Test when no race or target time exists", () => {
+      const fallback = resolveTrainingZones({});
+      expect(fallback.source).toBe("rpe_fallback");
+      expect(fallback.vdot).toBeNull();
+      expect(fallback.zones.easy.targetRpe).toEqual([2, 4]);
+      expect(getRpeFallbackZones().zones.threshold.targetRpe).toEqual([7, 7]);
+    });
+  });
+
+  describe("predictRaceTimeRange (Riegel vs Vickers & Vertosick)", () => {
+    it("uses standard Riegel (k = 1.06) up to Half Marathon and returns a range", () => {
+      const pred = predictRaceTimeRange({
+        knownDistanceM: 10_000,
+        knownTimeS: 3000, // 50:00 10K
+        targetDistanceM: 21_097,
+      });
+      expect(pred.model).toBe("riegel");
+      expect(pred.exponentUsed).toBe(1.06);
+      expect(pred.optimisticTimeS).toBeLessThan(pred.expectedTimeS);
+      expect(pred.expectedTimeS).toBeLessThan(pred.conservativeTimeS);
+      // 50:00 10K -> ~1:50:30 HM (6630s)
+      expect(pred.expectedTimeS).toBeGreaterThan(6400);
+      expect(pred.expectedTimeS).toBeLessThan(6900);
+    });
+
+    it("penalizes low-mileage recreational runners for Marathon predictions (Vickers & Vertosick)", () => {
+      const highMileage = predictRaceTimeRange({
+        knownDistanceM: 21_097,
+        knownTimeS: 6600, // 1:50 HM
+        targetDistanceM: 42_195,
+        weeklyKm4w: 75,
+      });
+      const lowMileage = predictRaceTimeRange({
+        knownDistanceM: 21_097,
+        knownTimeS: 6600,
+        targetDistanceM: 42_195,
+        weeklyKm4w: 25,
+      });
+
+      expect(lowMileage.model).toBe("vickers_vertosick_adjusted");
+      expect(lowMileage.exponentUsed).toBeGreaterThan(highMileage.exponentUsed);
+      // Low mileage marathon projection should be meaningfully slower (> 5 min)
+      expect(
+        lowMileage.expectedTimeS - highMileage.expectedTimeS,
+      ).toBeGreaterThan(300);
+    });
+  });
+
+  describe("Tropical heat & humidity adjustment (Indonesia)", () => {
+    it("requires no slowdown in cool highland weather (<= 100F combined)", () => {
+      const cool = adjustPaceForTropicalWeather(10, 8);
+      expect(cool.heatIndexSumF).toBeLessThanOrEqual(100);
+      expect(cool.slowdownPctHigh).toBe(0);
+      expect(cool.recommendedMode).toBe("pace");
+    });
+
+    it("flags RPE priority and 7-15% slowdown in humid Indonesian heat (30C, DP 25C)", () => {
+      const humid = adjustPaceForTropicalWeather(30, 25);
+      // 30C = 86F, 25C = 77F -> sum = 163F
+      expect(humid.heatIndexSumF).toBeGreaterThanOrEqual(161);
+      expect(humid.recommendedMode).toBe("rpe_priority");
+      expect(humid.slowdownPctLow).toBeGreaterThanOrEqual(10);
+
+      const { zones } = deriveTrainingZonesFromVdot(40);
+      const adjustedAccl = applyTropicalPaceAdjustment(zones.threshold, humid, {
+        acclimatized: true,
+      });
+      const adjustedUnaccl = applyTropicalPaceAdjustment(
+        zones.threshold,
+        humid,
+        { acclimatized: false },
+      );
+      expect(adjustedAccl.fastSecPerKm).toBeGreaterThan(
+        zones.threshold.fastSecPerKm,
+      );
+      expect(adjustedUnaccl.fastSecPerKm).toBeGreaterThan(
+        adjustedAccl.fastSecPerKm,
+      );
+    });
+
+    it("formats pace cleanly with or without unit", () => {
+      expect(formatPaceSecPerKm(315)).toBe("5:15");
+      expect(formatPaceSecPerKm(305, { includeUnit: true })).toBe("5:05 /km");
+    });
+  });
+});
