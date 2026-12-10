@@ -4,6 +4,7 @@ import type {
   GeneratedPlan,
   PlanInput,
   RiskTolerance,
+  SecondaryRaceInput,
   TrainingPhase,
 } from "@/types/training";
 
@@ -204,6 +205,56 @@ export function resolveGoalDistanceM(payload: {
 }
 
 /**
+ * Pure safety validation for secondary (B/C) races under FR-48b:
+ * - Cannot be in the past
+ * - Distance must be strictly shorter than the main A-Race
+ * - Must leave >= 14 days before A-Race (or >= 21 days if distance >= 21 km)
+ * - At least 4 days spacing between any two secondary races
+ */
+export function validateSecondaryRaceSchedule(options: {
+  candidate: SecondaryRaceInput;
+  mainDistanceM: number;
+  mainRaceDate?: string;
+  blockMaxDateIso?: string;
+  todayIso: string;
+  otherRaces?: SecondaryRaceInput[];
+}): string | null {
+  const {
+    candidate,
+    mainDistanceM,
+    mainRaceDate,
+    blockMaxDateIso,
+    todayIso,
+    otherRaces = [],
+  } = options;
+
+  if (diffDaysIso(todayIso, candidate.date) < 0) {
+    return `Lomba sisipan "${candidate.name}" tidak boleh di masa lalu.`;
+  }
+  if (candidate.distanceM >= mainDistanceM) {
+    return `Jarak lomba sisipan "${candidate.name}" (${Math.round((candidate.distanceM / 1000) * 10) / 10} km) harus lebih pendek dari Lomba Utama.`;
+  }
+  if (mainRaceDate) {
+    const minGapDays = candidate.distanceM >= 21_000 ? 21 : 14;
+    const daysBeforeMain = diffDaysIso(candidate.date, mainRaceDate);
+    if (daysBeforeMain < minGapDays) {
+      return `Lomba sisipan "${candidate.name}" harus minimal ${minGapDays} hari sebelum Lomba Utama agar pemulihan cukup.`;
+    }
+  } else if (blockMaxDateIso && candidate.date > blockMaxDateIso) {
+    return `Lomba sisipan "${candidate.name}" harus berada di dalam rentang blok latihan.`;
+  }
+
+  for (const other of otherRaces) {
+    if (other.id === candidate.id) continue;
+    if (Math.abs(diffDaysIso(candidate.date, other.date)) < 4) {
+      return `Jarak antara "${candidate.name}" dan "${other.name}" minimal 4 hari.`;
+    }
+  }
+
+  return null;
+}
+
+/**
  * Pure date validation against an explicit reference ISO date (YYYY-MM-DD).
  * Keeps /lib/training free of Date.now() or new Date() side effects.
  */
@@ -222,27 +273,30 @@ export function validateOnboardingDates(
   }
 
   const secondary = payload.secondaryRaces ?? [];
+  if (secondary.length > 3) {
+    return "Maksimal 3 lomba sisipan dalam satu rencana agar pemulihan tetap aman.";
+  }
+
+  const mainDistanceM = resolveGoalDistanceM(payload);
+  const blockMaxDateIso = payload.hasRaceDate
+    ? undefined
+    : (() => {
+        const d = new Date(`${todayIso}T00:00:00Z`);
+        d.setUTCDate(d.getUTCDate() + payload.blockWeeks * 7 - 1);
+        return d.toISOString().slice(0, 10);
+      })();
+
   for (let i = 0; i < secondary.length; i += 1) {
-    const sec = secondary[i];
-    if (diffDaysIso(todayIso, sec.date) < 0) {
-      return `Lomba sisipan "${sec.name}" tidak boleh di masa lalu.`;
-    }
-    if (payload.hasRaceDate && payload.raceDate) {
-      const daysBeforeMain = diffDaysIso(sec.date, payload.raceDate);
-      if (daysBeforeMain < 5) {
-        return `Lomba sisipan "${sec.name}" harus minimal 5 hari sebelum Lomba Utama agar pemulihan cukup.`;
-      }
-    } else {
-      const maxWindowDays = payload.blockWeeks * 7 - 1;
-      if (diffDaysIso(todayIso, sec.date) > maxWindowDays) {
-        return `Lomba sisipan "${sec.name}" harus berada di dalam durasi blok ${payload.blockWeeks} minggu.`;
-      }
-    }
-    for (let j = i + 1; j < secondary.length; j += 1) {
-      if (Math.abs(diffDaysIso(sec.date, secondary[j].date)) < 4) {
-        return `Jarak antara "${sec.name}" dan "${secondary[j].name}" minimal 4 hari.`;
-      }
-    }
+    const err = validateSecondaryRaceSchedule({
+      candidate: secondary[i],
+      mainDistanceM,
+      mainRaceDate:
+        payload.hasRaceDate && payload.raceDate ? payload.raceDate : undefined,
+      blockMaxDateIso,
+      todayIso,
+      otherRaces: secondary.slice(0, i),
+    });
+    if (err) return err;
   }
 
   return null;

@@ -167,21 +167,35 @@ Setiap adaptasi disimpan di `adaptations` dengan alasan dan dapat diurungkan.
 
 ---
 
-## 10. Periodisasi Multi-Race (Lomba Utama + Lomba Sisipan)
+## 11. Periodisasi Multi-Race & Aturan Keselamatan (`FR-48` & `FR-48b`)
 
-- **Lomba Utama (A-Race):** Sasaran utama di akhir blok dengan fase penuh (`Base → Build → Peak → Taper`).
-- **Lomba Uji Coba (B-Race, `tune_up`):**
-  - Wajib berjarak minimal `5 hari` sebelum Lomba Utama dan minimal `4 hari` dari lomba sisipan lain.
-  - Minggu pelaksanaan mendapat **mini-taper ~20% penurunan volume** untuk menjaga kesegaran kaki tanpa memicu drop baseline pada `RULE_01`.
+- **Lomba Utama:** Sasaran utama di akhir blok dengan fase penuh (`Base → Build → Peak → Taper`). Pemulihan pasca-lomba `7–14 hari` (`FR-20c`) dan CTA _"Mulai Blok Baru"_ di Laporan Lomba (`FR-43`) berlaku **hanya** untuk Lomba Utama.
+- **Lomba Uji Coba (`tune_up`):**
+  - Jarak wajib **`<` jarak Lomba Utama**.
+  - Wajib berjarak minimal **`14 hari`** sebelum Lomba Utama (atau minimal **`21 hari`** bila jarak lomba uji coba **`≥ 21 km`**), dan minimal **`4 hari`** dari lomba sisipan lain. Maksimal `3` lomba sisipan per rencana.
+  - Minggu pelaksanaan mendapat **Pengurangan Beban Singkat ~20%** untuk menjaga kesegaran kaki tanpa memicu drop baseline pada `RULE_01`.
   - Tidak ada sesi kualitas keras dalam `3 hari` sebelum lomba maupun `4 hari` setelah lomba (`RULE_04` & `RULE_09`).
   - Menggantikan slot `Long Run` akhir pekan dengan sesi `race` (`isHard: true`, dikecualikan dari `RULE_07` dan `RULE_08`).
-- **Lomba Santai (C-Race, `fun_run`):**
-  - Tanpa penurunan volume khusus; menggantikan slot akhir pekan dengan sesi `race` berintensitas terkontrol (`isHard: false`, Skala Usaha 4).
+- **Lomba Santai (`fun_run`):**
+  - Jarak wajib `<` jarak Lomba Utama dengan batas jarak antar lomba yang sama; tanpa pengurangan volume khusus; menggantikan slot akhir pekan dengan sesi `race` berintensitas terkontrol (`isHard: false`, Skala Usaha `4`).
 
-## 11. Metodologi Lari Jalan Raya (Road) vs Lintas Alam (Trail)
+## 12. Metodologi Road vs Trail & Keselamatan Ultra (`FR-49` & `FR-49b`)
 
 - **Road (`surface = 'road'`):** Fokus pada konsistensi pace target, ambang laktat (`Tempo`), dan kapasitas aerobik (`Interval`) sesuai jarak lomba.
 - **Trail (`surface = 'trail'`):**
-  - Memprioritaskan **Time on Feet** (waktu gerak di kaki) serta kontrol detak jantung/Skala Usaha di atas pace aspal rata-rata.
-  - Di fase `Build` dan `Peak`, sesi kualitas memprioritaskan `hill_strides` (latihan tanjakan terkontrol) untuk membangun daya dorong vertikal aman.
-  - Latihan kekuatan difokuskan pada stabilitas pergelangan kaki dan kontrol otot eksentrik (paha depan & betis) untuk menaklukkan jalur turunan curam.
+  - Memprioritaskan **Lari Berbasis Waktu** serta kontrol detak jantung/Skala Usaha. Pada seluruh sesi medan Trail, **target pace tidak ditampilkan/disetel (`null`)** karena pace di jalur menanjak/turunan tidak bermakna.
+  - Sesi Lari Panjang diberi label **"Lari Panjang Trail (Berbasis Waktu)"** dan tetap tunduk pada seluruh 12 aturan keselamatan (`≤ 10%` lonjakan mingguan, `≤ 35%` porsi Lari Panjang).
+  - Di fase `Build` dan `Peak`, sesi kualitas memprioritaskan `hill_strides` (latihan tanjakan terkontrol) dan latihan kekuatan eksentrik stabilitas turunan (`Latihan Kekuatan & Stabilitas Trail`).
+  - **Prediksi Lomba & Skor Kebugaran Lari (`FR-40`):** Tidak dihitung untuk target `Trail` maupun jarak `> 42,195 m` karena rumus Riegel/VDOT dikalibrasi untuk lari jalan raya datar.
+- **Pemeriksaan Kelayakan (`checkPlanFeasibility`):**
+  - Sebelum menyimpan atau membuat pratinjau rencana, hitung proyeksi puncak volume mingguan dan Lari Panjang aman yang realistis dicapai dalam `totalWeeks` sesuai `weeklyKm4w`, `longestRunM`, dan `riskTolerance`.
+  - Jika jarak target `≥ 35 km` (Maraton/Ultra) atau `surface === 'trail'` dengan jarak `≥ 25 km`, namun waktu/volume awal terlalu singkat sehingga rasio kesiapan puncak masih jauh di bawah kebutuhan jarak (mis. pemula `weeklyKm4w = 15 km` menarget `100 km` dalam `12 minggu`), rencana dianggap **tidak layak aman** dan ditolak sebelum tersimpan sambil menyarankan jarak lebih dekat atau tanggal lomba lebih jauh.
+
+## 13. Perencana Hari Lomba, Nutrisi & Aklimatisasi (`FR-51` & `FR-52`)
+
+- **Strategi Segmen Hari Lomba (`FR-51`):** Membagi lomba menjadi 3 fase (1/3 awal terkontrol, 1/3 tengah stabil, 1/3 akhir fokus) dengan target Skala Usaha, zona detak jantung, dan (khusus `Road`) estimasi pace/split. Dilengkapi daftar cek **H-7 sampai H-1**.
+- **Nutrisi & Hidrasi Deterministik (`FR-52`):**
+  - `< 60 menit`: fokus hidrasi air mineral / elektrolit ringan (`350–500 ml/jam`).
+  - `60–150 menit`: `450–650 ml/jam` cairan + `30–60 gram/jam` karbohidrat (gel/minuman isotonik setiap `30–40 menit`).
+  - `> 150 menit` (Maraton/Trail/Ultra): `550–800 ml/jam` cairan + `60–90 gram/jam` karbohidrat bertahap + asupan natrium `400–700 mg/jam` setiap `15–20 menit`.
+- **Perlengkapan Wajib & Aklimatisasi Ketinggian:** Untuk medan `Trail` atau jarak `> 42 km`, tampilkan daftar perlengkapan inti (hydration vest/botol, jaket tahan angin, lampu kepala untuk start malam/ultra, P3K ringkas, peluit) dan panduan aklimatisasi bila **Total Tanjakan `≥ 1.500 m`** (kurangi target intensitas di awal tanjakan, jaga detak jantung di bawah ambang atas Zona 3, dan ikuti perlengkapan wajib resmi panitia).

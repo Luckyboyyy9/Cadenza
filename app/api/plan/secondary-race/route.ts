@@ -4,7 +4,10 @@ import type { Json } from "@/lib/db/database.types";
 import { createClient, getAuthenticatedUser } from "@/lib/db/server";
 import { generatePlan, validatePlan } from "@/lib/training";
 import { diffDaysIso } from "@/lib/training/date";
-import { secondaryRaceSchema } from "@/lib/training/onboarding-schema";
+import {
+  secondaryRaceSchema,
+  validateSecondaryRaceSchedule,
+} from "@/lib/training/onboarding-schema";
 import { fetchPlanValidationContext } from "@/services/plan-view.service";
 import type { SecondaryRaceInput } from "@/types/training";
 
@@ -254,48 +257,16 @@ export async function POST(request: Request) {
   }
 
   const candidateDate = parsed.data.date;
-  if (diffDaysIso(ctx.bundle.todayIso, candidateDate) < 0) {
-    return NextResponse.json(
-      { error: "Tanggal lomba sisipan tidak boleh di masa lalu." },
-      { status: 400 },
-    );
-  }
-  if (
-    candidateDate < ctx.bundle.plan.startDate ||
-    candidateDate > ctx.bundle.plan.endDate
-  ) {
+  if (candidateDate < ctx.bundle.plan.startDate) {
     return NextResponse.json(
       {
-        error: `Tanggal lomba harus di dalam rentang rencana (${ctx.bundle.plan.startDate} – ${ctx.bundle.plan.endDate}).`,
-      },
-      { status: 400 },
-    );
-  }
-  if (
-    ctx.bundle.goal.raceDate &&
-    diffDaysIso(candidateDate, ctx.bundle.goal.raceDate) < 5
-  ) {
-    return NextResponse.json(
-      {
-        error:
-          "Lomba sisipan harus minimal 5 hari sebelum Lomba Utama agar pemulihan aman.",
-      },
-      { status: 400 },
-    );
-  }
-  const clash = existing.find(
-    (r) => Math.abs(diffDaysIso(r.date, candidateDate)) < 4,
-  );
-  if (clash) {
-    return NextResponse.json(
-      {
-        error: `Terlalu dekat dengan lomba "${clash.name}" (${clash.date}). Beri jarak minimal 4 hari.`,
+        error: `Tanggal lomba harus setelah rencana dimulai (${ctx.bundle.plan.startDate}).`,
       },
       { status: 400 },
     );
   }
 
-  const nextRace: SecondaryRaceInput = {
+  const candidateRace: SecondaryRaceInput = {
     id:
       parsed.data.id ??
       `race-${candidateDate}-${Math.random().toString(36).slice(2, 7)}`,
@@ -307,7 +278,20 @@ export async function POST(request: Request) {
     elevationGainM: parsed.data.elevationGainM,
   };
 
-  const validatedItem = secondaryRaceSchema.safeParse(nextRace);
+  const scheduleErr = validateSecondaryRaceSchedule({
+    candidate: candidateRace,
+    mainDistanceM: ctx.bundle.goal.distanceM,
+    mainRaceDate: ctx.bundle.goal.raceDate ?? undefined,
+    blockMaxDateIso: ctx.bundle.plan.endDate,
+    todayIso: ctx.bundle.todayIso,
+    otherRaces: existing,
+  });
+
+  if (scheduleErr) {
+    return NextResponse.json({ error: scheduleErr }, { status: 400 });
+  }
+
+  const validatedItem = secondaryRaceSchema.safeParse(candidateRace);
   if (!validatedItem.success) {
     return NextResponse.json(
       { error: "Parameter lomba sisipan tidak valid." },

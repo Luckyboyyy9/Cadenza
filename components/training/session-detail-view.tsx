@@ -59,6 +59,7 @@ import { ActivityImportSheet } from "@/components/integrations/activity-import-s
 import { CoachExplainCard } from "@/components/coach/coach-explain-card";
 import { QuickQuestionsCard } from "@/components/coach/quick-questions-card";
 import { SessionExercisesSection } from "@/components/exercises/session-exercises-section";
+import { RaceDayPlannerCard } from "./race-day-planner-card";
 import { TropicalPaceCalculator } from "./tropical-pace-calculator";
 
 interface SessionDetailViewProps {
@@ -421,7 +422,11 @@ export function SessionDetailView({
 
             <div
               className={`grid gap-2.5 rounded-xl border border-border bg-surface-2 p-3 ${
-                hrTarget ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-2"
+                hrTarget && session.targetPaceLowS !== null
+                  ? "grid-cols-1 sm:grid-cols-3"
+                  : hrTarget || session.targetPaceLowS !== null
+                    ? "grid-cols-2"
+                    : "grid-cols-1"
               }`}
             >
               {hrTarget ? (
@@ -435,17 +440,19 @@ export function SessionDetailView({
                   </span>
                 </div>
               ) : null}
-              <div>
-                <span className="block font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
-                  {copy.paceTargetLabel}
-                </span>
-                <span className="mt-0.5 block font-mono text-sm font-bold text-foreground tabular-nums">
-                  {formatPaceWindowId(
-                    session.targetPaceLowS,
-                    session.targetPaceHighS,
-                  )}
-                </span>
-              </div>
+              {session.targetPaceLowS !== null ? (
+                <div>
+                  <span className="block font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                    {copy.paceTargetLabel}
+                  </span>
+                  <span className="mt-0.5 block font-mono text-sm font-bold text-foreground tabular-nums">
+                    {formatPaceWindowId(
+                      session.targetPaceLowS,
+                      session.targetPaceHighS,
+                    )}
+                  </span>
+                </div>
+              ) : null}
               <div>
                 <span className="block font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
                   {copy.rpeTargetLabel}
@@ -566,6 +573,23 @@ export function SessionDetailView({
               fastSecPerKm={session.targetPaceLowS}
               slowSecPerKm={session.targetPaceHighS}
               targetRpe={session.targetRpe}
+            />
+          ) : null}
+
+          {/* FR-51 & FR-52: Race Day Planner & Trail/Ultra Nutrition + Gear Guide */}
+          {session.type === "race" ||
+          (bundle.goal?.surface === "trail" && session.type === "long_run") ? (
+            <RaceDayPlannerCard
+              distanceM={
+                session.plannedDistanceM ?? bundle.goal?.distanceM ?? 10_000
+              }
+              plannedDurationS={session.plannedDurationS ?? 3_600}
+              surface={bundle.goal?.surface ?? "road"}
+              elevationGainM={bundle.goal?.elevationGainM}
+              targetPaceLowS={session.targetPaceLowS}
+              targetPaceHighS={session.targetPaceHighS}
+              targetHr={hrTarget}
+              isHardRace={(session.targetRpe ?? 8) >= 6}
             />
           ) : null}
 

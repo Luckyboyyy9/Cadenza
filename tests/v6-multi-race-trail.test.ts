@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { generatePlan, validatePlan } from "@/lib/training";
+import {
+  checkPlanFeasibility,
+  generatePlan,
+  validatePlan,
+} from "@/lib/training";
 import {
   findIndonesianEventById,
   getIndonesianEventsBySurface,
@@ -11,6 +15,12 @@ import {
   validateOnboardingDates,
   type OnboardingPayload,
 } from "@/lib/training/onboarding-schema";
+import {
+  buildProgressBundle,
+  buildWeeklyCoachDigest,
+} from "@/lib/training/progress";
+import { buildRaceReports } from "@/lib/training/progress-v5";
+import { buildRaceDayPlan } from "@/lib/training/race-planner";
 import type { PlanInput } from "@/types/training";
 
 function createBasePlanInput(overrides?: Partial<PlanInput>): PlanInput {
@@ -49,7 +59,15 @@ describe("Indonesian Running Events Catalog (v0.6)", () => {
 
     expect(road.length).toBeGreaterThanOrEqual(7);
     expect(trail.length).toBeGreaterThanOrEqual(8);
+    expect(INDONESIA_RUNNING_EVENTS).toHaveLength(19);
     expect(INDONESIA_RUNNING_EVENTS.length).toBe(road.length + trail.length);
+
+    for (const ev of INDONESIA_RUNNING_EVENTS) {
+      expect(ev.name.length).toBeGreaterThan(2);
+      expect(["road", "trail"]).toContain(ev.surface);
+      expect(ev.distances.length).toBeGreaterThanOrEqual(1);
+      expect(ev.lastVerified).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
 
     const borobudur = findIndonesianEventById("borobudur-marathon");
     expect(borobudur?.surface).toBe("road");
@@ -79,14 +97,25 @@ describe("Road vs Trail Plan Generation (v0.6)", () => {
     const validation = validatePlan(plan, input);
     expect(validation.valid).toBe(true);
 
-    expect(plan.warnings.some((w) => w.includes("Time on Feet"))).toBe(true);
+    expect(plan.warnings.some((w) => w.includes("Lari Berbasis Waktu"))).toBe(
+      true,
+    );
 
     const allSessions = plan.weeks.flatMap((w) => w.sessions);
     expect(
       allSessions.some((s) =>
-        s.title.includes("Long Run Trail (Time on Feet)"),
+        s.title.includes("Lari Panjang Trail (Berbasis Waktu)"),
       ),
     ).toBe(true);
+    // FR-49b: Zero target pace on any Trail session or step
+    for (const s of allSessions) {
+      expect(s.targetPaceLowS).toBeNull();
+      expect(s.targetPaceHighS).toBeNull();
+      for (const st of s.structure) {
+        expect(st.targetPaceLowS).toBeUndefined();
+        expect(st.targetPaceHighS).toBeUndefined();
+      }
+    }
     expect(allSessions.some((s) => s.title.includes("Tanjakan"))).toBe(true);
     expect(
       allSessions.some((s) =>
@@ -218,8 +247,44 @@ describe("Multi-Race Support (A-Race + B/C Secondary Races)", () => {
     const parsed = onboardingPayloadSchema.safeParse(basePayload);
     expect(parsed.success).toBe(true);
     expect(validateOnboardingDates(basePayload, "2026-12-09")).toContain(
-      "minimal 5 hari sebelum Lomba Utama",
+      "minimal 14 hari sebelum Lomba Utama",
     );
+
+    const longSecondaryPayload: OnboardingPayload = {
+      ...basePayload,
+      secondaryRaces: [
+        {
+          id: "hm-too-close",
+          name: "HM Uji Coba",
+          date: "2027-02-25",
+          distanceM: 21_097,
+          priority: "tune_up",
+          surface: "road",
+        },
+      ],
+    };
+    expect(
+      validateOnboardingDates(longSecondaryPayload, "2026-12-09"),
+    ).toContain("minimal 21 hari sebelum Lomba Utama");
+
+    const longerThanMainPayload: OnboardingPayload = {
+      ...basePayload,
+      distancePreset: "10k",
+      customDistanceKm: 10,
+      secondaryRaces: [
+        {
+          id: "too-long",
+          name: "Race Lebih Panjang",
+          date: "2027-01-24",
+          distanceM: 21_097,
+          priority: "tune_up",
+          surface: "road",
+        },
+      ],
+    };
+    expect(
+      validateOnboardingDates(longerThanMainPayload, "2026-12-09"),
+    ).toContain("harus lebih pendek dari Lomba Utama");
 
     const clashPayload: OnboardingPayload = {
       ...basePayload,
@@ -267,5 +332,158 @@ describe("Multi-Race Support (A-Race + B/C Secondary Races)", () => {
     expect(validInput.goal.surface).toBe("trail");
     expect(validInput.goal.elevationGainM).toBe(2500);
     expect(validInput.goal.secondaryRaces).toHaveLength(1);
+  });
+});
+
+describe("FR-49b, FR-48b, FR-36, FR-51 & FR-52 Safety & Planner Rules (v0.7)", () => {
+  it("rejects unrealistic ultra goal for beginner in 12 weeks while allowing intermediate trail/marathon", () => {
+    const beginnerUltra = checkPlanFeasibility({
+      goal: {
+        distanceM: 100_000,
+        raceDate: "2027-03-07",
+        surface: "trail",
+      },
+      fitness: {
+        weeklyKm4w: 15,
+        longestRunM: 6_000,
+        guidanceMode: "heart_rate",
+      },
+      availability: {
+        daysAvailable: [1, 3, 5, 0],
+        longRunDay: 0,
+        maxMinutesByDay: { 1: 60, 3: 60, 5: 60 },
+        runsPerWeek: 4,
+      },
+      prefs: {
+        riskTolerance: "normal",
+        strength: true,
+        mobility: true,
+      },
+      startDate: "2026-12-09",
+    });
+    expect(beginnerUltra.feasible).toBe(false);
+    expect(beginnerUltra.reason).toContain("berisiko");
+
+    const intermediateTrail = checkPlanFeasibility(
+      createBasePlanInput({
+        goal: {
+          distanceM: 50_000,
+          raceDate: "2027-04-11",
+          surface: "trail",
+        },
+        fitness: {
+          weeklyKm4w: 38,
+          longestRunM: 16_000,
+          guidanceMode: "heart_rate",
+        },
+      }),
+    );
+    expect(intermediateTrail.feasible).toBe(true);
+  });
+
+  it("hides race predictions & VO2max when surface is trail or distance > 42 km and distinguishes secondary race reports", () => {
+    const trailBundle = buildProgressBundle({
+      weeks: [],
+      sessions: [],
+      logs: [],
+      activities: [],
+      todayIso: "2026-12-10",
+      vdot: 42,
+      goal: { distanceM: 50_000, surface: "trail" },
+    });
+    expect(trailBundle.predictions).toHaveLength(0);
+    expect(trailBundle.predictionsDisabledReason).toContain("Trail");
+    expect(trailBundle.estimatedVo2max.value).toBeNull();
+
+    const reports = buildRaceReports({
+      activities: [
+        {
+          id: "b-race-act",
+          provider: "intervals_icu",
+          matchedSessionId: null,
+          startedAt: "2027-01-24T06:00:00Z",
+          distanceM: 10_000,
+          movingTimeS: 3_200,
+          avgHr: 168,
+          trimp: 85,
+          aerobicDecouplingPct: 3.2,
+          isRaceFlag: true,
+        },
+      ],
+      sessions: [],
+      preRaceVdot: 40,
+      mainRaceDate: "2027-03-14",
+      secondaryRaceDates: ["2027-01-24"],
+    });
+    expect(reports[0]?.isMainRace).toBe(false);
+  });
+
+  it("shows Evaluasi Minggu badge from Sunday 18:00 through Monday 23:59", () => {
+    const baseArgs = {
+      weeklyVolume: [],
+      consistency: [],
+      hrZoneDistribution: [],
+      banister: {
+        currentCtl: 20,
+        currentAtl: 22,
+        currentTsb: -2,
+        formState: "optimal" as const,
+        formLabel: "Siap Latihan",
+        summary: "Stabil",
+        series: [],
+      },
+      weeks: [],
+      sessions: [],
+    };
+    // 2026-12-13 is Sunday; 2026-12-14 is Monday; 2026-12-15 is Tuesday
+    expect(
+      buildWeeklyCoachDigest({
+        ...baseArgs,
+        todayIso: "2026-12-13",
+        nowHour: 10,
+      }).showEvaluationBadge,
+    ).toBe(false);
+    expect(
+      buildWeeklyCoachDigest({
+        ...baseArgs,
+        todayIso: "2026-12-13",
+        nowHour: 18,
+      }).showEvaluationBadge,
+    ).toBe(true);
+    expect(
+      buildWeeklyCoachDigest({
+        ...baseArgs,
+        todayIso: "2026-12-14",
+        nowHour: 20,
+      }).showEvaluationBadge,
+    ).toBe(true);
+    expect(
+      buildWeeklyCoachDigest({
+        ...baseArgs,
+        todayIso: "2026-12-15",
+        nowHour: 9,
+      }).showEvaluationBadge,
+    ).toBe(false);
+  });
+
+  it("builds deterministic Race-Day Strategy, Hydration/Nutrition, H-7 Checklist, and Trail Gear/Altitude guides", () => {
+    const trailPlan = buildRaceDayPlan({
+      distanceM: 50_000,
+      plannedDurationS: 25_200,
+      surface: "trail",
+      elevationGainM: 2_600,
+      targetPaceLowS: null,
+      targetPaceHighS: null,
+      targetHr: { zoneNumber: 3, minBpm: 155, maxBpm: 170 },
+    });
+    expect(trailPlan.segments).toHaveLength(3);
+    expect(trailPlan.segments.every((s) => !s.guidance.includes("/km"))).toBe(
+      true,
+    );
+    expect(trailPlan.nutrition.hydrationMlPerHour).toBeGreaterThanOrEqual(700);
+    expect(trailPlan.prepChecklist).toHaveLength(4);
+    expect(trailPlan.trailGear.length).toBeGreaterThanOrEqual(4);
+    expect(trailPlan.altitudeGuidance).toContain("Total Tanjakan");
+    expect(trailPlan.disclaimer).toContain("non-medis");
   });
 });

@@ -124,10 +124,36 @@ function buildQualityStructure(
   qualityWorkM: number,
   totalDistanceM: number,
   zones: TrainingZones,
+  isTrail = false,
 ): SessionStep[] {
   const easyM = Math.max(1_000, totalDistanceM - qualityWorkM);
   const warmUpM = Math.round(easyM * 0.55);
   const coolDownM = Math.max(500, easyM - warmUpM);
+
+  const easyPaceFields = isTrail
+    ? {}
+    : {
+        targetPaceLowS: zones.zones.easy.fastSecPerKm,
+        targetPaceHighS: zones.zones.easy.slowSecPerKm,
+      };
+  const thresholdPaceFields = isTrail
+    ? {}
+    : {
+        targetPaceLowS: zones.zones.threshold.fastSecPerKm,
+        targetPaceHighS: zones.zones.threshold.slowSecPerKm,
+      };
+  const intervalPaceFields = isTrail
+    ? {}
+    : {
+        targetPaceLowS: zones.zones.interval.fastSecPerKm,
+        targetPaceHighS: zones.zones.interval.slowSecPerKm,
+      };
+  const repPaceFields = isTrail
+    ? {}
+    : {
+        targetPaceLowS: zones.zones.repetition.fastSecPerKm,
+        targetPaceHighS: zones.zones.repetition.slowSecPerKm,
+      };
 
   if (type === "tempo") {
     return [
@@ -135,24 +161,21 @@ function buildQualityStructure(
         label: "Pemanasan Easy",
         distanceM: warmUpM,
         zone: "easy",
-        targetPaceLowS: zones.zones.easy.fastSecPerKm,
-        targetPaceHighS: zones.zones.easy.slowSecPerKm,
+        ...easyPaceFields,
         targetRpe: 3,
       },
       {
         label: "Cruise Tempo (Ambang Laktat)",
         distanceM: qualityWorkM,
         zone: "threshold",
-        targetPaceLowS: zones.zones.threshold.fastSecPerKm,
-        targetPaceHighS: zones.zones.threshold.slowSecPerKm,
+        ...thresholdPaceFields,
         targetRpe: 7,
       },
       {
         label: "Pendinginan Easy",
         distanceM: coolDownM,
         zone: "easy",
-        targetPaceLowS: zones.zones.easy.fastSecPerKm,
-        targetPaceHighS: zones.zones.easy.slowSecPerKm,
+        ...easyPaceFields,
         targetRpe: 3,
       },
     ];
@@ -166,8 +189,7 @@ function buildQualityStructure(
         label: "Pemanasan Easy",
         distanceM: warmUpM,
         zone: "easy",
-        targetPaceLowS: zones.zones.easy.fastSecPerKm,
-        targetPaceHighS: zones.zones.easy.slowSecPerKm,
+        ...easyPaceFields,
         targetRpe: 3,
       },
       {
@@ -176,16 +198,14 @@ function buildQualityStructure(
         repeats,
         recoverySec: 120,
         zone: "interval",
-        targetPaceLowS: zones.zones.interval.fastSecPerKm,
-        targetPaceHighS: zones.zones.interval.slowSecPerKm,
+        ...intervalPaceFields,
         targetRpe: 8,
       },
       {
         label: "Pendinginan Easy",
         distanceM: coolDownM,
         zone: "easy",
-        targetPaceLowS: zones.zones.easy.fastSecPerKm,
-        targetPaceHighS: zones.zones.easy.slowSecPerKm,
+        ...easyPaceFields,
         targetRpe: 3,
       },
     ];
@@ -193,21 +213,21 @@ function buildQualityStructure(
 
   return [
     {
-      label: "Easy Run",
+      label: isTrail ? "Lari Santai Medan Berbukit" : "Easy Run",
       distanceM: Math.max(1_000, totalDistanceM - 600),
       zone: "easy",
-      targetPaceLowS: zones.zones.easy.fastSecPerKm,
-      targetPaceHighS: zones.zones.easy.slowSecPerKm,
+      ...easyPaceFields,
       targetRpe: 3,
     },
     {
-      label: "4–6×20 detik Strides / Tanjakan Ringan",
+      label: isTrail
+        ? "4–6×20 detik Power Hike / Tanjakan Ringan"
+        : "4–6×20 detik Strides / Tanjakan Ringan",
       distanceM: 600,
       repeats: 1,
       recoverySec: 60,
       zone: "repetition",
-      targetPaceLowS: zones.zones.repetition.fastSecPerKm,
-      targetPaceHighS: zones.zones.repetition.slowSecPerKm,
+      ...repPaceFields,
       targetRpe: 7,
     },
   ];
@@ -273,10 +293,16 @@ function repairPlan(plan: GeneratedPlan, input: PlanInput): GeneratedPlan {
           const s = w.sessions.find((item) => item.id === v.sessionId);
           if (s && s.type !== "race") {
             s.type = "easy";
-            s.title = "Easy Aerobic Run";
+            s.title = "Lari Santai";
             s.isHard = false;
-            s.targetPaceLowS = plan.zones.zones.easy.fastSecPerKm;
-            s.targetPaceHighS = plan.zones.zones.easy.slowSecPerKm;
+            s.targetPaceLowS =
+              input.goal.surface === "trail"
+                ? null
+                : plan.zones.zones.easy.fastSecPerKm;
+            s.targetPaceHighS =
+              input.goal.surface === "trail"
+                ? null
+                : plan.zones.zones.easy.slowSecPerKm;
             s.targetRpe = 3;
             s.structure = [];
           }
@@ -307,6 +333,7 @@ function repairPlan(plan: GeneratedPlan, input: PlanInput): GeneratedPlan {
               ),
               s.plannedDistanceM,
               plan.zones,
+              input.goal.surface === "trail",
             );
           }
         }
@@ -424,6 +451,92 @@ function repairPlan(plan: GeneratedPlan, input: PlanInput): GeneratedPlan {
   return plan;
 }
 
+export interface PlanFeasibilityResult {
+  feasible: boolean;
+  reason?: string;
+  suggestedDistanceKm?: number;
+  suggestedMinWeeks?: number;
+}
+
+/**
+ * FR-49b: Verifies whether the user's current fitness baseline and remaining weeks
+ * can safely reach marathon/ultra/long trail readiness without violating 10% progression rules.
+ * Pure deterministic function.
+ */
+export function checkPlanFeasibility(input: PlanInput): PlanFeasibilityResult {
+  const isTrail = input.goal.surface === "trail";
+  const distM = input.goal.distanceM;
+  if (distM < 35_000 && !(isTrail && distM >= 25_000)) {
+    return { feasible: true };
+  }
+
+  const level = classifyRunnerLevel(input.fitness);
+  const planMondayStart = getMondayOfWeekIso(input.startDate);
+  let totalWeeks = input.blockWeeks ?? 10;
+  if (input.goal.raceDate) {
+    const raceMonday = getMondayOfWeekIso(input.goal.raceDate);
+    totalWeeks = Math.max(
+      4,
+      Math.round(diffDaysIso(planMondayStart, raceMonday) / 7) + 1,
+    );
+  } else {
+    totalWeeks = Math.min(16, Math.max(6, totalWeeks));
+  }
+
+  const hasRace = Boolean(input.goal.raceDate);
+  const taperWeeks = hasRace ? getTaperWeekCount(distM, totalWeeks) : 0;
+  const growthWeeks = Math.max(1, Math.floor((totalWeeks - taperWeeks) * 0.75));
+  const peakCapKm = getGoalPeakVolumeCapKm(distM, level);
+  const growth = GROWTH_RATE[input.prefs.riskTolerance];
+  const startKm = Math.max(
+    8,
+    input.fitness.weeklyKm4w > 0
+      ? input.fitness.weeklyKm4w
+      : level === "beginner"
+        ? 9
+        : 18,
+  );
+  const startLongestKm = Math.max(4, input.fitness.longestRunM / 1000);
+
+  const projectedPeakKm = Math.min(
+    peakCapKm,
+    Math.max(
+      startKm * Math.pow(1 + growth, growthWeeks),
+      startKm < 20 ? startKm + growthWeeks * 2.2 : 0,
+    ),
+  );
+  const projectedLongestKm = Math.min(
+    32,
+    Math.max(
+      startLongestKm,
+      Math.min(
+        projectedPeakKm * 0.35,
+        startLongestKm * Math.pow(1.09, Math.min(growthWeeks, 8)),
+      ),
+    ),
+  );
+
+  const minReqWeeklyKm = distM > 55_000 ? 45 : distM >= 40_000 ? 34 : 24;
+  const minReqLongestKm = distM > 55_000 ? 22 : distM >= 40_000 ? 18 : 14;
+
+  if (
+    projectedPeakKm < minReqWeeklyKm ||
+    projectedLongestKm < minReqLongestKm
+  ) {
+    const distKmLabel = Math.round((distM / 1000) * 10) / 10;
+    const suggestedDistanceKm = projectedPeakKm >= 28 ? 21 : 10;
+    const suggestedMinWeeks = distM > 55_000 ? 24 : 18;
+    return {
+      feasible: false,
+      suggestedDistanceKm,
+      suggestedMinWeeks,
+      reason: `Target ${distKmLabel} km dalam ${totalWeeks} minggu terlalu berisiko dari baseline saat ini (${Math.round(startKm)} km/minggu). Pilih target lebih dekat (${suggestedDistanceKm} km) atau geser tanggal lomba minimal ${suggestedMinWeeks} minggu lagi.`,
+    };
+  }
+
+  return { feasible: true };
+}
+
 /**
  * Generates a periodized, evidence-based training plan tailored to the user's goal,
  * fitness baseline, schedule, and preferences. Guaranteed to pass validatePlan().
@@ -453,12 +566,12 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
   }
   if (isTrail) {
     warnings.push(
-      "Target lomba Trail memprioritaskan waktu gerak di kaki (Time on Feet), kekuatan tanjakan, dan kontrol detak jantung daripada pace rata-rata di aspal.",
+      "Target lomba Trail memprioritaskan Lari Berbasis Waktu, kekuatan tanjakan, dan kontrol detak jantung atau Skala Usaha (target pace dinonaktifkan karena kontur tanjakan/turunan).",
     );
   }
   if (secondaryRaces.length > 0) {
     warnings.push(
-      `Terpasang ${secondaryRaces.length} lomba sisipan dengan penyesuaian beban (mini-taper & hari pemulihan) sebelum ${input.goal.eventName ?? "Lomba Utama"}.`,
+      `Terpasang ${secondaryRaces.length} lomba sisipan dengan Pengurangan Beban Singkat dan hari pemulihan sebelum ${input.goal.eventName ?? "Lomba Utama"}.`,
     );
   }
 
@@ -1095,9 +1208,10 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
             workM,
             distM,
             zones,
+            isTrail,
           ),
-          targetPaceLowS: zoneTarget.fastSecPerKm,
-          targetPaceHighS: zoneTarget.slowSecPerKm,
+          targetPaceLowS: isTrail ? null : zoneTarget.fastSecPerKm,
+          targetPaceHighS: isTrail ? null : zoneTarget.slowSecPerKm,
           targetRpe:
             sessionQualityType === "interval"
               ? 8
@@ -1125,8 +1239,8 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
           plannedDistanceM: distM,
           plannedDurationS: durationS,
           structure: [],
-          targetPaceLowS: zones.zones.easy.fastSecPerKm,
-          targetPaceHighS: zones.zones.easy.slowSecPerKm,
+          targetPaceLowS: isTrail ? null : zones.zones.easy.fastSecPerKm,
+          targetPaceHighS: isTrail ? null : zones.zones.easy.slowSecPerKm,
           targetRpe: 3,
           isHard: false,
           status: "scheduled",
@@ -1173,7 +1287,7 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
           ? `Lomba Uji Coba: ${weekSecondaryRace.name}`
           : `Lomba Santai: ${weekSecondaryRace.name}`
         : isTrail
-          ? "Long Run Trail (Time on Feet)"
+          ? "Lari Panjang Trail (Berbasis Waktu)"
           : "Long Run Santai";
 
     const anchorPurpose = isFinalRaceWeek
@@ -1199,12 +1313,16 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
       plannedDistanceM: plannedLongRunM,
       plannedDurationS: anchorDurationS,
       structure: [],
-      targetPaceLowS: isHardAnchorRace
-        ? racePaceSec
-        : zones.zones.easy.fastSecPerKm,
-      targetPaceHighS: isHardAnchorRace
-        ? Math.round(racePaceSec * 1.06)
-        : zones.zones.easy.slowSecPerKm,
+      targetPaceLowS: isTrail
+        ? null
+        : isHardAnchorRace
+          ? racePaceSec
+          : zones.zones.easy.fastSecPerKm,
+      targetPaceHighS: isTrail
+        ? null
+        : isHardAnchorRace
+          ? Math.round(racePaceSec * 1.06)
+          : zones.zones.easy.slowSecPerKm,
       targetRpe: isFinalRaceWeek
         ? 8
         : weekSecondaryRace?.priority === "tune_up"

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/db/database.types";
 import {
+  checkPlanFeasibility,
   computeHeartRateZones,
   generatePlan,
   validatePlan,
@@ -79,6 +80,14 @@ export function previewOnboardingPlan(
         },
       }
     : baseInput;
+  const feasibility = checkPlanFeasibility(input);
+  if (!feasibility.feasible) {
+    throw new Error(
+      feasibility.reason ??
+        "Target jarak terlalu jauh untuk durasi persiapan saat ini. Tambah durasi minggu atau pilih jarak lebih dekat.",
+    );
+  }
+
   const plan = generatePlan(input);
   const validation = validatePlan(plan, input);
 

@@ -76,7 +76,7 @@ export function StepList({ steps }: StepListProps) {
                   )}
                 </span>
               ) : null}
-              {step.targetRpe ? <span>RPE {step.targetRpe}/10</span> : null}
+              {step.targetRpe ? <span>Usaha {step.targetRpe}/10</span> : null}
               {step.recoverySec && step.recoverySec > 0 ? (
                 <span>Pemulihan {step.recoverySec} detik</span>
               ) : null}

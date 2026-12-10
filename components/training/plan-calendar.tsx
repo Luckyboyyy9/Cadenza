@@ -403,7 +403,9 @@ export function PlanCalendar({
                   <Route className="h-3 w-3 text-primary" aria-hidden="true" />
                 )}
                 <span>
-                  {goalMeta.surface === "trail" ? "Trail" : "Road"}
+                  {goalMeta.surface === "trail"
+                    ? "Trail (Lintas Alam)"
+                    : "Road (Jalan Raya)"}
                   {goalMeta.eventName ? ` · ${goalMeta.eventName}` : ""}
                 </span>
               </span>
@@ -799,7 +801,7 @@ export function PlanCalendar({
             <div>
               <h2 className="flex items-center gap-2 font-display text-lg font-bold text-foreground">
                 <Trophy className="h-5 w-5 text-primary" aria-hidden="true" />
-                <span>Lomba Sisipan (B-Race / C-Race)</span>
+                <span>Lomba Sisipan (Uji Coba / Lomba Santai)</span>
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-muted">
                 Tambahkan lomba uji coba atau lomba santai sebelum Lomba Utama.
@@ -827,7 +829,7 @@ export function PlanCalendar({
                           {formatIsoDateShortId(r.date)} ·{" "}
                           {Math.round((r.distanceM / 1000) * 10) / 10} km ·{" "}
                           {r.priority === "tune_up"
-                            ? "Uji Coba (Mini-Taper)"
+                            ? "Uji Coba (Pengurangan Beban Singkat)"
                             : "Lomba Santai"}
                         </p>
                       </div>
@@ -955,7 +957,7 @@ export function PlanCalendar({
                         : "border-border bg-surface text-foreground hover:bg-surface-3"
                     }`}
                   >
-                    Uji Coba (Mini-Taper)
+                    Uji Coba (Pengurangan Beban Singkat)
                   </button>
                   <button
                     type="button"

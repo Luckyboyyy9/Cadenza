@@ -22,6 +22,7 @@ import type {
   CustomHeartRateZones,
   HeartRateRange,
   RacePrediction,
+  RaceSurface,
   SessionType,
   TrainingPhase,
 } from "@/types/training";
@@ -118,6 +119,7 @@ export interface WeeklyCoachDigest {
   focusImprovement: string;
   nextWeekPreview: string;
   isSunday: boolean;
+  showEvaluationBadge: boolean;
 }
 
 export interface ProgressBundle {
@@ -131,6 +133,7 @@ export interface ProgressBundle {
   consistencyPctOverall: number;
   consistencySummary: string;
   predictions: Array<RacePrediction & { label: string }>;
+  predictionsDisabledReason: string | null;
   predictionSummary: string;
   hrZoneDistribution: HrZoneDistributionItem[];
   hrZoneSummary: string;
@@ -1005,6 +1008,7 @@ export function buildSessionAutoReview(options: {
 
 export function buildWeeklyCoachDigest(options: {
   todayIso: string;
+  nowHour?: number;
   weeklyVolume: WeeklyVolumePoint[];
   consistency: ConsistencyWeekPoint[];
   hrZoneDistribution: HrZoneDistributionItem[];
@@ -1012,7 +1016,11 @@ export function buildWeeklyCoachDigest(options: {
   weeks: DbPlanWeekRow[];
   sessions: DbSessionRow[];
 }): WeeklyCoachDigest {
-  const isSunday = getDayOfWeekIso(options.todayIso) === 0;
+  const dow = getDayOfWeekIso(options.todayIso);
+  const isSunday = dow === 0;
+  const showEvaluationBadge =
+    (dow === 0 && (options.nowHour === undefined || options.nowHour >= 18)) ||
+    dow === 1;
   const activeWeekIdx =
     options.weeks.find((w) =>
       options.sessions.some(
@@ -1079,6 +1087,7 @@ export function buildWeeklyCoachDigest(options: {
     focusImprovement,
     nextWeekPreview,
     isSunday,
+    showEvaluationBadge,
   };
 }
 
@@ -1088,9 +1097,10 @@ export function buildProgressBundle(options: {
   logs: DbSessionLogSummary[];
   activities: ProgressActivityInput[];
   todayIso: string;
+  nowHour?: number;
   vdot: number | null;
   recentRace?: { distanceM: number; timeS: number };
-  goal?: { distanceM: number; targetTimeS?: number };
+  goal?: { distanceM: number; targetTimeS?: number; surface?: RaceSurface };
   weeklyKm4w?: number;
   hrZones?: CustomHeartRateZones;
   hrMax?: number | null;
@@ -1160,19 +1170,34 @@ export function buildProgressBundle(options: {
     { label: "Marathon", distanceM: 42_195 },
   ] as const;
 
-  const predictions = predictionTargets.map((target) => ({
-    label: target.label,
-    ...predictRaceTimeRange({
-      knownDistanceM,
-      knownTimeS,
-      targetDistanceM: target.distanceM,
-      weeklyKm4w: options.weeklyKm4w,
-    }),
-  }));
+  const isPredictionsHidden =
+    options.goal?.surface === "trail" ||
+    (options.goal?.distanceM ?? 0) > 42_195;
 
-  const predictionSummary = options.vdot
-    ? `Perkiraan waktu finis dari catatan kebugaran Anda saat ini (skor kebugaran ${options.vdot.toFixed(1)}). Hasil asli saat lomba tetap dipengaruhi cuaca, rute, dan kondisi hari H — bukan jaminan.`
-    : "Perkiraan waktu awal dari target kecepatan latihan saat ini. Catat hasil lari atau lomba terbaru agar perkiraannya lebih akurat.";
+  const predictionsDisabledReason = isPredictionsHidden
+    ? options.goal?.surface === "trail"
+      ? "Tidak tersedia untuk medan Trail karena rute menanjak/turunan tidak dapat diprediksi dengan rumus pace aspal."
+      : "Tidak tersedia untuk jarak ultra di atas 42,2 km."
+    : null;
+
+  const predictions = isPredictionsHidden
+    ? []
+    : predictionTargets.map((target) => ({
+        label: target.label,
+        ...predictRaceTimeRange({
+          knownDistanceM,
+          knownTimeS,
+          targetDistanceM: target.distanceM,
+          weeklyKm4w: options.weeklyKm4w,
+        }),
+      }));
+
+  const predictionSummary = isPredictionsHidden
+    ? (predictionsDisabledReason ??
+      "Tidak tersedia untuk medan atau jarak ini.")
+    : options.vdot
+      ? `Perkiraan waktu finis dari catatan kebugaran Anda saat ini (skor kebugaran ${options.vdot.toFixed(1)}). Hasil asli saat lomba tetap dipengaruhi cuaca, rute, dan kondisi hari H — bukan jaminan.`
+      : "Perkiraan waktu awal dari target kecepatan latihan saat ini. Catat hasil lari atau lomba terbaru agar perkiraannya lebih akurat.";
 
   const { items: hrZoneDistribution, summary: hrZoneSummary } =
     computeHrZoneDistribution({
@@ -1183,15 +1208,23 @@ export function buildProgressBundle(options: {
       hrRest: options.hrRest,
     });
 
-  const estimatedVo2max = computeEstimatedVo2max({
-    vdot: options.vdot,
-    recentRace: options.recentRace,
-    activities: options.activities,
-    todayIso: options.todayIso,
-  });
+  const estimatedVo2max = isPredictionsHidden
+    ? {
+        value: null,
+        category: "Tidak berlaku",
+        summary:
+          "Skor Kebugaran Lari (VO2max) dan Prediksi Lomba disembunyikan untuk medan Trail dan jarak di atas 42 km.",
+      }
+    : computeEstimatedVo2max({
+        vdot: options.vdot,
+        recentRace: options.recentRace,
+        activities: options.activities,
+        todayIso: options.todayIso,
+      });
 
   const weeklyDigest = buildWeeklyCoachDigest({
     todayIso: options.todayIso,
+    nowHour: options.nowHour,
     weeklyVolume,
     consistency,
     hrZoneDistribution,
@@ -1216,6 +1249,7 @@ export function buildProgressBundle(options: {
     consistencyPctOverall,
     consistencySummary,
     predictions,
+    predictionsDisabledReason,
     predictionSummary,
     hrZoneDistribution,
     hrZoneSummary,

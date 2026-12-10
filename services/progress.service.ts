@@ -111,9 +111,21 @@ export async function fetchUserProgressBundle(
     return null;
   }
 
-  const todayIso =
-    bundle?.todayIso ??
-    getTodayIsoInTimezone(profile?.timezone ?? "Asia/Jakarta");
+  const timezone = profile?.timezone ?? "Asia/Jakarta";
+  const todayIso = bundle?.todayIso ?? getTodayIsoInTimezone(timezone);
+  const nowHour = (() => {
+    try {
+      const hourStr = new Intl.DateTimeFormat("en-GB", {
+        timeZone: timezone,
+        hour: "2-digit",
+        hour12: false,
+      }).format(new Date());
+      const parsed = Number(hourStr);
+      return Number.isFinite(parsed) ? parsed : 12;
+    } catch {
+      return 12;
+    }
+  })();
 
   const base = buildProgressBundle({
     weeks: bundle?.weeks ?? [],
@@ -121,6 +133,7 @@ export async function fetchUserProgressBundle(
     logs: bundle?.logs ?? [],
     activities,
     todayIso,
+    nowHour,
     vdot: fitness?.vdot ? Number(fitness.vdot) : null,
     recentRace:
       fitness?.recent_race_distance_m && fitness?.recent_race_time_s
@@ -133,6 +146,7 @@ export async function fetchUserProgressBundle(
       ? {
           distanceM: bundle.goal.distanceM,
           targetTimeS: bundle.goal.targetTimeS ?? undefined,
+          surface: bundle.goal.surface,
         }
       : undefined,
     weeklyKm4w: fitness?.weekly_km_4w
@@ -197,6 +211,9 @@ export async function fetchUserProgressBundle(
     preRaceWeeklyKm4w: fitness?.weekly_km_4w
       ? Number(fitness.weekly_km_4w)
       : null,
+    mainRaceDate: bundle?.goal?.raceDate ?? null,
+    secondaryRaceDates: (bundle?.goal?.secondaryRaces ?? []).map((r) => r.date),
+    suppressPredictions: Boolean(base.predictionsDisabledReason),
   });
 
   const personalRecords = computePersonalRecords({

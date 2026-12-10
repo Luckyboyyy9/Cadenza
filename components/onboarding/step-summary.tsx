@@ -148,10 +148,10 @@ export function StepSummary({ summary }: StepSummaryProps) {
                   ? summary.eventName
                   : "Program Lari Terpersonalisasi"}
               </p>
-              <span className="rounded-md border border-border bg-surface-2 px-2 py-0.5 text-[11px] font-semibold text-foreground uppercase">
+              <span className="rounded-md border border-border bg-surface-2 px-2 py-0.5 text-[11px] font-semibold text-foreground">
                 {summary.surface === "trail"
-                  ? `Trail${summary.elevationGainM ? ` · +${summary.elevationGainM}m D+` : ""}`
-                  : "Road"}
+                  ? `Trail (Lintas Alam)${summary.elevationGainM ? ` · Total Tanjakan ${summary.elevationGainM} m` : ""}`
+                  : "Road (Jalan Raya)"}
               </span>
               {summary.secondaryRacesCount > 0 ? (
                 <span className="rounded-md border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">

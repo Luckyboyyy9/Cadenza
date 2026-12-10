@@ -6,6 +6,8 @@ export interface IndonesiaEventDistanceOption {
   elevationGainM?: number;
 }
 
+export const INDONESIA_EVENTS_LAST_VERIFIED = "2026-12-09";
+
 export interface IndonesiaRunningEvent {
   id: string;
   name: string;
@@ -14,6 +16,7 @@ export interface IndonesiaRunningEvent {
   typicalMonth: string;
   distances: ReadonlyArray<IndonesiaEventDistanceOption>;
   terrainNote: string;
+  lastVerified: string;
 }
 
 /**
@@ -21,7 +24,9 @@ export interface IndonesiaRunningEvent {
  * Typical months and categories are grounded for runner convenience;
  * exact race dates are always entered by the user.
  */
-export const INDONESIA_RUNNING_EVENTS: ReadonlyArray<IndonesiaRunningEvent> = [
+const RAW_INDONESIA_RUNNING_EVENTS: ReadonlyArray<
+  Omit<IndonesiaRunningEvent, "lastVerified">
+> = [
   // === ROAD RUNNING EVENTS ===
   {
     id: "maybank-marathon",
@@ -305,6 +310,12 @@ export const INDONESIA_RUNNING_EVENTS: ReadonlyArray<IndonesiaRunningEvent> = [
       "Perbukitan kaldera Danau Toba dengan singletrack terbuka, angin punggungan, dan desa adat Batak.",
   },
 ];
+
+export const INDONESIA_RUNNING_EVENTS: ReadonlyArray<IndonesiaRunningEvent> =
+  RAW_INDONESIA_RUNNING_EVENTS.map((ev) => ({
+    ...ev,
+    lastVerified: INDONESIA_EVENTS_LAST_VERIFIED,
+  }));
 
 export function getIndonesianEventsBySurface(
   surface: RaceSurface,

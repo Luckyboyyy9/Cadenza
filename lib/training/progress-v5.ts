@@ -358,6 +358,7 @@ export interface RaceReportSummary {
   hasLateHrDrift: boolean;
   nextBlockNote: string;
   provider: string;
+  isMainRace: boolean;
 }
 
 export interface RaceActivityWithRaw extends ProgressActivityInput {
@@ -383,8 +384,12 @@ export function buildRaceReports(options: {
   sessions: DbSessionRow[];
   preRaceVdot: number | null;
   preRaceWeeklyKm4w?: number | null;
+  mainRaceDate?: string | null;
+  secondaryRaceDates?: string[];
+  suppressPredictions?: boolean;
 }): RaceReportSummary[] {
   const sessionMap = new Map(options.sessions.map((s) => [s.id, s]));
+  const secondarySet = new Set(options.secondaryRaceDates ?? []);
 
   const raceActs = options.activities
     .filter((act) => {
@@ -399,7 +404,10 @@ export function buildRaceReports(options: {
   return raceActs.slice(0, 5).map((act) => {
     const distanceLabel = resolveDistanceLabel(act.distanceM);
     const pred =
-      options.preRaceVdot && options.preRaceVdot >= 15
+      !options.suppressPredictions &&
+      act.distanceM <= 42_195 &&
+      options.preRaceVdot &&
+      options.preRaceVdot >= 15
         ? (() => {
             const vdotZones = deriveTrainingZonesFromVdot(
               options.preRaceVdot,
@@ -454,9 +462,15 @@ export function buildRaceReports(options: {
         "Paruh akhir terasa lebih berat; setelah pemulihan penuh, blok berikutnya sebaiknya memperkuat Long Run santai dan strategi hidrasi.";
     }
 
+    const actDateIso = act.startedAt.slice(0, 10);
+    const isSecondaryMatch = secondarySet.has(actDateIso);
+    const isMainRace =
+      !isSecondaryMatch &&
+      (!options.mainRaceDate || actDateIso >= options.mainRaceDate);
+
     return {
       activityId: act.id,
-      dateIso: act.startedAt.slice(0, 10),
+      dateIso: actDateIso,
       distanceKm: Math.round((act.distanceM / 1000) * 10) / 10,
       distanceLabel,
       officialTimeS: act.movingTimeS,
@@ -477,6 +491,7 @@ export function buildRaceReports(options: {
       hasLateHrDrift,
       nextBlockNote,
       provider: act.provider,
+      isMainRace,
     };
   });
 }

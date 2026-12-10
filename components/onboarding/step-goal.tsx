@@ -262,6 +262,10 @@ export function StepGoal({
                 </span>
               </div>
               <p className="mt-1 text-muted">{selectedEvent.terrainNote}</p>
+              <p className="mt-1.5 text-[11px] text-muted">
+                Data event dicek per {selectedEvent.lastVerified}; periksa jarak
+                dan tanggal resmi di situs penyelenggara.
+              </p>
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {selectedEvent.distances.map((opt) => {
                   const dKm = Math.round((opt.distanceM / 1000) * 10) / 10;
@@ -311,7 +315,7 @@ export function StepGoal({
                 min={200}
                 max={9500}
                 step={100}
-                unitLabel="m D+"
+                unitLabel="m Total Tanjakan"
                 valueText={`+${data.elevationGainM ?? 1200} meter`}
                 onChange={(val) => onChange({ elevationGainM: val })}
               />
@@ -476,7 +480,7 @@ export function StepGoal({
                     {race.date} ·{" "}
                     {Math.round((race.distanceM / 1000) * 10) / 10} km ·{" "}
                     {race.priority === "tune_up"
-                      ? "Uji Coba (Mini-Taper)"
+                      ? "Uji Coba (Pengurangan Beban Singkat)"
                       : "Lomba Santai"}
                   </p>
                 </div>
@@ -587,7 +591,7 @@ export function StepGoal({
                     : "border-border bg-surface text-foreground hover:bg-surface-3"
                 }`}
               >
-                Uji Coba (Mini-Taper)
+                Uji Coba (Pengurangan Beban Singkat)
               </button>
               <button
                 type="button"

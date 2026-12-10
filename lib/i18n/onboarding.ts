@@ -46,18 +46,18 @@ export const ONBOARDING_COPY = {
     surfaceTitle: "Medan lomba utama",
     surfaceModes: {
       road: {
-        label: "Lari Jalan Raya (Road)",
+        label: "Road (Jalan Raya)",
         desc: "Aspal atau lintasan datar seperti Maraton & 10K kota.",
       },
       trail: {
-        label: "Lari Lintas Alam (Trail)",
-        desc: "Jalur gunung, tanjakan/turunan curam, dan fokus Time on Feet.",
+        label: "Trail (Lintas Alam)",
+        desc: "Jalur gunung, tanjakan/turunan curam, dan Lari Berbasis Waktu.",
       },
     },
     eventCatalogLabel: "Pilih event populer Indonesia (opsional)",
     eventCatalogPlaceholder: "Cari atau pilih event lari...",
     eventCatalogCustomOption: "Target Pribadi / Event Lainnya",
-    elevationGainLabel: "Perkiraan total tanjakan / Elevation Gain (meter)",
+    elevationGainLabel: "Perkiraan Total Tanjakan (meter)",
     distanceTitle: "Jarak target",
     presets: [
       { id: "5k", label: "5K", hint: "Cepat & seru", km: 5 },
@@ -165,7 +165,7 @@ export const ONBOARDING_COPY = {
       {
         id: "normal",
         label: "Normal",
-        desc: "Seimbang ~8%/minggu dengan minggu cutback rutin.",
+        desc: "Seimbang ~8%/minggu dengan Minggu Pemulihan rutin.",
       },
       {
         id: "aggressive",

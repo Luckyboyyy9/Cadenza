@@ -50,6 +50,8 @@ interface TodayBentoProps {
   optimalRunWindow?: OptimalRunningWindow | null;
   zoneRecheck?: ZoneRecheckAdvice;
   showOnboardingSuccess?: boolean;
+  upcomingRaceHref?: string | null;
+  upcomingRaceTitle?: string | null;
 }
 
 export function TodayBento({
@@ -61,6 +63,8 @@ export function TodayBento({
   optimalRunWindow = null,
   zoneRecheck,
   showOnboardingSuccess = false,
+  upcomingRaceHref = null,
+  upcomingRaceTitle = null,
 }: TodayBentoProps) {
   const router = useRouter();
   const copy = TRAINING_UI_COPY.today;
@@ -235,15 +239,17 @@ export function TodayBento({
                         : ""}
                     </span>
                   ) : null}
-                  <span>
-                    Acuan:{" "}
-                    <strong className="text-foreground">
-                      {formatPaceWindowId(
-                        session.targetPaceLowS,
-                        session.targetPaceHighS,
-                      )}
-                    </strong>
-                  </span>
+                  {session.targetPaceLowS !== null ? (
+                    <span>
+                      Acuan:{" "}
+                      <strong className="text-foreground">
+                        {formatPaceWindowId(
+                          session.targetPaceLowS,
+                          session.targetPaceHighS,
+                        )}
+                      </strong>
+                    </span>
+                  ) : null}
                   {session.targetRpe ? (
                     <span>
                       Usaha{" "}
@@ -472,6 +478,26 @@ export function TodayBento({
           <Link href="/onboarding" className="shrink-0">
             <Button type="button" variant="secondary" size="sm">
               Atur Siklus Baru
+            </Button>
+          </Link>
+        </BentoCard>
+      ) : upcomingRaceHref ? (
+        <BentoCard
+          variant="inset"
+          className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center"
+        >
+          <div className="min-w-0">
+            <p className="font-sans text-sm font-bold text-foreground">
+              Perencana Hari Lomba & Panduan Hidrasi Siap
+            </p>
+            <p className="mt-0.5 text-xs text-muted">
+              Cek strategi segmen, target cairan/energi, serta daftar persiapan
+              H-7 s.d. Hari H untuk {upcomingRaceTitle ?? "lomba mendatang"}.
+            </p>
+          </div>
+          <Link href={upcomingRaceHref} className="shrink-0">
+            <Button type="button" variant="secondary" size="sm">
+              Buka Perencana Lomba
             </Button>
           </Link>
         </BentoCard>

@@ -3,6 +3,7 @@ import { createClient, getAuthenticatedUser } from "@/lib/db/server";
 import { redirect } from "next/navigation";
 import { TRAINING_UI_COPY } from "@/lib/i18n/training-ui";
 import { buildTodayDashboard } from "@/lib/training/dashboard";
+import { diffDaysIso } from "@/lib/training/date";
 import {
   getSessionHeartRateTarget,
   resolveTrainingZones,
@@ -114,6 +115,15 @@ export default async function TodayPage(props: {
         )
       : null;
 
+  const upcomingRaceSession = bundle
+    ? (bundle.sessions.find(
+        (s) =>
+          s.type === "race" &&
+          s.date >= bundle.todayIso &&
+          diffDaysIso(bundle.todayIso, s.date) <= 14,
+      ) ?? null)
+    : null;
+
   return (
     <AppShell>
       <AppHeader
@@ -177,6 +187,10 @@ export default async function TodayPage(props: {
                   : undefined
               }
               showOnboardingSuccess={searchParams.onboarding === "success"}
+              upcomingRaceHref={
+                upcomingRaceSession ? `/plan/${upcomingRaceSession.id}` : null
+              }
+              upcomingRaceTitle={upcomingRaceSession?.title ?? null}
             />
             <NotificationPermissionCard compact />
             <InstallPromptCard />

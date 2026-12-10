@@ -977,7 +977,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
               Ringkasan Mingguan (Minggu {progress.weeklyDigest.weekIndex})
             </h2>
           </div>
-          {progress.weeklyDigest.isSunday ? (
+          {progress.weeklyDigest.showEvaluationBadge ? (
             <StickerChip variant="volt" className="px-2 py-0.5 text-[10px]">
               Evaluasi Minggu
             </StickerChip>
@@ -1152,64 +1152,76 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => setRaceOpen(true)}
-              className="gap-1.5"
-            >
-              <PlusCircle className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Catat Hasil Lomba</span>
-            </Button>
+            {!progress.predictionsDisabledReason ? (
+              <>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setRaceOpen(true)}
+                  className="gap-1.5"
+                >
+                  <PlusCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Catat Hasil Lomba</span>
+                </Button>
 
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setShowPredictionTable((prev) => !prev)}
-              className="gap-1.5 border border-border"
-            >
-              <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>
-                {showPredictionTable ? "Sembunyikan Tabel" : "Tabel Data"}
-              </span>
-            </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowPredictionTable((prev) => !prev)}
+                  className="gap-1.5 border border-border"
+                >
+                  <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    {showPredictionTable ? "Sembunyikan Tabel" : "Tabel Data"}
+                  </span>
+                </Button>
+              </>
+            ) : null}
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          {progress.predictions.map((pred) => (
-            <div
-              key={pred.label}
-              className="rounded-xl border border-border bg-surface-2 p-3"
-            >
-              <div className="flex items-center justify-between gap-1">
-                <StickerChip
-                  variant="volt"
-                  className="px-1.5 py-0.5 text-[9px] whitespace-nowrap sm:px-2 sm:text-[10px]"
+        {progress.predictionsDisabledReason ? (
+          <p className="rounded-xl border border-border bg-surface-2 p-3.5 text-sm leading-relaxed text-muted">
+            {progress.predictionsDisabledReason}
+          </p>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              {progress.predictions.map((pred) => (
+                <div
+                  key={pred.label}
+                  className="rounded-xl border border-border bg-surface-2 p-3"
                 >
-                  {pred.label}
-                </StickerChip>
-                <Timer
-                  className="h-3.5 w-3.5 shrink-0 text-muted"
-                  aria-hidden="true"
-                />
-              </div>
-              <p className="mt-2 font-mono text-sm font-bold text-foreground tabular-nums">
-                {formatTimeHmsId(pred.optimisticTimeS)} –{" "}
-                {formatTimeHmsId(pred.conservativeTimeS)}
-              </p>
-              <p className="mt-0.5 font-mono text-[10px] text-muted tabular-nums">
-                Perkiraan utama {formatTimeHmsId(pred.expectedTimeS)}
-              </p>
+                  <div className="flex items-center justify-between gap-1">
+                    <StickerChip
+                      variant="volt"
+                      className="px-1.5 py-0.5 text-[9px] whitespace-nowrap sm:px-2 sm:text-[10px]"
+                    >
+                      {pred.label}
+                    </StickerChip>
+                    <Timer
+                      className="h-3.5 w-3.5 shrink-0 text-muted"
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <p className="mt-2 font-mono text-sm font-bold text-foreground tabular-nums">
+                    {formatTimeHmsId(pred.optimisticTimeS)} –{" "}
+                    {formatTimeHmsId(pred.conservativeTimeS)}
+                  </p>
+                  <p className="mt-0.5 font-mono text-[10px] text-muted tabular-nums">
+                    Perkiraan utama {formatTimeHmsId(pred.expectedTimeS)}
+                  </p>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
 
-        <p className="text-sm leading-relaxed text-foreground">
-          {progress.predictionSummary}
-        </p>
+            <p className="text-sm leading-relaxed text-foreground">
+              {progress.predictionSummary}
+            </p>
+          </>
+        )}
 
         {showPredictionTable ? (
           <div className="overflow-x-auto rounded-xl border border-border">
@@ -1290,17 +1302,19 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                 Laporan Lomba
               </h2>
             </div>
-            <Link href="/onboarding">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="gap-1.5"
-              >
-                <span>Mulai Blok Baru</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Button>
-            </Link>
+            {progress.raceReports.some((r) => r.isMainRace) ? (
+              <Link href="/onboarding">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="gap-1.5"
+                >
+                  <span>Mulai Blok Baru</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Button>
+              </Link>
+            ) : null}
           </div>
 
           <div className="space-y-3">

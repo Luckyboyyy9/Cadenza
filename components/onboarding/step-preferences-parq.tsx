@@ -2,6 +2,7 @@ import { AlertTriangle, Dumbbell, ShieldCheck, Sparkles } from "lucide-react";
 import { ONBOARDING_COPY } from "@/lib/i18n/onboarding";
 import {
   isParqFlagged,
+  resolveGoalDistanceM,
   type OnboardingPayload,
   type ParqAnswers,
 } from "@/lib/training/onboarding-schema";
@@ -20,6 +21,9 @@ export function StepPreferencesParq({
   const copy = ONBOARDING_COPY.prefs;
   const maxRuns = Math.max(2, Math.min(6, data.daysAvailable.length));
   const flagged = isParqFlagged(data.parqAnswers);
+  const goalDistanceM = resolveGoalDistanceM(data);
+  const needsUltraOrTrailNotice =
+    data.surface === "trail" || goalDistanceM >= 42_000;
 
   const toggleParq = (key: keyof ParqAnswers) => {
     onChange({
@@ -162,6 +166,28 @@ export function StepPreferencesParq({
               </p>
               <p className="leading-relaxed text-muted">
                 {copy.parqFlaggedBody}
+              </p>
+            </div>
+          </div>
+        ) : null}
+
+        {needsUltraOrTrailNotice ? (
+          <div
+            role="status"
+            className="flex items-start gap-3 rounded-xl border border-warning-strong/30 bg-surface p-3.5"
+          >
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-warning text-ink">
+              <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+            </div>
+            <div className="space-y-1 text-xs">
+              <p className="font-bold text-foreground">
+                Kesiapan Lomba Jarak Jauh & Trail
+              </p>
+              <p className="leading-relaxed text-muted">
+                Untuk target Maraton, Ultra, atau medan Trail, pastikan Anda
+                berkonsultasi dengan tenaga kesehatan sebelum berlatih dan
+                selalu patuhi daftar perlengkapan wajib, aturan nutrisi, serta
+                panduan ketinggian resmi dari penyelenggara lomba.
               </p>
             </div>
           </div>
