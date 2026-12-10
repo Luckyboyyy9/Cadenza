@@ -122,6 +122,31 @@ function toRecordJson<T>(value: T): NonNullable<Json> {
   return value as unknown as NonNullable<Json>;
 }
 
+export async function archiveActivePlanAndGoal(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+): Promise<void> {
+  const { error: archivePlansError } = await supabase
+    .from("plans")
+    .update({ status: "archived" })
+    .eq("user_id", userId)
+    .eq("status", "active");
+
+  if (archivePlansError) {
+    throw new Error("Gagal mengarsipkan rencana sebelumnya.");
+  }
+
+  const { error: archiveGoalsError } = await supabase
+    .from("goals")
+    .update({ status: "archived" })
+    .eq("user_id", userId)
+    .eq("status", "active");
+
+  if (archiveGoalsError) {
+    throw new Error("Gagal mengarsipkan target sebelumnya.");
+  }
+}
+
 export async function persistOnboardingPlan({
   supabase,
   userId,
@@ -151,25 +176,7 @@ export async function persistOnboardingPlan({
   }
 
   // 2. Archive previous active plans & goals if user re-runs onboarding
-  const { error: archivePlansError } = await supabase
-    .from("plans")
-    .update({ status: "archived" })
-    .eq("user_id", userId)
-    .eq("status", "active");
-
-  if (archivePlansError) {
-    throw new Error("Gagal mengarsipkan rencana sebelumnya.");
-  }
-
-  const { error: archiveGoalsError } = await supabase
-    .from("goals")
-    .update({ status: "archived" })
-    .eq("user_id", userId)
-    .eq("status", "active");
-
-  if (archiveGoalsError) {
-    throw new Error("Gagal mengarsipkan target sebelumnya.");
-  }
+  await archiveActivePlanAndGoal(supabase, userId);
 
   // 3. Determine next plan version cleanly
   const { data: latestPlans } = await supabase

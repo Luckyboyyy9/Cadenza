@@ -11,6 +11,7 @@ import {
   Loader2,
   Mountain,
   Plus,
+  RotateCcw,
   Route,
   Trash2,
   Trophy,
@@ -126,6 +127,8 @@ export function PlanCalendar({
     React.useState<SecondaryRacePriority>("tune_up");
   const [secSaving, setSecSaving] = React.useState(false);
   const [secDeletingId, setSecDeletingId] = React.useState<string | null>(null);
+  const [cancelSheetOpen, setCancelSheetOpen] = React.useState(false);
+  const [cancellingPlan, setCancellingPlan] = React.useState(false);
 
   const allEventOptions: DropdownOption[] = React.useMemo(
     () => [
@@ -216,6 +219,35 @@ export function PlanCalendar({
       toast.error("Koneksi bermasalah saat menghapus lomba sisipan.");
     } finally {
       setSecDeletingId(null);
+    }
+  };
+
+  const handleCancelPlan = async (goToOnboarding: boolean) => {
+    setCancellingPlan(true);
+    try {
+      const res = await fetch("/api/plan/cancel", {
+        method: "POST",
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) {
+        toast.error(json.error ?? "Gagal membatalkan rencana latihan.");
+        return;
+      }
+      setCancelSheetOpen(false);
+      toast.success(
+        goToOnboarding
+          ? "Rencana sebelumnya diarsipkan. Silakan buat jadwal baru."
+          : "Rencana latihan aktif dibatalkan. Riwayat aktivitas jam tangan tetap tersimpan.",
+      );
+      if (goToOnboarding) {
+        router.push("/onboarding");
+      } else {
+        router.refresh();
+      }
+    } catch {
+      toast.error("Koneksi bermasalah saat membatalkan rencana latihan.");
+    } finally {
+      setCancellingPlan(false);
     }
   };
 
@@ -452,6 +484,15 @@ export function PlanCalendar({
               />
               <span>Ekspor Kalender (.ics)</span>
             </a>
+
+            <button
+              type="button"
+              onClick={() => setCancelSheetOpen(true)}
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-danger/35 bg-surface-2 px-3 py-1.5 font-sans text-xs font-semibold text-danger transition-colors hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Batalkan Rencana</span>
+            </button>
 
             <div
               role="tablist"
@@ -1003,6 +1044,67 @@ export function PlanCalendar({
           </div>
         </Sheet>
       ) : null}
+
+      <Sheet
+        open={cancelSheetOpen}
+        onOpenChange={(open) => {
+          if (!cancellingPlan) setCancelSheetOpen(open);
+        }}
+        title="Batalkan Rencana Latihan"
+      >
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <h3 className="font-sans text-lg font-bold text-foreground">
+              Batalkan rencana latihan saat ini?
+            </h3>
+            <p className="text-sm leading-relaxed text-muted">
+              Jadwal rencana yang sedang berjalan akan diarsipkan agar kamu bisa
+              membuat program atau target lomba baru tanpa bentrok. Seluruh
+              riwayat lari dari jam tangan, catatan progres, dan rekor pribadi
+              tetap tersimpan aman.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-2 pt-2">
+            <Button
+              type="button"
+              variant="primary"
+              disabled={cancellingPlan}
+              onClick={() => handleCancelPlan(true)}
+              className="w-full"
+            >
+              {cancellingPlan ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  <span>Mengarsipkan rencana...</span>
+                </>
+              ) : (
+                <span>Batalkan &amp; Buat Jadwal Baru</span>
+              )}
+            </Button>
+
+            <Button
+              type="button"
+              variant="danger"
+              disabled={cancellingPlan}
+              onClick={() => handleCancelPlan(false)}
+              className="w-full"
+            >
+              Batalkan Rencana Saja
+            </Button>
+
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={cancellingPlan}
+              onClick={() => setCancelSheetOpen(false)}
+              className="w-full"
+            >
+              Kembali
+            </Button>
+          </div>
+        </div>
+      </Sheet>
     </div>
   );
 }

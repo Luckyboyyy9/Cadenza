@@ -26,6 +26,7 @@ import {
 } from "@/lib/training/progress";
 import { buildRaceReports } from "@/lib/training/progress-v5";
 import { buildRaceDayPlan } from "@/lib/training/race-planner";
+import { archiveActivePlanAndGoal } from "@/services/onboarding.service";
 import type { PlanInput } from "@/types/training";
 
 function createBasePlanInput(overrides?: Partial<PlanInput>): PlanInput {
@@ -613,5 +614,57 @@ describe("FR-49b, FR-48b, FR-36, FR-51 & FR-52 Safety & Planner Rules (v0.7)", (
     });
     expect(fallbackInvalid.label).toBe("Jayapura & WIT");
     expect(fallbackInvalid.timezone).toBe("Asia/Jayapura");
+  });
+
+  it("archiveActivePlanAndGoal archives active plans and goals cleanly without deleting activities", async () => {
+    const updates: Array<{
+      table: string;
+      payload: unknown;
+      filters: Array<[string, string]>;
+    }> = [];
+
+    const mockSupabase = {
+      from(table: string) {
+        return {
+          update(payload: unknown) {
+            const filters: Array<[string, string]> = [];
+            const chain = {
+              eq(col: string, val: string) {
+                filters.push([col, val]);
+                if (filters.length === 2) {
+                  updates.push({ table, payload, filters });
+                  return Promise.resolve({ error: null });
+                }
+                return chain;
+              },
+            };
+            return chain;
+          },
+        };
+      },
+    };
+
+    await archiveActivePlanAndGoal(
+      mockSupabase as unknown as Parameters<typeof archiveActivePlanAndGoal>[0],
+      "user-123",
+    );
+
+    expect(updates).toHaveLength(2);
+    expect(updates[0]).toEqual({
+      table: "plans",
+      payload: { status: "archived" },
+      filters: [
+        ["user_id", "user-123"],
+        ["status", "active"],
+      ],
+    });
+    expect(updates[1]).toEqual({
+      table: "goals",
+      payload: { status: "archived" },
+      filters: [
+        ["user_id", "user-123"],
+        ["status", "active"],
+      ],
+    });
   });
 });
