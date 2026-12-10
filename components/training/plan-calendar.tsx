@@ -43,6 +43,7 @@ import {
 import {
   findIndonesianEventById,
   getIndonesianEventsBySurface,
+  resolveIndonesianEventRaceDate,
 } from "@/lib/training/indonesia-events";
 import { getSessionHeartRateTarget } from "@/lib/training/zones";
 import type {
@@ -144,7 +145,7 @@ export function PlanCalendar({
         .map((ev) => ({
           value: ev.id,
           label: `${ev.name} (${ev.surface === "trail" ? "Trail" : "Road"})`,
-          subtitle: `${ev.location} · ${ev.distances.map((d) => Math.round((d.distanceM / 1000) * 10) / 10).join("/")} km`,
+          subtitle: `${ev.location} · ${ev.nextRaceDate ?? ev.typicalMonth} · ${ev.distances.map((d) => Math.round((d.distanceM / 1000) * 10) / 10).join("/")} km`,
         })),
     ],
     [],
@@ -899,14 +900,25 @@ export function PlanCalendar({
                       if (val !== "__custom__") {
                         const ev = findIndonesianEventById(val);
                         if (ev) {
+                          const firstDist = ev.distances[0];
                           setSecName(ev.name);
                           setSecDistanceKm(
-                            ev.distances[0]
-                              ? Math.round(
-                                  (ev.distances[0].distanceM / 1000) * 10,
-                                ) / 10
+                            firstDist
+                              ? Math.round((firstDist.distanceM / 1000) * 10) /
+                                  10
                               : 10,
                           );
+                          const resolved = resolveIndonesianEventRaceDate(
+                            ev,
+                            firstDist?.distanceM,
+                            todayIso,
+                          );
+                          if (
+                            resolved.raceDate &&
+                            resolved.raceDate <= goalMeta.planEndDate
+                          ) {
+                            setSecDate(resolved.raceDate);
+                          }
                         }
                       }
                     }}

@@ -3,8 +3,12 @@
 import * as React from "react";
 import {
   Calendar,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
   Flag,
   Mountain,
+  Pencil,
   Plus,
   Route,
   Timer,
@@ -15,6 +19,7 @@ import { ONBOARDING_COPY } from "@/lib/i18n/onboarding";
 import {
   findIndonesianEventById,
   getIndonesianEventsBySurface,
+  resolveIndonesianEventRaceDate,
 } from "@/lib/training/indonesia-events";
 import type { OnboardingPayload } from "@/lib/training/onboarding-schema";
 import type { RaceSurface, SecondaryRacePriority } from "@/types/training";
@@ -56,8 +61,28 @@ function mapDistanceKmToGoalPatch(
   }
   return {
     distancePreset: "custom",
-    customDistanceKm: Math.min(170, Math.max(1, Math.round(km))),
+    customDistanceKm: Math.min(170, Math.max(1, Math.round(km * 10) / 10)),
   };
+}
+
+function formatOfficialRaceDateId(dateIso: string): string {
+  const parsed = Date.parse(`${dateIso}T00:00:00Z`);
+  if (!Number.isFinite(parsed)) return dateIso;
+  return new Intl.DateTimeFormat("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(parsed));
+}
+
+function getCurrentDistanceMeters(data: OnboardingPayload): number {
+  if (data.distancePreset === "5k") return 5_000;
+  if (data.distancePreset === "10k") return 10_000;
+  if (data.distancePreset === "21k") return 21_097;
+  if (data.distancePreset === "42k") return 42_195;
+  return Math.round(data.customDistanceKm * 1000);
 }
 
 export function StepGoal({
@@ -82,7 +107,8 @@ export function StepGoal({
       {
         value: "__custom__",
         label: copy.eventCatalogCustomOption,
-        subtitle: "Atur jarak & nama target sendiri",
+        subtitle:
+          "Untuk race yang belum terdaftar — atur nama, jarak & tanggal sendiri",
       },
       ...eventsForSurface.map((ev) => {
         const kmLabels = ev.distances.map(
@@ -92,16 +118,22 @@ export function StepGoal({
           (max, d) => Math.max(max, d.elevationGainM ?? 0),
           0,
         );
+        const dateTag =
+          ev.nextRaceDate && ev.nextRaceDate >= minRaceDateIso
+            ? ev.nextRaceDate
+            : `${ev.typicalMonth} (Jadwal resmi menyusul)`;
         return {
           value: ev.id,
           label: ev.name,
-          subtitle: `${ev.location} · ${ev.typicalMonth} · ${kmLabels.join("/")} km${maxElev > 0 ? ` · hingga +${maxElev}m` : ""}`,
+          subtitle: `${ev.location} · ${dateTag} · ${kmLabels.join("/")} km${maxElev > 0 ? ` · hingga +${maxElev}m` : ""}`,
         };
       }),
     ],
-    [copy.eventCatalogCustomOption, eventsForSurface],
+    [copy.eventCatalogCustomOption, eventsForSurface, minRaceDateIso],
   );
 
+  const [allowManualDateOverride, setAllowManualDateOverride] =
+    React.useState(false);
   const [showAddSecondary, setShowAddSecondary] = React.useState(false);
   const [secEventPick, setSecEventPick] = React.useState("__custom__");
   const [secName, setSecName] = React.useState("");
@@ -115,15 +147,15 @@ export function StepGoal({
     () => [
       {
         value: "__custom__",
-        label: "Input nama lomba sendiri",
-        subtitle: "Road atau Trail bebas",
+        label: "Input nama lomba custom sendiri",
+        subtitle: "Road atau Trail bebas · atur jarak & tanggal sendiri",
       },
       ...getIndonesianEventsBySurface("road")
         .concat(getIndonesianEventsBySurface("trail"))
         .map((ev) => ({
           value: ev.id,
           label: `${ev.name} (${ev.surface === "trail" ? "Trail" : "Road"})`,
-          subtitle: `${ev.location} · ${ev.distances.map((d) => Math.round((d.distanceM / 1000) * 10) / 10).join("/")} km`,
+          subtitle: `${ev.location} · ${ev.nextRaceDate ?? ev.typicalMonth} · ${ev.distances.map((d) => Math.round((d.distanceM / 1000) * 10) / 10).join("/")} km`,
         })),
     ],
     [],
@@ -131,8 +163,25 @@ export function StepGoal({
 
   const secondaryRaces = data.secondaryRaces ?? [];
 
+  const resolvedEventDate = React.useMemo(() => {
+    if (!selectedEvent) return null;
+    return resolveIndonesianEventRaceDate(
+      selectedEvent,
+      getCurrentDistanceMeters(data),
+      minRaceDateIso,
+    );
+  }, [selectedEvent, data, minRaceDateIso]);
+
+  const isAutoFilledCatalogDate =
+    Boolean(selectedEvent) &&
+    Boolean(resolvedEventDate?.raceDate) &&
+    data.hasRaceDate &&
+    data.raceDate === resolvedEventDate?.raceDate &&
+    !allowManualDateOverride;
+
   const handleSelectSurface = (nextSurface: RaceSurface) => {
     if (nextSurface === activeSurface) return;
+    setAllowManualDateOverride(false);
     onChange({
       surface: nextSurface,
       eventId: undefined,
@@ -144,9 +193,10 @@ export function StepGoal({
 
   const handleSelectEvent = (val: string) => {
     if (val === "__custom__") {
+      setAllowManualDateOverride(true);
       onChange({
         eventId: undefined,
-        eventName: undefined,
+        eventName: "",
       });
       return;
     }
@@ -158,12 +208,21 @@ export function StepGoal({
       ) ?? ev.distances[0];
     const defaultKm = defaultOpt ? defaultOpt.distanceM / 1000 : 10;
     const distPatch = mapDistanceKmToGoalPatch(defaultKm);
+    const resolved = resolveIndonesianEventRaceDate(
+      ev,
+      defaultOpt?.distanceM,
+      minRaceDateIso,
+    );
+    setAllowManualDateOverride(false);
     onChange({
       surface: ev.surface,
       eventId: ev.id,
       eventName: ev.name,
       elevationGainM: defaultOpt?.elevationGainM,
       maxAltitudeM: ev.maxAltitudeM,
+      ...(resolved.raceDate
+        ? { hasRaceDate: true, raceDate: resolved.raceDate }
+        : {}),
       ...distPatch,
     });
   };
@@ -255,7 +314,7 @@ export function StepGoal({
             ariaLabel={copy.eventCatalogLabel}
           />
           {selectedEvent ? (
-            <div className="mt-2 rounded-xl border border-border bg-surface-2 p-3 text-xs">
+            <div className="mt-2 space-y-2.5 rounded-xl border border-border bg-surface-2 p-3 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold text-foreground">
                   {selectedEvent.name}
@@ -264,38 +323,65 @@ export function StepGoal({
                   {selectedEvent.location} · {selectedEvent.typicalMonth}
                 </span>
               </div>
-              <p className="mt-1 text-muted">{selectedEvent.terrainNote}</p>
-              <p className="mt-1.5 text-[11px] text-muted">
-                Data event dicek per {selectedEvent.lastVerified}; periksa jarak
-                dan tanggal resmi di situs penyelenggara.
+
+              <div className="flex flex-wrap items-center gap-2">
+                {resolvedEventDate?.raceDate ? (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-zone-easy-strong/30 bg-zone-easy/15 px-2.5 py-0.5 text-[11px] font-semibold text-zone-easy-strong dark:text-zone-easy">
+                    <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                    {resolvedEventDate.status === "confirmed"
+                      ? `Tanggal Resmi: ${formatOfficialRaceDateId(resolvedEventDate.raceDate)}`
+                      : `Perkiraan Kalender: ${formatOfficialRaceDateId(resolvedEventDate.raceDate)}`}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-warning-strong/30 bg-warning/15 px-2.5 py-0.5 text-[11px] font-semibold text-warning-strong dark:text-warning">
+                    <Clock className="h-3 w-3" aria-hidden="true" />
+                    Tanggal resmi edisi berikutnya belum diumumkan
+                  </span>
+                )}
+                <a
+                  href={selectedEvent.officialUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                >
+                  <span>Situs Resmi</span>
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
+              </div>
+
+              <p className="text-muted">{selectedEvent.terrainNote}</p>
+              <p className="text-[11px] text-muted">
+                {selectedEvent.nextEditionNote} Data event dicek per{" "}
+                {selectedEvent.lastVerified}.
               </p>
-              <div className="mt-2.5 flex flex-wrap gap-1.5">
+
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
                 {selectedEvent.distances.map((opt) => {
                   const dKm = Math.round((opt.distanceM / 1000) * 10) / 10;
-                  const currentKm =
-                    data.distancePreset === "custom"
-                      ? data.customDistanceKm
-                      : data.distancePreset === "5k"
-                        ? 5
-                        : data.distancePreset === "10k"
-                          ? 10
-                          : data.distancePreset === "21k"
-                            ? 21.1
-                            : 42.2;
-                  const active = Math.abs(currentKm - dKm) < 0.35;
+                  const currentM = getCurrentDistanceMeters(data);
+                  const active = Math.abs(currentM - opt.distanceM) < 400;
+                  const optDate = resolveIndonesianEventRaceDate(
+                    selectedEvent,
+                    opt.distanceM,
+                    minRaceDateIso,
+                  );
                   return (
                     <button
                       key={opt.label}
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        setAllowManualDateOverride(false);
                         onChange({
                           ...mapDistanceKmToGoalPatch(dKm),
                           ...(typeof opt.elevationGainM === "number"
                             ? { elevationGainM: opt.elevationGainM }
                             : {}),
-                        })
-                      }
-                      className={`min-h-[36px] cursor-pointer rounded-lg border px-2.5 text-xs font-semibold tabular-nums transition-colors ${
+                          ...(optDate.raceDate
+                            ? { hasRaceDate: true, raceDate: optDate.raceDate }
+                            : {}),
+                        });
+                      }}
+                      className={`min-h-[38px] cursor-pointer rounded-lg border px-2.5 text-xs font-semibold tabular-nums transition-colors ${
                         active
                           ? "border-primary bg-primary text-on-primary"
                           : "border-border bg-surface text-foreground hover:bg-surface-3"
@@ -307,7 +393,28 @@ export function StepGoal({
                 })}
               </div>
             </div>
-          ) : null}
+          ) : (
+            <div className="mt-2 space-y-1.5 rounded-xl border border-border bg-surface-2 p-3">
+              <label
+                htmlFor="custom-event-name"
+                className="block font-sans text-xs font-semibold text-foreground"
+              >
+                {copy.customEventNameLabel}
+              </label>
+              <input
+                id="custom-event-name"
+                type="text"
+                maxLength={120}
+                value={data.eventName ?? ""}
+                onChange={(e) => onChange({ eventName: e.target.value })}
+                placeholder={copy.customEventNamePlaceholder}
+                className="min-h-[44px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              />
+              <p className="text-[11px] leading-relaxed text-muted">
+                {copy.customEventHint}
+              </p>
+            </div>
+          )}
 
           {activeSurface === "trail" ? (
             <div className="space-y-4 pt-2">
@@ -316,7 +423,7 @@ export function StepGoal({
                 label={copy.elevationGainLabel}
                 value={data.elevationGainM ?? 1200}
                 min={200}
-                max={9500}
+                max={16000}
                 step={100}
                 unitLabel="m Total Tanjakan"
                 valueText={`+${data.elevationGainM ?? 1200} meter`}
@@ -372,9 +479,9 @@ export function StepGoal({
             value={data.customDistanceKm}
             min={3}
             max={170}
-            step={1}
+            step={0.1}
             unitLabel="km"
-            valueText={`${data.customDistanceKm} kilometer`}
+            valueText={`${data.customDistanceKm.toLocaleString("id-ID")} kilometer`}
             onChange={(val) => onChange({ customDistanceKm: val })}
           />
         ) : null}
@@ -410,22 +517,70 @@ export function StepGoal({
 
         {data.hasRaceDate ? (
           <div className="rounded-2xl border border-border bg-surface p-4">
-            <label
-              htmlFor="race-date-input"
-              className="block font-sans text-sm font-semibold text-foreground"
-            >
-              {copy.raceDateLabel}
-            </label>
-            <p id="race-date-hint" className="mt-1 mb-3 text-xs text-muted">
-              {copy.raceDateHint}
-            </p>
-            <DatePicker
-              id="race-date-input"
-              minDate={minRaceDateIso}
-              value={data.raceDate ?? minRaceDateIso}
-              ariaDescribedBy="race-date-hint"
-              onChange={(dateIso) => onChange({ raceDate: dateIso })}
-            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label
+                htmlFor="race-date-input"
+                className="block font-sans text-sm font-semibold text-foreground"
+              >
+                {copy.raceDateLabel}
+              </label>
+              {selectedEvent && resolvedEventDate?.raceDate ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (allowManualDateOverride) {
+                      setAllowManualDateOverride(false);
+                      onChange({ raceDate: resolvedEventDate.raceDate! });
+                    } else {
+                      setAllowManualDateOverride(true);
+                    }
+                  }}
+                  className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-lg border border-border bg-surface-2 px-2.5 text-xs font-semibold text-foreground hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                >
+                  <Pencil className="h-3 w-3" aria-hidden="true" />
+                  <span>
+                    {allowManualDateOverride
+                      ? "Pakai tanggal resmi"
+                      : "Ubah tanggal manual"}
+                  </span>
+                </button>
+              ) : null}
+            </div>
+
+            {isAutoFilledCatalogDate && data.raceDate ? (
+              <div className="mt-2.5 flex items-start gap-2.5 rounded-xl border border-zone-easy-strong/30 bg-zone-easy/10 p-3 text-xs">
+                <CheckCircle2
+                  className="mt-0.5 h-4 w-4 shrink-0 text-zone-easy-strong dark:text-zone-easy"
+                  aria-hidden="true"
+                />
+                <div className="space-y-0.5">
+                  <p className="font-semibold text-foreground">
+                    Tanggal otomatis diisi untuk {selectedEvent?.name}:{" "}
+                    {formatOfficialRaceDateId(data.raceDate)}
+                  </p>
+                  <p className="text-muted">
+                    {resolvedEventDate?.status === "confirmed"
+                      ? "Diambil langsung dari jadwal resmi penyelenggara sehingga Anda tidak perlu mengisi tanggal sendiri."
+                      : "Diambil dari kalender perkiraan edisi berikutnya; periksa situs resmi penyelenggara secara berkala."}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <>
+                <p id="race-date-hint" className="mt-1 mb-3 text-xs text-muted">
+                  {selectedEvent && !resolvedEventDate?.raceDate
+                    ? `${selectedEvent.nextEditionNote} Anda dapat mengisi perkiraan tanggal sendiri di bawah.`
+                    : copy.raceDateHint}
+                </p>
+                <DatePicker
+                  id="race-date-input"
+                  minDate={minRaceDateIso}
+                  value={data.raceDate ?? minRaceDateIso}
+                  ariaDescribedBy="race-date-hint"
+                  onChange={(dateIso) => onChange({ raceDate: dateIso })}
+                />
+              </>
+            )}
           </div>
         ) : (
           <div className="rounded-2xl border border-border bg-surface p-4">
@@ -530,13 +685,21 @@ export function StepGoal({
                 if (val !== "__custom__") {
                   const ev = findIndonesianEventById(val);
                   if (ev) {
+                    const firstDist = ev.distances[0];
                     setSecName(ev.name);
                     setSecDistanceKm(
-                      ev.distances[0]
-                        ? Math.round((ev.distances[0].distanceM / 1000) * 10) /
-                            10
+                      firstDist
+                        ? Math.round((firstDist.distanceM / 1000) * 10) / 10
                         : 10,
                     );
+                    const secResolved = resolveIndonesianEventRaceDate(
+                      ev,
+                      firstDist?.distanceM,
+                      todayIso,
+                    );
+                    if (secResolved.raceDate) {
+                      setSecDate(secResolved.raceDate);
+                    }
                   }
                 }
               }}

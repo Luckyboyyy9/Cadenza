@@ -56,7 +56,11 @@ export const ONBOARDING_COPY = {
     },
     eventCatalogLabel: "Pilih event populer Indonesia (opsional)",
     eventCatalogPlaceholder: "Cari atau pilih event lari...",
-    eventCatalogCustomOption: "Target Pribadi / Event Lainnya",
+    eventCatalogCustomOption: "Event Custom / Belum Terdaftar / Target Pribadi",
+    customEventNameLabel: "Nama lomba / event custom (opsional)",
+    customEventNamePlaceholder: "Mis. Lomba Lari Komunitas / Race Lokal 10K",
+    customEventHint:
+      "Untuk race yang belum ada di daftar event populer, tulis namanya di sini lalu atur jarak dan tanggal lombanya sendiri di bawah.",
     elevationGainLabel: "Perkiraan Total Tanjakan (meter)",
     maxAltitudeLabel: "Ketinggian Maksimum rute (meter dpl, opsional)",
     distanceTitle: "Jarak target",

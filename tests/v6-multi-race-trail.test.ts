@@ -13,6 +13,7 @@ import {
   findIndonesianEventById,
   getIndonesianEventsBySurface,
   INDONESIA_RUNNING_EVENTS,
+  resolveIndonesianEventRaceDate,
 } from "@/lib/training/indonesia-events";
 import {
   onboardingPayloadSchema,
@@ -73,15 +74,43 @@ describe("Indonesian Running Events Catalog (v0.6)", () => {
       expect(["road", "trail"]).toContain(ev.surface);
       expect(ev.distances.length).toBeGreaterThanOrEqual(1);
       expect(ev.lastVerified).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(ev.officialUrl).toMatch(/^https:\/\//);
+      expect(["confirmed", "estimated", "tbd"]).toContain(ev.dateStatus);
+      if (ev.nextRaceDate !== null) {
+        expect(ev.nextRaceDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      }
       if (ev.surface === "trail") {
         expect(typeof ev.maxAltitudeM).toBe("number");
         expect(ev.maxAltitudeM).toBeGreaterThan(0);
       }
     }
 
+    // Verify official CTC 2027 categories (18K replaced 15K) & auto date resolution
+    const ctc = findIndonesianEventById("ctc-night-trail");
+    expect(ctc).toBeDefined();
+    expect(ctc?.distances.some((d) => d.label === "18K")).toBe(true);
+    expect(ctc?.distances.some((d) => d.label === "15K")).toBe(false);
+    expect(resolveIndonesianEventRaceDate(ctc!, 17_200, "2026-12-24")).toEqual({
+      raceDate: "2027-02-07",
+      status: "confirmed",
+    });
+    expect(resolveIndonesianEventRaceDate(ctc!, 102_500, "2026-12-24")).toEqual(
+      { raceDate: "2027-02-06", status: "confirmed" },
+    );
+
+    // Verify TBD event returns null raceDate rather than guessing a date
+    const maybank = findIndonesianEventById("maybank-marathon");
+    expect(maybank?.dateStatus).toBe("tbd");
+    expect(
+      resolveIndonesianEventRaceDate(maybank!, 21_097, "2026-12-24"),
+    ).toEqual({ raceDate: null, status: "tbd" });
+
     const borobudur = findIndonesianEventById("borobudur-marathon");
     expect(borobudur?.surface).toBe("road");
     expect(borobudur?.distances.some((d) => d.distanceM === 42_195)).toBe(true);
+    expect(
+      resolveIndonesianEventRaceDate(borobudur!, 42_195, "2026-12-24"),
+    ).toEqual({ raceDate: "2027-11-14", status: "confirmed" });
 
     const rinjani = findIndonesianEventById("rinjani-100");
     expect(rinjani?.surface).toBe("trail");
