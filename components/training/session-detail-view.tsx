@@ -66,6 +66,7 @@ interface SessionDetailViewProps {
   userId: string;
   bundle: SessionDetailBundle;
   hrTarget?: HeartRateRange | null;
+  predictedExpectedS?: number | null;
   intervalsConnected?: boolean;
   initialOpenLog?: boolean;
 }
@@ -74,6 +75,7 @@ export function SessionDetailView({
   userId,
   bundle,
   hrTarget = null,
+  predictedExpectedS = null,
   intervalsConnected = false,
   initialOpenLog = false,
 }: SessionDetailViewProps) {
@@ -576,22 +578,48 @@ export function SessionDetailView({
             />
           ) : null}
 
-          {/* FR-51 & FR-52: Race Day Planner & Trail/Ultra Nutrition + Gear Guide */}
+          {/* FR-51 & FR-52: Race Day Planner & Trail/Ultra Nutrition + Gear + Altitude Guide */}
           {session.type === "race" ||
-          (bundle.goal?.surface === "trail" && session.type === "long_run") ? (
-            <RaceDayPlannerCard
-              distanceM={
-                session.plannedDistanceM ?? bundle.goal?.distanceM ?? 10_000
-              }
-              plannedDurationS={session.plannedDurationS ?? 3_600}
-              surface={bundle.goal?.surface ?? "road"}
-              elevationGainM={bundle.goal?.elevationGainM}
-              targetPaceLowS={session.targetPaceLowS}
-              targetPaceHighS={session.targetPaceHighS}
-              targetHr={hrTarget}
-              isHardRace={(session.targetRpe ?? 8) >= 6}
-            />
-          ) : null}
+          (bundle.goal?.surface === "trail" && session.type === "long_run")
+            ? (() => {
+                const matchedSecondary =
+                  session.type === "race"
+                    ? bundle.goal?.secondaryRaces.find(
+                        (r) => r.date === session.date,
+                      )
+                    : undefined;
+                const effectiveSurface =
+                  matchedSecondary?.surface ?? bundle.goal?.surface ?? "road";
+                const effectiveElevationGain =
+                  matchedSecondary?.elevationGainM ??
+                  bundle.goal?.elevationGainM;
+                const effectiveMaxAltitude =
+                  matchedSecondary?.maxAltitudeM ?? bundle.goal?.maxAltitudeM;
+                const effectiveTargetTime = matchedSecondary
+                  ? null
+                  : (bundle.goal?.targetTimeS ?? null);
+
+                return (
+                  <RaceDayPlannerCard
+                    distanceM={
+                      session.plannedDistanceM ??
+                      bundle.goal?.distanceM ??
+                      10_000
+                    }
+                    plannedDurationS={session.plannedDurationS ?? 3_600}
+                    surface={effectiveSurface}
+                    elevationGainM={effectiveElevationGain}
+                    maxAltitudeM={effectiveMaxAltitude}
+                    targetTimeS={effectiveTargetTime}
+                    predictedExpectedS={
+                      effectiveSurface === "road" ? predictedExpectedS : null
+                    }
+                    targetHr={hrTarget}
+                    isHardRace={(session.targetRpe ?? 8) >= 6}
+                  />
+                );
+              })()
+            : null}
 
           {/* Phase 5.2 Coach Explanation (Firewall-protected LLM / Template + DB cache) */}
           <CoachExplainCard

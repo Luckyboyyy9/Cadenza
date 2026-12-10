@@ -150,7 +150,7 @@ export function StepSummary({ summary }: StepSummaryProps) {
               </p>
               <span className="rounded-md border border-border bg-surface-2 px-2 py-0.5 text-[11px] font-semibold text-foreground">
                 {summary.surface === "trail"
-                  ? `Trail (Lintas Alam)${summary.elevationGainM ? ` · Total Tanjakan ${summary.elevationGainM} m` : ""}`
+                  ? `Trail (Lintas Alam)${summary.elevationGainM ? ` · Total Tanjakan ${summary.elevationGainM} m` : ""}${summary.maxAltitudeM ? ` · Maks ${summary.maxAltitudeM} mdpl` : ""}`
                   : "Road (Jalan Raya)"}
               </span>
               {summary.secondaryRacesCount > 0 ? (

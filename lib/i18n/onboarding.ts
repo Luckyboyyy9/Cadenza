@@ -58,6 +58,7 @@ export const ONBOARDING_COPY = {
     eventCatalogPlaceholder: "Cari atau pilih event lari...",
     eventCatalogCustomOption: "Target Pribadi / Event Lainnya",
     elevationGainLabel: "Perkiraan Total Tanjakan (meter)",
+    maxAltitudeLabel: "Ketinggian Maksimum rute (meter dpl, opsional)",
     distanceTitle: "Jarak target",
     presets: [
       { id: "5k", label: "5K", hint: "Cepat & seru", km: 5 },

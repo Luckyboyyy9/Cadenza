@@ -138,6 +138,7 @@ export function StepGoal({
       eventId: undefined,
       eventName: undefined,
       elevationGainM: nextSurface === "trail" ? 1200 : undefined,
+      maxAltitudeM: nextSurface === "trail" ? 1800 : undefined,
     });
   };
 
@@ -162,6 +163,7 @@ export function StepGoal({
       eventId: ev.id,
       eventName: ev.name,
       elevationGainM: defaultOpt?.elevationGainM,
+      maxAltitudeM: ev.maxAltitudeM,
       ...distPatch,
     });
   };
@@ -194,6 +196,7 @@ export function StepGoal({
       priority: secPriority,
       surface: pickedEvent?.surface ?? activeSurface,
       elevationGainM: pickedEvent?.distances[0]?.elevationGainM,
+      maxAltitudeM: pickedEvent?.maxAltitudeM,
     };
 
     onChange({
@@ -307,7 +310,7 @@ export function StepGoal({
           ) : null}
 
           {activeSurface === "trail" ? (
-            <div className="pt-2">
+            <div className="space-y-4 pt-2">
               <RangeSliderField
                 id="trail-elevation-gain"
                 label={copy.elevationGainLabel}
@@ -318,6 +321,17 @@ export function StepGoal({
                 unitLabel="m Total Tanjakan"
                 valueText={`+${data.elevationGainM ?? 1200} meter`}
                 onChange={(val) => onChange({ elevationGainM: val })}
+              />
+              <RangeSliderField
+                id="trail-max-altitude"
+                label={copy.maxAltitudeLabel}
+                value={data.maxAltitudeM ?? 1800}
+                min={100}
+                max={4500}
+                step={50}
+                unitLabel="m mdpl"
+                valueText={`${(data.maxAltitudeM ?? 1800).toLocaleString("id-ID")} mdpl`}
+                onChange={(val) => onChange({ maxAltitudeM: val })}
               />
             </div>
           ) : null}

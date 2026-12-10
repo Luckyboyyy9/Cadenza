@@ -67,6 +67,10 @@ describe("Indonesian Running Events Catalog (v0.6)", () => {
       expect(["road", "trail"]).toContain(ev.surface);
       expect(ev.distances.length).toBeGreaterThanOrEqual(1);
       expect(ev.lastVerified).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      if (ev.surface === "trail") {
+        expect(typeof ev.maxAltitudeM).toBe("number");
+        expect(ev.maxAltitudeM).toBeGreaterThan(0);
+      }
     }
 
     const borobudur = findIndonesianEventById("borobudur-marathon");
@@ -286,7 +290,7 @@ describe("Multi-Race Support (A-Race + B/C Secondary Races)", () => {
       validateOnboardingDates(longerThanMainPayload, "2026-12-09"),
     ).toContain("harus lebih pendek dari Lomba Utama");
 
-    const clashPayload: OnboardingPayload = {
+    const clash6DaysPayload: OnboardingPayload = {
       ...basePayload,
       secondaryRaces: [
         {
@@ -300,16 +304,39 @@ describe("Multi-Race Support (A-Race + B/C Secondary Races)", () => {
         {
           id: "r2",
           name: "Race Dua",
-          date: "2027-01-26",
+          date: "2027-01-30",
           distanceM: 5_000,
           priority: "fun_run",
           surface: "road",
         },
       ],
     };
-    expect(validateOnboardingDates(clashPayload, "2026-12-09")).toContain(
-      "minimal 4 hari",
+    expect(validateOnboardingDates(clash6DaysPayload, "2026-12-09")).toContain(
+      "minimal 7 hari",
     );
+
+    const ok7DaysPayload: OnboardingPayload = {
+      ...basePayload,
+      secondaryRaces: [
+        {
+          id: "r1",
+          name: "Race Satu",
+          date: "2027-01-24",
+          distanceM: 10_000,
+          priority: "tune_up",
+          surface: "road",
+        },
+        {
+          id: "r2",
+          name: "Race Dua",
+          date: "2027-01-31",
+          distanceM: 5_000,
+          priority: "fun_run",
+          surface: "road",
+        },
+      ],
+    };
+    expect(validateOnboardingDates(ok7DaysPayload, "2026-12-09")).toBeNull();
 
     const validInput = toPlanInput(
       {
@@ -466,24 +493,72 @@ describe("FR-49b, FR-48b, FR-36, FR-51 & FR-52 Safety & Planner Rules (v0.7)", (
     ).toBe(false);
   });
 
-  it("builds deterministic Race-Day Strategy, Hydration/Nutrition, H-7 Checklist, and Trail Gear/Altitude guides", () => {
-    const trailPlan = buildRaceDayPlan({
+  it("builds conservative Nutrition ranges, triggers Altitude Adaptation strictly on maxAltitudeM >= 2000m, and enforces Road pace sources", () => {
+    // 1. High Elevation Gain (2,000 m D+) at low max altitude (300 m) -> MUST NOT trigger altitude warning
+    const lowAltTrail = buildRaceDayPlan({
+      distanceM: 50_000,
+      plannedDurationS: 25_200,
+      surface: "trail",
+      elevationGainM: 2_000,
+      maxAltitudeM: 300,
+      targetHr: { zoneNumber: 3, minBpm: 155, maxBpm: 170 },
+    });
+    expect(lowAltTrail.segments).toHaveLength(3);
+    expect(lowAltTrail.segments.every((s) => !s.guidance.includes("/km"))).toBe(
+      true,
+    );
+    expect(lowAltTrail.nutrition.hydrationRangeMlPerHourLabel).toContain("–");
+    expect(lowAltTrail.nutrition.carbsRangeGramsPerHourLabel).toContain("–");
+    expect(lowAltTrail.nutrition.sodiumRangeMgPerHourLabel).toContain("–");
+    expect(
+      lowAltTrail.safetyWarnings.some((w) => w.includes("hiponatremia")),
+    ).toBe(true);
+    expect(
+      lowAltTrail.safetyWarnings.some((w) => w.includes("tenaga kesehatan")),
+    ).toBe(true);
+    expect(lowAltTrail.altitudeGuidance).toBeNull();
+    expect(lowAltTrail.altitudeDangerSigns).toBeNull();
+
+    // 2. High maxAltitudeM (3,000 m) -> MUST trigger altitude guidance + descent danger signs
+    const highAltTrail = buildRaceDayPlan({
       distanceM: 50_000,
       plannedDurationS: 25_200,
       surface: "trail",
       elevationGainM: 2_600,
-      targetPaceLowS: null,
-      targetPaceHighS: null,
+      maxAltitudeM: 3_000,
       targetHr: { zoneNumber: 3, minBpm: 155, maxBpm: 170 },
     });
-    expect(trailPlan.segments).toHaveLength(3);
-    expect(trailPlan.segments.every((s) => !s.guidance.includes("/km"))).toBe(
+    expect(highAltTrail.altitudeGuidance).toContain("3.000");
+    expect(highAltTrail.altitudeDangerSigns).toContain("turun");
+    expect(highAltTrail.altitudeDangerSigns).toContain("bantuan medis");
+    expect(highAltTrail.disclaimer).toContain("non-medis");
+
+    // 3. Road <= 42 km with explicit target time -> includes pace guidance labeled not a guarantee
+    const roadWithTarget = buildRaceDayPlan({
+      distanceM: 21_097,
+      plannedDurationS: 6_600,
+      surface: "road",
+      targetTimeS: 6_600,
+      targetHr: { zoneNumber: 4, minBpm: 170, maxBpm: 185 },
+    });
+    expect(roadWithTarget.paceSourceLabel).toContain(
+      "target latihan, bukan jaminan waktu finis",
+    );
+    expect(
+      roadWithTarget.segments.some((s) => s.guidance.includes("/km")),
+    ).toBe(true);
+
+    // 4. Road without targetTime or prediction -> strictly HR & Skala Usaha (no fabricated pace)
+    const roadNoRef = buildRaceDayPlan({
+      distanceM: 21_097,
+      plannedDurationS: 6_600,
+      surface: "road",
+      targetTimeS: null,
+      predictedExpectedS: null,
+    });
+    expect(roadNoRef.paceSourceLabel).toBeNull();
+    expect(roadNoRef.segments.every((s) => !s.guidance.includes("/km"))).toBe(
       true,
     );
-    expect(trailPlan.nutrition.hydrationMlPerHour).toBeGreaterThanOrEqual(700);
-    expect(trailPlan.prepChecklist).toHaveLength(4);
-    expect(trailPlan.trailGear.length).toBeGreaterThanOrEqual(4);
-    expect(trailPlan.altitudeGuidance).toContain("Total Tanjakan");
-    expect(trailPlan.disclaimer).toContain("non-medis");
   });
 });

@@ -135,6 +135,7 @@ export interface SecondaryRaceInput {
   distanceM: number;
   surface: RaceSurface;
   elevationGainM?: number;
+  maxAltitudeM?: number;
   priority: SecondaryRacePriority;
 }
 
@@ -145,6 +146,7 @@ export interface PlanInput {
     targetTimeS?: number;
     surface?: RaceSurface;
     elevationGainM?: number;
+    maxAltitudeM?: number;
     eventName?: string;
     secondaryRaces?: SecondaryRaceInput[];
   };

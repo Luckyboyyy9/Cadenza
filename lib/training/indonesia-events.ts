@@ -15,6 +15,7 @@ export interface IndonesiaRunningEvent {
   location: string;
   typicalMonth: string;
   distances: ReadonlyArray<IndonesiaEventDistanceOption>;
+  maxAltitudeM?: number;
   terrainNote: string;
   lastVerified: string;
 }
@@ -153,6 +154,7 @@ const RAW_INDONESIA_RUNNING_EVENTS: ReadonlyArray<
       { label: "60K", distanceM: 60_000, elevationGainM: 4_200 },
       { label: "100K", distanceM: 100_000, elevationGainM: 7_500 },
     ],
+    maxAltitudeM: 3_000,
     terrainNote:
       "Jalur gunung vulkanik ekstrem berbatu dan berpasir dengan elevasi tinggi.",
   },
@@ -169,6 +171,7 @@ const RAW_INDONESIA_RUNNING_EVENTS: ReadonlyArray<
       { label: "102K", distanceM: 102_000, elevationGainM: 5_200 },
       { label: "170K", distanceM: 170_000, elevationGainM: 8_600 },
     ],
+    maxAltitudeM: 2_600,
     terrainNote:
       "Lautan pasir Bromo, savana, dan punggung bukit berangin di ketinggian.",
   },
@@ -185,6 +188,7 @@ const RAW_INDONESIA_RUNNING_EVENTS: ReadonlyArray<
       { label: "80K", distanceM: 80_000, elevationGainM: 5_100 },
       { label: "120K", distanceM: 120_000, elevationGainM: 7_400 },
     ],
+    maxAltitudeM: 2_500,
     terrainNote:
       "Jalur pendakian teknikal hutan tropis, kebun teh Kemuning, dan puncak Gunung Lawu.",
   },
@@ -199,6 +203,7 @@ const RAW_INDONESIA_RUNNING_EVENTS: ReadonlyArray<
       { label: "21K", distanceM: 21_000, elevationGainM: 1_050 },
       { label: "42K", distanceM: 42_000, elevationGainM: 2_100 },
     ],
+    maxAltitudeM: 1_450,
     terrainNote:
       "Jalan setapak hutan konservasi Bandung; ramah pelari road yang mulai masuk ke trail.",
   },
@@ -215,6 +220,7 @@ const RAW_INDONESIA_RUNNING_EVENTS: ReadonlyArray<
       { label: "70K", distanceM: 70_000, elevationGainM: 2_100 },
       { label: "100K", distanceM: 100_000, elevationGainM: 3_000 },
     ],
+    maxAltitudeM: 300,
     terrainNote:
       "Trail malam menyusuri bukit pasir pantai selatan, jalan desa, dan tebing karang.",
   },
@@ -230,6 +236,7 @@ const RAW_INDONESIA_RUNNING_EVENTS: ReadonlyArray<
       { label: "40K (SkyMarathon)", distanceM: 40_000, elevationGainM: 3_400 },
       { label: "50K (SkyUltra)", distanceM: 50_000, elevationGainM: 4_200 },
     ],
+    maxAltitudeM: 3_142,
     terrainNote:
       "Tanjakan curam bergaya skyrunning di punggungan gunung dengan turunan panjang yang menguji otot paha.",
   },
@@ -245,6 +252,7 @@ const RAW_INDONESIA_RUNNING_EVENTS: ReadonlyArray<
       { label: "45K", distanceM: 45_000, elevationGainM: 2_400 },
       { label: "85K", distanceM: 85_000, elevationGainM: 4_500 },
     ],
+    maxAltitudeM: 2_565,
     terrainNote:
       "Perkebunan teh dan kaldera Dieng di ketinggian 2.000+ mdpl dengan udara dingin.",
   },
@@ -260,6 +268,7 @@ const RAW_INDONESIA_RUNNING_EVENTS: ReadonlyArray<
       { label: "68K", distanceM: 68_000, elevationGainM: 4_400 },
       { label: "116K", distanceM: 116_000, elevationGainM: 7_200 },
     ],
+    maxAltitudeM: 3_339,
     terrainNote:
       "Mountain trail murni menembus puncak gunung berbatu dan hutan lumut.",
   },
@@ -275,6 +284,7 @@ const RAW_INDONESIA_RUNNING_EVENTS: ReadonlyArray<
       { label: "65K", distanceM: 65_000, elevationGainM: 4_200 },
       { label: "100K", distanceM: 100_000, elevationGainM: 6_500 },
     ],
+    maxAltitudeM: 1_950,
     terrainNote:
       "Lintasan curam melintasi beberapa gunung vulkanik Jawa Tengah dengan tanjakan bertubi-tubi.",
   },
@@ -291,6 +301,7 @@ const RAW_INDONESIA_RUNNING_EVENTS: ReadonlyArray<
       { label: "60K", distanceM: 60_000, elevationGainM: 3_400 },
       { label: "100K", distanceM: 100_000, elevationGainM: 5_200 },
     ],
+    maxAltitudeM: 1_717,
     terrainNote:
       "Jalur kaldera dan pasir vulkanik Gunung Batur dengan kombinasi panas siang dan tanjakan berpasir.",
   },
@@ -306,6 +317,7 @@ const RAW_INDONESIA_RUNNING_EVENTS: ReadonlyArray<
       { label: "60K", distanceM: 60_000, elevationGainM: 2_900 },
       { label: "100K", distanceM: 100_000, elevationGainM: 4_800 },
     ],
+    maxAltitudeM: 1_980,
     terrainNote:
       "Perbukitan kaldera Danau Toba dengan singletrack terbuka, angin punggungan, dan desa adat Batak.",
   },

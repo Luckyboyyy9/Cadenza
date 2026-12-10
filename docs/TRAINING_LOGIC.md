@@ -172,12 +172,12 @@ Setiap adaptasi disimpan di `adaptations` dengan alasan dan dapat diurungkan.
 - **Lomba Utama:** Sasaran utama di akhir blok dengan fase penuh (`Base → Build → Peak → Taper`). Pemulihan pasca-lomba `7–14 hari` (`FR-20c`) dan CTA _"Mulai Blok Baru"_ di Laporan Lomba (`FR-43`) berlaku **hanya** untuk Lomba Utama.
 - **Lomba Uji Coba (`tune_up`):**
   - Jarak wajib **`<` jarak Lomba Utama**.
-  - Wajib berjarak minimal **`14 hari`** sebelum Lomba Utama (atau minimal **`21 hari`** bila jarak lomba uji coba **`≥ 21 km`**), dan minimal **`4 hari`** dari lomba sisipan lain. Maksimal `3` lomba sisipan per rencana.
+  - Wajib berjarak minimal **`14 hari`** sebelum Lomba Utama (atau minimal **`21 hari`** bila jarak lomba uji coba **`≥ 21 km`**), dan minimal **`7 hari`** dari lomba sisipan lain (karena `FR-48` membersihkan hari keras `3 hari` sebelum + `4 hari` sesudah tiap lomba sehingga pemulihan tidak tumpang tindih). Maksimal `3` lomba sisipan per rencana.
   - Minggu pelaksanaan mendapat **Pengurangan Beban Singkat ~20%** untuk menjaga kesegaran kaki tanpa memicu drop baseline pada `RULE_01`.
   - Tidak ada sesi kualitas keras dalam `3 hari` sebelum lomba maupun `4 hari` setelah lomba (`RULE_04` & `RULE_09`).
   - Menggantikan slot `Long Run` akhir pekan dengan sesi `race` (`isHard: true`, dikecualikan dari `RULE_07` dan `RULE_08`).
 - **Lomba Santai (`fun_run`):**
-  - Jarak wajib `<` jarak Lomba Utama dengan batas jarak antar lomba yang sama; tanpa pengurangan volume khusus; menggantikan slot akhir pekan dengan sesi `race` berintensitas terkontrol (`isHard: false`, Skala Usaha `4`).
+  - Jarak wajib `<` jarak Lomba Utama dengan batas jarak antar lomba yang sama (`≥ 14/21 hari` dari Lomba Utama, `≥ 7 hari` dari lomba sisipan lain); tanpa pengurangan volume khusus; menggantikan slot akhir pekan dengan sesi `race` berintensitas terkontrol (`isHard: false`, Skala Usaha `4`).
 
 ## 12. Metodologi Road vs Trail & Keselamatan Ultra (`FR-49` & `FR-49b`)
 
@@ -191,11 +191,21 @@ Setiap adaptasi disimpan di `adaptations` dengan alasan dan dapat diurungkan.
   - Sebelum menyimpan atau membuat pratinjau rencana, hitung proyeksi puncak volume mingguan dan Lari Panjang aman yang realistis dicapai dalam `totalWeeks` sesuai `weeklyKm4w`, `longestRunM`, dan `riskTolerance`.
   - Jika jarak target `≥ 35 km` (Maraton/Ultra) atau `surface === 'trail'` dengan jarak `≥ 25 km`, namun waktu/volume awal terlalu singkat sehingga rasio kesiapan puncak masih jauh di bawah kebutuhan jarak (mis. pemula `weeklyKm4w = 15 km` menarget `100 km` dalam `12 minggu`), rencana dianggap **tidak layak aman** dan ditolak sebelum tersimpan sambil menyarankan jarak lebih dekat atau tanggal lomba lebih jauh.
 
-## 13. Perencana Hari Lomba, Nutrisi & Aklimatisasi (`FR-51` & `FR-52`)
+## 13. Perencana Hari Lomba, Nutrisi & Adaptasi Ketinggian (`FR-51` & `FR-52`)
 
-- **Strategi Segmen Hari Lomba (`FR-51`):** Membagi lomba menjadi 3 fase (1/3 awal terkontrol, 1/3 tengah stabil, 1/3 akhir fokus) dengan target Skala Usaha, zona detak jantung, dan (khusus `Road`) estimasi pace/split. Dilengkapi daftar cek **H-7 sampai H-1**.
-- **Nutrisi & Hidrasi Deterministik (`FR-52`):**
-  - `< 60 menit`: fokus hidrasi air mineral / elektrolit ringan (`350–500 ml/jam`).
-  - `60–150 menit`: `450–650 ml/jam` cairan + `30–60 gram/jam` karbohidrat (gel/minuman isotonik setiap `30–40 menit`).
-  - `> 150 menit` (Maraton/Trail/Ultra): `550–800 ml/jam` cairan + `60–90 gram/jam` karbohidrat bertahap + asupan natrium `400–700 mg/jam` setiap `15–20 menit`.
-- **Perlengkapan Wajib & Aklimatisasi Ketinggian:** Untuk medan `Trail` atau jarak `> 42 km`, tampilkan daftar perlengkapan inti (hydration vest/botol, jaket tahan angin, lampu kepala untuk start malam/ultra, P3K ringkas, peluit) dan panduan aklimatisasi bila **Total Tanjakan `≥ 1.500 m`** (kurangi target intensitas di awal tanjakan, jaga detak jantung di bawah ambang atas Zona 3, dan ikuti perlengkapan wajib resmi panitia).
+_Sumber acuan klinis & nutrisi olahraga (ditinjau 10 Desember 2026):_
+
+- **Hidrasi, Karbohidrat & Natrium:** _American College of Sports Medicine (ACSM) Position Stand: Exercise and Fluid Replacement_ (Sawka et al., _Med Sci Sports Exerc_, 2007) serta konsensus oksidasi karbohidrat multi-transporter olahraga ketahanan (_ISSN / Jeukendrup_).
+- **Adaptasi Ketinggian:** _Wilderness Medical Society (WMS) Clinical Practice Guidelines for the Prevention and Treatment of Acute Altitude Illness_ (Luks et al., diperbarui).
+
+Aturan deterministik:
+
+- **Strategi Segmen Hari Lomba (`FR-51`):** Membagi lomba menjadi 3 fase (`0–30%`, `30–75%`, `75–100%`) dengan target Skala Usaha dan detak jantung. Khusus target **`Road ≤ 42 km`** yang memiliki `targetTimeS` atau `predictedExpectedS` (dari Prediksi Lomba), tampilkan acuan pace segmen dengan label **"target latihan, bukan jaminan waktu finis"**; tanpa keduanya (atau pada `Trail` / `> 42 km`), strategi hanya memakai Skala Usaha & detak jantung.
+- **Nutrisi & Hidrasi (Semua dalam Rentang Konservatif, Tanpa Suplemen/Obat):**
+  - `< 60 menit`: cairan **`350–550 ml/jam`**, karbohidrat **`0–20 gram/jam`**, natrium **`0–300 mg/jam`** (air mineral atau minuman ringan sesuai rasa haus).
+  - `60–150 menit`: cairan **`400–650 ml/jam`** (cuaca panas/trail **`450–750 ml/jam`**), karbohidrat **`30–60 gram/jam`**, natrium **`300–600 mg/jam`**.
+  - `> 150 menit` (Maraton/Trail/Ultra): cairan **`450–750 ml/jam`** (cuaca panas/trail **`500–800 ml/jam`**), karbohidrat **`60–90 gram/jam`**, natrium **`400–700 mg/jam`**.
+  - **Peringatan Wajib Tetap:** Minum sesuai rasa haus dan **jangan berlebihan** (risiko **hiponatremia** — kadar garam darah terlalu rendah akibat minum berlebihan), patuhi aturan resmi penyelenggara, dan konsultasi tenaga kesehatan bila memiliki kondisi medis (jantung, ginjal, diabetes, tekanan darah) atau mengonsumsi obat rutin. Daftar karbohidrat **H-7 s.d. H-1** memakai rentang umum makanan familiar tanpa rekomendasi suplemen atau obat.
+- **Perlengkapan Wajib & Adaptasi Ketinggian:**
+  - Daftar perlengkapan Trail/Ultra (`hydration vest`, jaket tahan angin/hujan, lampu kepala + baterai cadangan, peluit, selimut termal, P3K ringkas) tetap merujuk daftar resmi panitia.
+  - **Pemicu Adaptasi Ketinggian (`FR-52(d)`):** Ditentukan strictly oleh **Ketinggian Maksimum (`max_altitude_m ≥ 2.000 m`)** sesuai batas awal risiko WMS (`2.000–2.500 m`), **bukan** dari Total Tanjakan (`elevation_gain_m`). Jika `max_altitude_m >= 2.000 m`, wajib menampilkan tanda bahaya ketinggian (sakit kepala berat, mual/muntah, sesak napas saat istirahat, pusing berat, atau kebingungan) dengan instruksi **segera turun ke ketinggian lebih rendah dan cari bantuan medis**.

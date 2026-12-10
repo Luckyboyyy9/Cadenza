@@ -258,6 +258,7 @@ export type Database = {
           elevation_gain_m: number | null;
           event_name: string | null;
           id: string;
+          max_altitude_m: number | null;
           race_date: string | null;
           secondary_races: NonNullable<Json>;
           status: string;
@@ -272,6 +273,7 @@ export type Database = {
           elevation_gain_m?: number | null;
           event_name?: string | null;
           id?: string;
+          max_altitude_m?: number | null;
           race_date?: string | null;
           secondary_races?: NonNullable<Json>;
           status?: string;
@@ -285,6 +287,7 @@ export type Database = {
           elevation_gain_m?: number | null;
           event_name?: string | null;
           id?: string;
+          max_altitude_m?: number | null;
           race_date?: string | null;
           secondary_races?: NonNullable<Json>;
           status?: string;

@@ -192,6 +192,7 @@ export async function persistOnboardingPlan({
       surface: input.goal.surface ?? "road",
       event_name: input.goal.eventName ?? null,
       elevation_gain_m: input.goal.elevationGainM ?? null,
+      max_altitude_m: input.goal.maxAltitudeM ?? null,
       secondary_races: toRecordJson(input.goal.secondaryRaces ?? []),
       status: "active",
     })

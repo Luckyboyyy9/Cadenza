@@ -30,6 +30,7 @@ export const secondaryRaceSchema = z.object({
   priority: z.enum(["tune_up", "fun_run"]),
   surface: z.enum(["road", "trail"]),
   elevationGainM: z.number().int().min(0).max(20_000).optional(),
+  maxAltitudeM: z.number().int().min(0).max(9_000).optional(),
 });
 
 export const onboardingGoalSchema = z
@@ -40,6 +41,7 @@ export const onboardingGoalSchema = z
     eventId: z.string().max(80).optional(),
     eventName: z.string().max(120).optional(),
     elevationGainM: z.number().int().min(0).max(20_000).optional(),
+    maxAltitudeM: z.number().int().min(0).max(9_000).optional(),
     hasRaceDate: z.boolean(),
     raceDate: z.string().optional(),
     blockWeeks: z.union([
@@ -246,8 +248,8 @@ export function validateSecondaryRaceSchedule(options: {
 
   for (const other of otherRaces) {
     if (other.id === candidate.id) continue;
-    if (Math.abs(diffDaysIso(candidate.date, other.date)) < 4) {
-      return `Jarak antara "${candidate.name}" dan "${other.name}" minimal 4 hari.`;
+    if (Math.abs(diffDaysIso(candidate.date, other.date)) < 7) {
+      return `Jarak antara "${candidate.name}" dan "${other.name}" minimal 7 hari agar pemulihan sebelum dan sesudah lomba tidak tumpang tindih.`;
     }
   }
 
@@ -339,6 +341,10 @@ export function toPlanInput(
       eventName: payload.eventName?.trim() || undefined,
       elevationGainM:
         payload.surface === "trail" ? payload.elevationGainM : undefined,
+      maxAltitudeM:
+        typeof payload.maxAltitudeM === "number"
+          ? payload.maxAltitudeM
+          : undefined,
       secondaryRaces:
         payload.secondaryRaces && payload.secondaryRaces.length > 0
           ? payload.secondaryRaces
@@ -385,6 +391,7 @@ export interface OnboardingPlanSummary {
   surface: "road" | "trail";
   eventName?: string;
   elevationGainM?: number;
+  maxAltitudeM?: number;
   secondaryRacesCount: number;
   runsPerWeek: number;
   peakWeekKm: number;
@@ -423,6 +430,7 @@ export function summarizePlanPreview(
     surface: input.goal.surface ?? "road",
     eventName: input.goal.eventName,
     elevationGainM: input.goal.elevationGainM,
+    maxAltitudeM: input.goal.maxAltitudeM,
     secondaryRacesCount: input.goal.secondaryRaces?.length ?? 0,
     runsPerWeek: input.availability.runsPerWeek,
     peakWeekKm: Math.round(peakWeekKm * 10) / 10,

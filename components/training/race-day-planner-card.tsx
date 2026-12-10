@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import {
+  AlertTriangle,
   Backpack,
   CheckCircle2,
   ClipboardCheck,
@@ -20,8 +21,9 @@ interface RaceDayPlannerCardProps {
   plannedDurationS: number;
   surface: RaceSurface;
   elevationGainM?: number | null;
-  targetPaceLowS?: number | null;
-  targetPaceHighS?: number | null;
+  maxAltitudeM?: number | null;
+  targetTimeS?: number | null;
+  predictedExpectedS?: number | null;
   targetHr?: HeartRateRange | null;
   isHardRace?: boolean;
 }
@@ -31,8 +33,9 @@ export function RaceDayPlannerCard({
   plannedDurationS,
   surface,
   elevationGainM,
-  targetPaceLowS,
-  targetPaceHighS,
+  maxAltitudeM,
+  targetTimeS,
+  predictedExpectedS,
   targetHr,
   isHardRace = true,
 }: RaceDayPlannerCardProps) {
@@ -43,8 +46,9 @@ export function RaceDayPlannerCard({
         plannedDurationS,
         surface,
         elevationGainM,
-        targetPaceLowS,
-        targetPaceHighS,
+        maxAltitudeM,
+        targetTimeS,
+        predictedExpectedS,
         targetHr,
         isHardRace,
       }),
@@ -53,8 +57,9 @@ export function RaceDayPlannerCard({
       plannedDurationS,
       surface,
       elevationGainM,
-      targetPaceLowS,
-      targetPaceHighS,
+      maxAltitudeM,
+      targetTimeS,
+      predictedExpectedS,
       targetHr,
       isHardRace,
     ],
@@ -79,9 +84,16 @@ export function RaceDayPlannerCard({
 
       {/* Segment Pacing / Effort Strategy (FR-51) */}
       <div className="space-y-2.5">
-        <p className="font-mono text-[11px] font-bold tracking-wider text-muted uppercase">
-          Strategi Segmen ({plan.estimatedDurationLabel})
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-1">
+          <p className="font-mono text-[11px] font-bold tracking-wider text-muted uppercase">
+            Strategi Segmen ({plan.estimatedDurationLabel})
+          </p>
+          {plan.paceSourceLabel ? (
+            <span className="text-[11px] font-medium text-muted">
+              {plan.paceSourceLabel}
+            </span>
+          ) : null}
+        </div>
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           {plan.segments.map((seg) => (
             <div
@@ -107,31 +119,31 @@ export function RaceDayPlannerCard({
         </div>
       </div>
 
-      {/* Hydration & Nutrition (FR-52) */}
+      {/* Hydration & Nutrition Conservative Ranges (FR-52) */}
       <div className="space-y-2.5 rounded-xl border border-border bg-surface-2 p-3.5 text-xs">
         <div className="flex items-center gap-2">
           <Droplets className="h-4 w-4 text-primary" aria-hidden="true" />
           <span className="font-mono text-[11px] font-bold tracking-wider text-foreground uppercase">
-            Panduan Hidrasi & Energi
+            Rentang Hidrasi & Energi (Non-Medis)
           </span>
         </div>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <div className="rounded-lg border border-border bg-surface p-2.5">
             <span className="block text-[10px] text-muted">Cairan / jam</span>
             <span className="mt-0.5 block font-mono text-sm font-bold text-foreground tabular-nums">
-              {plan.nutrition.hydrationMlPerHour} ml
+              {plan.nutrition.hydrationRangeMlPerHourLabel}
             </span>
           </div>
           <div className="rounded-lg border border-border bg-surface p-2.5">
             <span className="block text-[10px] text-muted">Karbohidrat</span>
             <span className="mt-0.5 block font-mono text-sm font-bold text-foreground tabular-nums">
-              {plan.nutrition.carbsGramsPerHourLabel}
+              {plan.nutrition.carbsRangeGramsPerHourLabel}
             </span>
           </div>
           <div className="rounded-lg border border-border bg-surface p-2.5">
             <span className="block text-[10px] text-muted">Natrium</span>
             <span className="mt-0.5 block font-mono text-sm font-bold text-foreground tabular-nums">
-              {plan.nutrition.sodiumMgPerHourLabel}
+              {plan.nutrition.sodiumRangeMgPerHourLabel}
             </span>
           </div>
         </div>
@@ -141,6 +153,20 @@ export function RaceDayPlannerCard({
         <p className="leading-relaxed text-muted">
           {plan.nutrition.fuelingTip}
         </p>
+        <p className="text-[11px] text-muted">
+          {plan.nutrition.sourceCitation}
+        </p>
+        <ul className="space-y-1.5 border-t border-border pt-2.5 text-[11px] text-foreground">
+          {plan.safetyWarnings.map((warn) => (
+            <li key={warn} className="flex items-start gap-2">
+              <AlertTriangle
+                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning-strong dark:text-warning"
+                aria-hidden="true"
+              />
+              <span>{warn}</span>
+            </li>
+          ))}
+        </ul>
       </div>
 
       {/* H-7 to H-1 Countdown Checklist (FR-51) */}
@@ -172,7 +198,7 @@ export function RaceDayPlannerCard({
         </ul>
       </div>
 
-      {/* Trail/Ultra Mandatory Gear & Altitude Acclimatization (FR-52) */}
+      {/* Trail/Ultra Mandatory Gear & Altitude Adaptation >= 2,000m (FR-52) */}
       {plan.trailGear.length > 0 || plan.altitudeGuidance ? (
         <div className="space-y-3 rounded-xl border border-border bg-surface-2 p-3.5 text-xs">
           {plan.trailGear.length > 0 ? (
@@ -198,19 +224,30 @@ export function RaceDayPlannerCard({
           ) : null}
 
           {plan.altitudeGuidance ? (
-            <div className="space-y-1.5 border-t border-border pt-2.5">
+            <div className="space-y-2 border-t border-border pt-2.5">
               <div className="flex items-center gap-2">
                 <Mountain
                   className="h-4 w-4 text-warning-strong dark:text-warning"
                   aria-hidden="true"
                 />
                 <span className="font-mono text-[11px] font-bold tracking-wider text-foreground uppercase">
-                  Panduan Ketinggian & Tanjakan Panjang
+                  Panduan Adaptasi Ketinggian (≥ 2.000 mdpl)
                 </span>
               </div>
               <p className="leading-relaxed text-muted">
                 {plan.altitudeGuidance}
               </p>
+              {plan.altitudeDangerSigns ? (
+                <div className="flex items-start gap-2 rounded-lg border border-danger/30 bg-surface p-2.5 text-foreground">
+                  <AlertTriangle
+                    className="mt-0.5 h-4 w-4 shrink-0 text-danger"
+                    aria-hidden="true"
+                  />
+                  <span className="leading-relaxed">
+                    {plan.altitudeDangerSigns}
+                  </span>
+                </div>
+              ) : null}
             </div>
           ) : null}
         </div>

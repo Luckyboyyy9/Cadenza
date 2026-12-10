@@ -9,11 +9,12 @@ export interface RaceSegmentStrategy {
 }
 
 export interface RaceNutritionPlan {
-  hydrationMlPerHour: number;
-  carbsGramsPerHourLabel: string;
-  sodiumMgPerHourLabel: string;
+  hydrationRangeMlPerHourLabel: string;
+  carbsRangeGramsPerHourLabel: string;
+  sodiumRangeMgPerHourLabel: string;
   intervalSchedule: string;
   fuelingTip: string;
+  sourceCitation: string;
 }
 
 export interface RacePrepItem {
@@ -25,11 +26,14 @@ export interface RaceDayPlan {
   surface: RaceSurface;
   distanceKmLabel: string;
   estimatedDurationLabel: string;
+  paceSourceLabel: string | null;
   segments: RaceSegmentStrategy[];
   nutrition: RaceNutritionPlan;
+  safetyWarnings: string[];
   prepChecklist: RacePrepItem[];
   trailGear: string[];
   altitudeGuidance: string | null;
+  altitudeDangerSigns: string | null;
   disclaimer: string;
 }
 
@@ -47,15 +51,17 @@ function formatKmBound(km: number): string {
 
 /**
  * FR-51 & FR-52: Deterministic Race-Day Planner & Trail/Ultra Nutrition, Gear,
- * and Altitude Acclimatization guide. Pure function; zero LLM calls or medical claims.
+ * and Altitude Adaptation guide grounded in ACSM (2007), ISSN/Jeukendrup, and WMS guidelines.
+ * Pure function; zero LLM calls, zero supplement/drug prescriptions, non-medical.
  */
 export function buildRaceDayPlan(options: {
   distanceM: number;
   plannedDurationS: number;
   surface: RaceSurface;
   elevationGainM?: number | null;
-  targetPaceLowS?: number | null;
-  targetPaceHighS?: number | null;
+  maxAltitudeM?: number | null;
+  targetTimeS?: number | null;
+  predictedExpectedS?: number | null;
   targetHr?: HeartRateRange | null;
   isHardRace?: boolean;
 }): RaceDayPlan {
@@ -63,16 +69,34 @@ export function buildRaceDayPlan(options: {
   const durationS = Math.max(900, options.plannedDurationS);
   const durationMinutes = durationS / 60;
   const isTrail = options.surface === "trail";
-  const elev = options.elevationGainM ?? 0;
+  const maxAltitudeM = options.maxAltitudeM ?? null;
   const isHard = options.isHardRace !== false;
 
   const s1End = distKm * 0.3;
   const s2End = distKm * 0.75;
 
+  const canComputeRoadPace =
+    !isTrail &&
+    options.distanceM <= 42_195 &&
+    ((typeof options.targetTimeS === "number" && options.targetTimeS > 0) ||
+      (typeof options.predictedExpectedS === "number" &&
+        options.predictedExpectedS > 0));
+
+  const referenceFinishS = canComputeRoadPace
+    ? typeof options.targetTimeS === "number" && options.targetTimeS > 0
+      ? options.targetTimeS
+      : (options.predictedExpectedS ?? null)
+    : null;
+
   const roadBasePace =
-    options.targetPaceLowS && options.targetPaceHighS
-      ? Math.round((options.targetPaceLowS + options.targetPaceHighS) / 2)
-      : Math.round(durationS / distKm);
+    referenceFinishS !== null ? Math.round(referenceFinishS / distKm) : null;
+
+  const paceSourceLabel =
+    referenceFinishS !== null
+      ? typeof options.targetTimeS === "number" && options.targetTimeS > 0
+        ? "Sumber strategi: Target waktu Anda — target latihan, bukan jaminan waktu finis."
+        : "Sumber strategi: Prediksi Lomba — target latihan, bukan jaminan waktu finis."
+      : null;
 
   const hrZoneNote = options.targetHr
     ? `jaga detak jantung di sekitar ${options.targetHr.minBpm}–${options.targetHr.maxBpm} denyut/menit`
@@ -83,130 +107,177 @@ export function buildRaceDayPlan(options: {
         {
           phaseLabel: "Start & Tanjakan Awal (0–30%)",
           distanceRangeLabel: `0 – ${formatKmBound(s1End)} km`,
-          guidance: `Mulai konservatif agar jantung tidak melonjak dini. Di tanjakan curam, beralih cepat ke power hiking sambil ${hrZoneNote}.`,
+          guidance: `Mulai konservatif agar jantung tidak melonjak dini. Di tanjakan curam, beralih cepat ke jalan cepat menanjak sambil ${hrZoneNote}.`,
           rpeLabel: isHard ? "Usaha 5–6/10" : "Usaha 4/10",
         },
         {
           phaseLabel: "Jalur Tengah & Manajemen Energi (30–75%)",
           distanceRangeLabel: `${formatKmBound(s1End)} – ${formatKmBound(s2End)} km`,
           guidance:
-            "Pertahankan ritme konsisten tanpa memaksakan pace di turunan teknis. Isi ulang air dan karbohidrat tepat waktu di pos penyegar.",
+            "Pertahankan ritme konsisten tanpa memaksakan kecepatan di turunan teknis. Isi ulang cairan dan karbohidrat ringan secara teratur.",
           rpeLabel: isHard ? "Usaha 6–7/10" : "Usaha 4–5/10",
         },
         {
           phaseLabel: "Dorongan Akhir Menuju Finis (75–100%)",
           distanceRangeLabel: `${formatKmBound(s2End)} – ${formatKmBound(distKm)} km`,
           guidance:
-            "Jika kaki dan energi masih stabil setelah pos terakhir, tingkatkan fokus di jalur datar atau turunan landai hingga garis finis.",
+            "Jika kaki dan energi masih stabil setelah pos terakhir, tingkatkan fokus dengan Skala Usaha terkendali hingga garis finis.",
           rpeLabel: isHard ? "Usaha 7–8/10" : "Usaha 5/10",
         },
       ]
-    : [
-        {
-          phaseLabel: "Start Terkontrol (0–30%)",
-          distanceRangeLabel: `0 – ${formatKmBound(s1End)} km`,
-          guidance: isHard
-            ? `Buka sekitar ${formatPaceWindowId(roadBasePace + 5, roadBasePace + 10)} (sedikit lebih tenang) dan ${hrZoneNote}.`
-            : `Mulai santai sekitar ${formatPaceWindowId(roadBasePace + 8, roadBasePace + 8)} sambil menikmati suasana lomba.`,
-          rpeLabel: isHard ? "Usaha 5–6/10" : "Usaha 4/10",
-        },
-        {
-          phaseLabel: "Ritme Target Stabil (30–75%)",
-          distanceRangeLabel: `${formatKmBound(s1End)} – ${formatKmBound(s2End)} km`,
-          guidance: isHard
-            ? `Masuk ke target utama di kisaran ${formatPaceWindowId(Math.max(180, roadBasePace - 2), roadBasePace + 4)} sambil jaga kelonggaran bahu dan langkah.`
-            : `Jaga ritme nyaman di ${formatPaceWindowId(roadBasePace, roadBasePace)} tanpa terburu-buru mengejar pelari lain.`,
-          rpeLabel: isHard ? "Usaha 6–7/10" : "Usaha 4–5/10",
-        },
-        {
-          phaseLabel: "Finis Kuat (75–100%)",
-          distanceRangeLabel: `${formatKmBound(s2End)} – ${formatKmBound(distKm)} km`,
-          guidance: isHard
-            ? `Jika masih bertenaga, percepat bertahap menuju ${formatPaceWindowId(Math.max(180, roadBasePace - 6), Math.max(180, roadBasePace - 6))} sampai garis finis.`
-            : "Tutup sisa jarak dengan senyum dan langkah rileks tanpa sprint berlebihan.",
-          rpeLabel: isHard ? "Usaha 8–9/10" : "Usaha 5/10",
-        },
-      ];
+    : roadBasePace !== null
+      ? [
+          {
+            phaseLabel: "Start Terkontrol (0–30%)",
+            distanceRangeLabel: `0 – ${formatKmBound(s1End)} km`,
+            guidance: isHard
+              ? `Target latihan ${formatPaceWindowId(roadBasePace + 5, roadBasePace + 10)} (sedikit lebih tenang) dan ${hrZoneNote}.`
+              : `Mulai santai sekitar ${formatPaceWindowId(roadBasePace + 8, roadBasePace + 12)} sambil menikmati lomba.`,
+            rpeLabel: isHard ? "Usaha 5–6/10" : "Usaha 4/10",
+          },
+          {
+            phaseLabel: "Ritme Target Stabil (30–75%)",
+            distanceRangeLabel: `${formatKmBound(s1End)} – ${formatKmBound(s2End)} km`,
+            guidance: isHard
+              ? `Masuk ke target latihan utama ${formatPaceWindowId(Math.max(180, roadBasePace - 2), roadBasePace + 4)} sambil jaga kelonggaran bahu dan langkah.`
+              : `Jaga ritme nyaman di kisaran ${formatPaceWindowId(roadBasePace, roadBasePace + 5)}.`,
+            rpeLabel: isHard ? "Usaha 6–7/10" : "Usaha 4–5/10",
+          },
+          {
+            phaseLabel: "Finis Kuat (75–100%)",
+            distanceRangeLabel: `${formatKmBound(s2End)} – ${formatKmBound(distKm)} km`,
+            guidance: isHard
+              ? `Jika masih bertenaga, tingkatkan menuju target latihan ${formatPaceWindowId(Math.max(180, roadBasePace - 6), roadBasePace)} sampai garis finis.`
+              : "Tutup sisa jarak dengan langkah rileks tanpa sprint berlebihan.",
+            rpeLabel: isHard ? "Usaha 8–9/10" : "Usaha 5/10",
+          },
+        ]
+      : [
+          {
+            phaseLabel: "Start Terkontrol (0–30%)",
+            distanceRangeLabel: `0 – ${formatKmBound(s1End)} km`,
+            guidance: `Mulai konservatif berdasarkan Skala Usaha nyaman sambil ${hrZoneNote}.`,
+            rpeLabel: isHard ? "Usaha 5–6/10" : "Usaha 4/10",
+          },
+          {
+            phaseLabel: "Ritme Stabil (30–75%)",
+            distanceRangeLabel: `${formatKmBound(s1End)} – ${formatKmBound(s2End)} km`,
+            guidance: `Pertahankan irama napas teratur dan ${hrZoneNote}.`,
+            rpeLabel: isHard ? "Usaha 6–7/10" : "Usaha 4–5/10",
+          },
+          {
+            phaseLabel: "Finis Kuat (75–100%)",
+            distanceRangeLabel: `${formatKmBound(s2End)} – ${formatKmBound(distKm)} km`,
+            guidance:
+              "Sesuaikan percepatan hanya bila detak jantung dan kondisi kaki tetap aman hingga garis finis.",
+            rpeLabel: isHard ? "Usaha 7–8/10" : "Usaha 5/10",
+          },
+        ];
 
-  const heatOrElevBonusMl = isTrail || elev >= 1000 ? 100 : 0;
+  const isHeatOrTrail = isTrail || (options.elevationGainM ?? 0) >= 800;
   let nutrition: RaceNutritionPlan;
   if (durationMinutes < 60) {
     nutrition = {
-      hydrationMlPerHour: 400 + heatOrElevBonusMl,
-      carbsGramsPerHourLabel: "0–20 gram/jam",
-      sodiumMgPerHourLabel: "250–400 mg/jam",
+      hydrationRangeMlPerHourLabel: "350–550 ml/jam",
+      carbsRangeGramsPerHourLabel: "0–20 gram/jam",
+      sodiumRangeMgPerHourLabel: "0–300 mg/jam",
       intervalSchedule:
-        "Ambil 2–3 teguk air atau minuman isotonik di pos minum sekitar pertengahan lomba.",
+        "Minum seperlunya sesuai rasa haus (2–4 teguk) saat melewati pos minum.",
       fuelingTip:
-        "Untuk durasi di bawah 1 jam, sarapan ringan kaya karbohidrat 2 jam sebelum start sudah mencukupi kebutuhan energi utama.",
+        "Untuk durasi di bawah 1 jam, sarapan ringan karbohidrat familiar 2 jam sebelum start umumnya sudah mencukupi tanpa perlu gel tambahan.",
+      sourceCitation:
+        "Acuan rentang: ACSM Position Stand on Exercise and Fluid Replacement.",
     };
   } else if (durationMinutes <= 150) {
     nutrition = {
-      hydrationMlPerHour: 550 + heatOrElevBonusMl,
-      carbsGramsPerHourLabel: "30–60 gram/jam",
-      sodiumMgPerHourLabel: "400–600 mg/jam",
+      hydrationRangeMlPerHourLabel: isHeatOrTrail
+        ? "450–750 ml/jam"
+        : "400–650 ml/jam",
+      carbsRangeGramsPerHourLabel: "30–60 gram/jam",
+      sodiumRangeMgPerHourLabel: "300–600 mg/jam",
       intervalSchedule:
-        "Minum teratur setiap 15–20 menit (3–4 teguk) dan konsumsi 1 gel energi atau kurma setiap 30–40 menit.",
+        "Minum sesuai rasa haus setiap 15–20 menit (3–4 teguk) dan ambil sumber karbohidrat sederhana tiap 30–40 menit.",
       fuelingTip:
-        "Latih pencernaan dengan merek gel atau minuman elektrolit yang sama saat sesi Lari Panjang sebelum hari lomba.",
+        "Uji makanan atau minuman lomba yang sama saat sesi Lari Panjang agar perut beradaptasi; hindari mencoba produk baru di hari H.",
+      sourceCitation:
+        "Acuan rentang: ACSM Position Stand on Exercise and Fluid Replacement (karbohidrat 30–60 g/jam & natrium ~500–700 mg/liter).",
     };
   } else {
     nutrition = {
-      hydrationMlPerHour: 650 + heatOrElevBonusMl,
-      carbsGramsPerHourLabel: "60–80 gram/jam",
-      sodiumMgPerHourLabel: "500–750 mg/jam",
+      hydrationRangeMlPerHourLabel: isHeatOrTrail
+        ? "500–800 ml/jam"
+        : "450–750 ml/jam",
+      carbsRangeGramsPerHourLabel: "60–90 gram/jam",
+      sodiumRangeMgPerHourLabel: "400–700 mg/jam",
       intervalSchedule:
-        "Disiplin minum setiap 15 menit (3–4 teguk) dan asup karbohidrat + natrium terukur setiap 25–30 menit sebelum merasa haus atau lapar.",
+        "Minum teratur sesuai rasa haus setiap 15–20 menit (jangan memaksa minum berlebih saat tidak haus) dan asup karbohidrat bertahap setiap 25–30 menit.",
       fuelingTip:
-        "Kombinasikan gel energi, minuman isotonik, dan makanan padat ringan (pisang, roti lembut, atau kentang rebus di pos) agar lambung tetap nyaman di jam ke-3+.",
+        "Kombinasikan minuman elektrolit dan makanan ringan familiar (pisang, roti lembut, kentang rebus, atau gel yang sudah diuji saat latihan).",
+      sourceCitation:
+        "Acuan rentang: ACSM Fluid Replacement & konsensus oksidasi karbohidrat olahraga ketahanan (ISSN).",
     };
   }
+
+  const safetyWarnings = [
+    "Minum sesuai rasa haus dan jangan berlebihan — minum cairan berlebih dapat menyebabkan hiponatremia (kadar garam darah terlalu rendah akibat minum berlebihan).",
+    "Selalu ikuti aturan resmi dan daftar perlengkapan wajib dari penyelenggara lomba.",
+    "Konsultasikan dengan tenaga kesehatan sebelum mengikuti acuan ini bila Anda memiliki kondisi medis (jantung, ginjal, diabetes, tekanan darah) atau mengonsumsi obat rutin.",
+  ];
 
   const prepChecklist: RacePrepItem[] = [
     {
       window: "H-7 s.d. H-4",
-      text: "Kurangi volume latihan berat sesuai fase Pengurangan Beban dan prioritaskan tidur 7–8 jam setiap malam.",
+      text: "Kurangi porsi latihan berat sesuai fase Pengurangan Beban Menjelang Lomba dan prioritaskan tidur 7–8 jam setiap malam.",
     },
     {
       window: "H-3 s.d. H-2",
-      text: "Tingkatkan porsi karbohidrat familiar (nasi, roti, buah) tanpa mencoba menu pedas/baru serta pantau prakiraan cuaca lokasi lomba.",
+      text: "Tingkatkan asupan karbohidrat dari makanan familiar dalam rentang nyaman (umumnya ~5–8 gram/kg berat badan/hari untuk lomba jarak jauh) tanpa mencoba menu pedas, suplemen baru, atau obat penahan nyeri.",
     },
     {
       window: "H-1",
-      text: "Siapkan nomor dada (BIB), sepatu yang sudah teruji, baterai jam tangan 100%, serta siapkan botol/soft flask lebih awal.",
+      text: "Siapkan nomor dada (BIB), sepatu yang sudah teruji, baterai jam tangan 100%, serta periksa daftar perlengkapan wajib penyelenggara.",
     },
     {
       window: "Hari H",
-      text: "Sarapan ringan 2–3 jam sebelum start, lakukan pemanasan 8–10 menit, dan kendalikan emosi di 2 km pertama.",
+      text: "Makan ringan tinggi karbohidrat 2–3 jam sebelum start, minum sesuai rasa haus tanpa berlebihan, dan mulai terkontrol di fase awal.",
     },
   ];
 
   const trailGear =
     isTrail || distKm > 42
       ? [
-          "Rompi hidrasi (hydration vest) atau minimal dua botol lembut (kapasitas total ≥ 1 liter)",
-          "Jaket tahan angin dan hujan (windbreaker/waterproof) sesuai standar panitia",
-          "Lampu kepala (headlamp) dengan baterai cadangan bila start dini hari atau berpotensi finis malam",
-          "Peluit darurat, selimut termal darurat, dan perlengkapan P3K dasar (plester lecet & perban elastis)",
-          "Ponsel baterai penuh dalam kantong tahan air + nomor darurat panitia tersimpan",
+          "Rompi hidrasi atau botol lembut sesuai kapasitas wajib yang ditetapkan penyelenggara",
+          "Jaket tahan angin dan hujan sesuai standar keamanan lintasan panitia",
+          "Lampu kepala beserta baterai cadangan bila start dini hari atau berisiko melintasi malam",
+          "Peluit darurat, selimut termal darurat, dan perlengkapan P3K ringkas",
+          "Ponsel terisi penuh dalam kantong tahan air dengan nomor darurat penyelenggara tersimpan",
         ]
       : [];
 
-  const altitudeGuidance =
-    isTrail || elev >= 1500
-      ? `Dengan rute medan Trail${elev > 0 ? ` dan Total Tanjakan sekitar ${elev.toLocaleString("id-ID")} meter` : ""}, udara di ketinggian cenderung lebih tipis dan dingin. Turunkan target intensitas 10–15% di jam-jam awal tanjakan panjang, utamakan pernapasan terkontrol di bawah batas atas Zona 3, dan ikuti instruksi aklimatisasi serta perlengkapan wajib dari penyelenggara.`
-      : null;
+  // FR-52(d): Trigger altitude adaptation guidance strictly from max_altitude_m >= 2000m (WMS threshold), never from elevationGainM
+  const hasAltitudeRisk = maxAltitudeM !== null && maxAltitudeM >= 2_000;
+
+  const altitudeGuidance = hasAltitudeRisk
+    ? `Lintasan mencapai Ketinggian Maksimum sekitar ${maxAltitudeM.toLocaleString("id-ID")} mdpl (≥ 2.000 m), tempat tekanan oksigen mulai menurun. Lakukan Adaptasi Ketinggian bertahap bila memungkinkan, jaga intensitas di bawah ambang atas Zona 3 pada tanjakan panjang, dan jangan memaksakan pace aspal.`
+    : null;
+
+  const altitudeDangerSigns = hasAltitudeRisk
+    ? "Tanda bahaya ketinggian (penyakit ketinggian akut): sakit kepala berat, mual atau muntah, sesak napas saat istirahat, pusing berat, atau kebingungan. Jika gejala ini muncul, segera hentikan pendakian, turun ke ketinggian lebih rendah, dan cari bantuan medis."
+    : null;
 
   return {
     surface: options.surface,
     distanceKmLabel: `${formatKmBound(distKm)} km`,
     estimatedDurationLabel: formatHoursMinutes(durationS),
+    paceSourceLabel,
     segments,
     nutrition,
+    safetyWarnings,
     prepChecklist,
     trailGear,
     altitudeGuidance,
+    altitudeDangerSigns,
     disclaimer:
-      "Panduan strategi, nutrisi, perlengkapan wajib, dan ketinggian ini merupakan acuan umum non-medis. Selalu patuhi aturan resmi dan daftar perlengkapan wajib penyelenggara lomba.",
+      "Informasi ini merupakan panduan umum non-medis untuk persiapan latihan dan tidak merekomendasikan suplemen atau obat. Selalu patuhi aturan resmi serta daftar perlengkapan wajib penyelenggara lomba.",
   };
 }

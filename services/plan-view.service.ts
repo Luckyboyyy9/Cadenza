@@ -108,6 +108,7 @@ export interface ActivePlanBundle {
     surface: RaceSurface;
     eventName: string | null;
     elevationGainM: number | null;
+    maxAltitudeM: number | null;
     secondaryRaces: SecondaryRaceInput[];
   } | null;
   weeks: DbPlanWeekRow[];
@@ -157,7 +158,7 @@ export async function fetchActivePlanBundle(
     supabase
       .from("goals")
       .select(
-        "id, distance_m, race_date, target_time_s, surface, event_name, elevation_gain_m, secondary_races",
+        "id, distance_m, race_date, target_time_s, surface, event_name, elevation_gain_m, max_altitude_m, secondary_races",
       )
       .eq("id", planRow.goal_id)
       .eq("user_id", userId)
@@ -234,6 +235,7 @@ export async function fetchActivePlanBundle(
           surface: goalRow.surface === "trail" ? "trail" : "road",
           eventName: goalRow.event_name ?? null,
           elevationGainM: goalRow.elevation_gain_m ?? null,
+          maxAltitudeM: goalRow.max_altitude_m ?? null,
           secondaryRaces: Array.isArray(goalRow.secondary_races)
             ? goalRow.secondary_races
                 .map((item) => {
@@ -516,6 +518,7 @@ export async function fetchPlanValidationContext(
       surface: bundle.goal.surface,
       eventName: bundle.goal.eventName ?? undefined,
       elevationGainM: bundle.goal.elevationGainM ?? undefined,
+      maxAltitudeM: bundle.goal.maxAltitudeM ?? undefined,
       secondaryRaces: bundle.goal.secondaryRaces,
     },
     fitness: fitnessInput,

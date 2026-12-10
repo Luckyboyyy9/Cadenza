@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { createClient, getAuthenticatedUser } from "@/lib/db/server";
 import {
   getSessionHeartRateTarget,
+  predictRaceTimeRange,
   resolveTrainingZones,
 } from "@/lib/training/zones";
 import { fetchSessionDetailBundle } from "@/services/plan-view.service";
@@ -58,6 +59,28 @@ export default async function SessionDetailPage(props: {
     trainingZones,
   );
 
+  // FR-51: Compute Road predicted finish time ONLY from vdot/recent_race (not goal target), and ONLY for Road <= 42 km
+  let predictedExpectedS: number | null = null;
+  if (
+    bundle.goal?.surface !== "trail" &&
+    bundle.session.type === "race" &&
+    (bundle.session.plannedDistanceM ?? bundle.goal?.distanceM ?? 0) <=
+      42_195 &&
+    trainingZones.source === "vdot" &&
+    trainingZones.vdot
+  ) {
+    const raceDistM =
+      bundle.session.plannedDistanceM ?? bundle.goal?.distanceM ?? 10_000;
+    const knownTimeS = Math.round(
+      trainingZones.zones.threshold.slowSecPerKm * 5 * 0.94,
+    );
+    predictedExpectedS = predictRaceTimeRange({
+      knownDistanceM: 5_000,
+      knownTimeS,
+      targetDistanceM: raceDistM,
+    }).expectedTimeS;
+  }
+
   return (
     <AppShell>
       <AppHeader title="Detail Sesi" />
@@ -66,6 +89,7 @@ export default async function SessionDetailPage(props: {
         userId={user.id}
         bundle={bundle}
         hrTarget={hrTarget}
+        predictedExpectedS={predictedExpectedS}
         intervalsConnected={Boolean(intervalsRow)}
         initialOpenLog={searchParams.log === "1"}
       />

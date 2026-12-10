@@ -3,7 +3,6 @@ import { z } from "zod";
 import type { Json } from "@/lib/db/database.types";
 import { createClient, getAuthenticatedUser } from "@/lib/db/server";
 import { generatePlan, validatePlan } from "@/lib/training";
-import { diffDaysIso } from "@/lib/training/date";
 import {
   secondaryRaceSchema,
   validateSecondaryRaceSchedule,
@@ -19,6 +18,7 @@ const addSecondaryRaceBodySchema = z.object({
   priority: z.enum(["tune_up", "fun_run"]),
   surface: z.enum(["road", "trail"]).optional(),
   elevationGainM: z.number().int().min(0).max(20_000).optional(),
+  maxAltitudeM: z.number().int().min(0).max(9_000).optional(),
 });
 
 const deleteSecondaryRaceBodySchema = z.object({
@@ -276,6 +276,7 @@ export async function POST(request: Request) {
     priority: parsed.data.priority,
     surface: parsed.data.surface ?? ctx.bundle.goal.surface,
     elevationGainM: parsed.data.elevationGainM,
+    maxAltitudeM: parsed.data.maxAltitudeM,
   };
 
   const scheduleErr = validateSecondaryRaceSchedule({

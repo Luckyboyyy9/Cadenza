@@ -169,6 +169,7 @@ export function PlanCalendar({
           priority: secPriority,
           surface: pickedEvent?.surface ?? goalMeta?.surface ?? "road",
           elevationGainM: pickedEvent?.distances[0]?.elevationGainM,
+          maxAltitudeM: pickedEvent?.maxAltitudeM,
         }),
       });
       const json = (await res.json()) as {
