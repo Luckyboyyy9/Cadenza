@@ -305,7 +305,8 @@ export function TodayBento({
               </span>
             </div>
             <p className="text-[11px] leading-snug text-muted">
-              Cutback & rest day tetap menjaga streak.
+              Minggu Pemulihan &amp; hari istirahat tetap menjaga konsistensi
+              mingguan.
             </p>
           </BentoCard>
 

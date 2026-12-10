@@ -226,23 +226,27 @@ export function StepFitness({
           step={1}
           unitLabel="km/minggu"
           valueText={`${data.weeklyKm4w} kilometer per minggu`}
-          onChange={(val) =>
+          onChange={(val) => {
+            const nextMaxLongest = val === 0 ? 3 : Math.max(3, val);
             onChange({
               weeklyKm4w: val,
-              longestRunKm: Math.min(data.longestRunKm, Math.max(3, val)),
-            })
-          }
+              longestRunKm: Math.min(data.longestRunKm, nextMaxLongest),
+            });
+          }}
         />
 
         <RangeSliderField
           id="longest-run-km"
           label={copy.longestRunLabel}
-          value={data.longestRunKm}
+          value={Math.min(
+            data.longestRunKm,
+            Math.min(42, Math.max(5, data.weeklyKm4w)),
+          )}
           min={0}
-          max={42}
+          max={Math.min(42, Math.max(5, data.weeklyKm4w))}
           step={1}
           unitLabel="km"
-          valueText={`${data.longestRunKm} kilometer`}
+          valueText={`${Math.min(data.longestRunKm, Math.min(42, Math.max(5, data.weeklyKm4w)))} kilometer`}
           onChange={(val) => onChange({ longestRunKm: val })}
         />
       </div>
@@ -421,8 +425,10 @@ export function StepFitness({
             ) : (
               <p className="text-[11px] leading-relaxed text-muted">
                 {hrZonesSource === "smartwatch_intervals"
-                  ? "Zona ini diambil langsung dari pengaturan lari smartwatch kamu di Intervals.icu."
-                  : "Jika zona di Garmin, COROS, atau Apple Watch kamu berbeda, klik tombol di atas untuk menyamakannya."}
+                  ? "Zona ini diambil langsung dari pengaturan lari smartwatch kamu di Intervals.icu (ubah lewat menu Sesuaikan dengan Jam Tangan bila ingin menggantinya)."
+                  : hrZonesSource === "custom"
+                    ? "Target Zona 2 sedang memakai batas kustom. Buka menu di atas dan klik Reset ke Estimasi bila ingin menghitung otomatis dari detak maksimal."
+                    : "Jika zona di Garmin, COROS, atau Apple Watch kamu berbeda, klik tombol di atas untuk menyamakannya."}
               </p>
             )}
           </div>

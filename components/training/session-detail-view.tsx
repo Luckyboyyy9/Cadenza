@@ -761,7 +761,7 @@ export function SessionDetailView({
                           : "0 menit"}
                       </span>
                       <span>
-                        {log.rpe ? `RPE ${log.rpe}/10` : ""}
+                        {log.rpe ? `Skala Usaha ${log.rpe}/10` : ""}
                         {log.feeling
                           ? ` · ${
                               FEELING_OPTIONS.find(
@@ -906,7 +906,7 @@ export function SessionDetailView({
 
           <div className="space-y-2">
             <span className="block font-sans text-xs font-semibold text-muted">
-              Tingkat Usaha / RPE (1 = Sangat Ringan, 10 = Maksimal)
+              Skala Usaha (1 = Sangat Ringan, 10 = Maksimal)
             </span>
             <div className="grid grid-cols-5 gap-1.5">
               {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((val) => (

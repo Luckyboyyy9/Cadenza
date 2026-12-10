@@ -178,7 +178,7 @@ export function LoginForm({ initialRedirect, initialError }: LoginFormProps) {
               </div>
               <div>
                 <p className="font-mono text-[10px] text-muted uppercase">
-                  RPE
+                  Skala Usaha
                 </p>
                 <p className="mt-0.5 font-mono text-sm font-bold tabular-nums">
                   7 / 10
