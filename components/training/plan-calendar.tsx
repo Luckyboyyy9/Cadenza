@@ -421,19 +421,22 @@ export function PlanCalendar({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             {activeWeek ? (
-              <StickerChip variant="volt">
+              <StickerChip variant="volt" className="min-h-[28px]">
                 {PHASE_LABELS[activeWeek.phase]}
               </StickerChip>
             ) : null}
             {goalMeta ? (
-              <span className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface-2 px-2 py-0.5 text-[11px] font-semibold text-foreground">
+              <span className="inline-flex min-h-[28px] items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 py-1 text-xs font-semibold text-foreground">
                 {goalMeta.surface === "trail" ? (
                   <Mountain
-                    className="h-3 w-3 text-primary"
+                    className="h-3.5 w-3.5 text-primary"
                     aria-hidden="true"
                   />
                 ) : (
-                  <Route className="h-3 w-3 text-primary" aria-hidden="true" />
+                  <Route
+                    className="h-3.5 w-3.5 text-primary"
+                    aria-hidden="true"
+                  />
                 )}
                 <span>
                   {goalMeta.surface === "trail"
@@ -444,7 +447,9 @@ export function PlanCalendar({
               </span>
             ) : null}
             {activeWeek?.isCutback ? (
-              <StickerChip variant="easy">{copy.cutbackBadge}</StickerChip>
+              <StickerChip variant="easy" className="min-h-[28px]">
+                {copy.cutbackBadge}
+              </StickerChip>
             ) : null}
             {raceDaysRemaining !== null ? (
               <span className="text-xs font-semibold text-muted tabular-nums">
@@ -458,7 +463,7 @@ export function PlanCalendar({
               <button
                 type="button"
                 onClick={() => setRaceSheetOpen(true)}
-                className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 py-1.5 font-sans text-xs font-semibold text-foreground transition-colors hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                className="inline-flex h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 font-sans text-xs font-semibold text-foreground transition-colors hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
               >
                 <Trophy
                   className="h-3.5 w-3.5 text-primary"
@@ -476,7 +481,7 @@ export function PlanCalendar({
             <a
               href="/api/plan/calendar.ics"
               download="cadenza-jadwal-lari.ics"
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 py-1.5 font-sans text-xs font-semibold text-foreground transition-colors hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              className="inline-flex h-[44px] items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 font-sans text-xs font-semibold text-foreground transition-colors hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
             >
               <CalendarIcon
                 className="h-3.5 w-3.5 text-primary"
@@ -488,7 +493,7 @@ export function PlanCalendar({
             <button
               type="button"
               onClick={() => setCancelSheetOpen(true)}
-              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-danger/35 bg-surface-2 px-3 py-1.5 font-sans text-xs font-semibold text-danger transition-colors hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              className="inline-flex h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 font-sans text-xs font-semibold text-danger transition-colors hover:border-danger/40 hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Batalkan Rencana</span>
@@ -497,14 +502,14 @@ export function PlanCalendar({
             <div
               role="tablist"
               aria-label="Mode tampilan kalender"
-              className="inline-flex rounded-xl border border-border bg-surface-2 p-1"
+              className="inline-flex h-[44px] items-center rounded-xl border border-border bg-surface-2 p-1"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={viewMode === "week"}
                 onClick={() => setViewMode("week")}
-                className={`min-h-[36px] cursor-pointer rounded-lg px-3 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
+                className={`h-[34px] cursor-pointer rounded-lg px-3 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
                   viewMode === "week"
                     ? "bg-primary text-on-primary shadow-sm"
                     : "text-muted hover:text-foreground"
@@ -517,7 +522,7 @@ export function PlanCalendar({
                 role="tab"
                 aria-selected={viewMode === "month"}
                 onClick={() => setViewMode("month")}
-                className={`min-h-[36px] cursor-pointer rounded-lg px-3 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
+                className={`h-[34px] cursor-pointer rounded-lg px-3 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
                   viewMode === "month"
                     ? "bg-primary text-on-primary shadow-sm"
                     : "text-muted hover:text-foreground"
