@@ -691,5 +691,27 @@ describe("Progress Analytics Engine (Prompt 6.1)", () => {
     const glitchTel = extractActivityTelemetrySplits(glitchSamples);
     expect(glitchTel?.hasImpossiblePaceSpike).toBe(false);
     expect(glitchTel?.bestEfforts.d5kS).toBeGreaterThan(1350);
+
+    // Local timezone date formatting aligns morning WIB runs (UTC previous night) with Garmin date
+    const tzPrs = computePersonalRecords({
+      timezone: "Asia/Jakarta",
+      activities: [
+        {
+          id: "hm-morning-wib",
+          provider: "intervals_icu",
+          matchedSessionId: null,
+          startedAt: "2026-06-13T22:30:00Z", // 2026-06-14 05:30 WIB
+          distanceM: 21_255,
+          movingTimeS: 8_171,
+          avgHr: 175,
+          trimp: 190,
+          aerobicDecouplingPct: null,
+          telemetrySummary: null,
+        },
+      ],
+    });
+    expect(tzPrs.find((p) => p.distanceKey === "21K")?.achievedDateIso).toBe(
+      "2026-06-14",
+    );
   });
 });

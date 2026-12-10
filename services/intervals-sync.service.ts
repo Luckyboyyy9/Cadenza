@@ -389,10 +389,20 @@ export async function maybeAutoSyncIntervalsOnVisit(options: {
     .eq("user_id", options.userId);
 
   try {
+    const cutoffIso = isoDaysAgo(185);
+    const { data: olderAct } = await options.supabase
+      .from("activities")
+      .select("id")
+      .eq("user_id", options.userId)
+      .eq("provider", "intervals_icu")
+      .lt("started_at", cutoffIso)
+      .limit(1)
+      .maybeSingle();
+
     const res = await syncIntervalsRecentActivities({
       supabase: options.supabase,
       userId: options.userId,
-      daysBack: 3,
+      daysBack: olderAct ? 3 : 1095,
       skipPushNotifications: true,
     });
     return {

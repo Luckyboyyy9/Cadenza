@@ -1,7 +1,12 @@
 import { SESSION_TYPE_LABELS } from "@/lib/i18n/training-ui";
 import { isRunningSessionType } from "@/lib/training/dashboard";
 import type { DbPlanWeekRow, DbSessionRow } from "@/lib/training/dashboard";
-import { addDaysIso, diffDaysIso, getDayOfWeekIso } from "@/lib/training/date";
+import {
+  addDaysIso,
+  diffDaysIso,
+  formatTimestampDateInTimezone,
+  getDayOfWeekIso,
+} from "@/lib/training/date";
 import type { ActivityTelemetrySummary } from "@/lib/training/match";
 import {
   formatPaceSecPerKmId,
@@ -526,7 +531,9 @@ const MIN_VALID_PACE_SEC_KM = 150; // < 2:30/km rejected as impossible GPS spike
  */
 export function computePersonalRecords(options: {
   activities: RaceActivityWithRaw[];
+  timezone?: string;
 }): PersonalRecordItem[] {
+  const tz = options.timezone ?? "Asia/Jakarta";
   return PR_TARGETS.map((target) => {
     let bestTimeS: number | null = null;
     let achievedDateIso: string | null = null;
@@ -540,6 +547,8 @@ export function computePersonalRecords(options: {
       const avgPaceSecKm = act.movingTimeS / (act.distanceM / 1000);
       if (avgPaceSecKm < MIN_VALID_PACE_SEC_KM) continue;
 
+      const actLocalDateIso = formatTimestampDateInTimezone(act.startedAt, tz);
+
       const segTimeS = act.telemetrySummary?.bestEfforts?.[target.segmentField];
       if (typeof segTimeS === "number" && segTimeS > 0) {
         const segPace = segTimeS / (target.meters / 1000);
@@ -548,7 +557,7 @@ export function computePersonalRecords(options: {
           (bestTimeS === null || segTimeS < bestTimeS)
         ) {
           bestTimeS = segTimeS;
-          achievedDateIso = act.startedAt.slice(0, 10);
+          achievedDateIso = actLocalDateIso;
           sourceLabel = "Segmen berkelanjutan";
           provider = act.provider;
         }
@@ -568,7 +577,7 @@ export function computePersonalRecords(options: {
           (bestTimeS === null || normalizedTimeS < bestTimeS)
         ) {
           bestTimeS = normalizedTimeS;
-          achievedDateIso = act.startedAt.slice(0, 10);
+          achievedDateIso = actLocalDateIso;
           sourceLabel = "Lari penuh";
           provider = act.provider;
         }
@@ -584,7 +593,7 @@ export function computePersonalRecords(options: {
           (bestTimeS === null || impliedSegmentTimeS < bestTimeS)
         ) {
           bestTimeS = impliedSegmentTimeS;
-          achievedDateIso = act.startedAt.slice(0, 10);
+          achievedDateIso = actLocalDateIso;
           sourceLabel = "Rata-rata lari lebih panjang";
           provider = act.provider;
         }

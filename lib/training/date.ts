@@ -55,3 +55,24 @@ export function getMondayOfWeekIso(isoDate: string): string {
   const offsetToMonday = dow === 0 ? -6 : 1 - dow;
   return addDaysIso(isoDate, offsetToMonday);
 }
+
+/** Formats an ISO timestamp string into YYYY-MM-DD in the given IANA timezone. */
+export function formatTimestampDateInTimezone(
+  timestampIso: string,
+  timezone = "Asia/Jakarta",
+): string {
+  const parsedMs = Date.parse(timestampIso);
+  if (!Number.isFinite(parsedMs)) {
+    return timestampIso.slice(0, 10);
+  }
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date(parsedMs));
+  } catch {
+    return timestampIso.slice(0, 10);
+  }
+}

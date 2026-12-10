@@ -227,6 +227,7 @@ export async function fetchUserProgressBundle(
 
   const personalRecords = computePersonalRecords({
     activities: enrichedActivities,
+    timezone,
   });
 
   return {
