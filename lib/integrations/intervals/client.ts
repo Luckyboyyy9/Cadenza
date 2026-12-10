@@ -214,7 +214,7 @@ export async function fetchIntervalsActivities(options: {
         Authorization: buildBasicAuthHeader(options.apiKey),
         Accept: "application/json",
       },
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(12_000),
       cache: "no-store",
     },
   );
@@ -226,11 +226,19 @@ export async function fetchIntervalsActivities(options: {
   }
 
   const json: unknown = await res.json();
-  const parsed = z.array(intervalsActivitySchema).safeParse(json);
-  if (!parsed.success) {
+  if (!Array.isArray(json)) {
     throw new Error("Format daftar aktivitas Intervals.icu tidak valid.");
   }
-  return parsed.data;
+
+  // Parse item-by-item so one malformed/non-run note entry in multi-year history never aborts all runs
+  const validActivities: IntervalsActivity[] = [];
+  for (const item of json) {
+    const parsed = intervalsActivitySchema.safeParse(item);
+    if (parsed.success) {
+      validActivities.push(parsed.data);
+    }
+  }
+  return validActivities;
 }
 
 function formatPaceMmSs(secPerKm: number): string {

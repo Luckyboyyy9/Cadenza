@@ -249,10 +249,11 @@ export async function syncIntervalsRecentActivities(options: {
         ? Math.round(act.decoupling * 100) / 100
         : null;
 
+    const hasTzOffset = /([Zz]|[+-]\d{2}:?\d{2})$/.test(act.start_date_local);
     normalizedActivities.push({
       provider: "intervals_icu",
       externalId: `${athleteId}:${act.id}`,
-      startedAtIso: act.start_date_local.endsWith("Z")
+      startedAtIso: hasTzOffset
         ? act.start_date_local
         : `${act.start_date_local}+07:00`,
       distanceM,
@@ -381,12 +382,6 @@ export async function maybeAutoSyncIntervalsOnVisit(options: {
       latestMatchedTitle: null,
     };
   }
-
-  await options.supabase
-    .from("integrations")
-    .update({ updated_at: new Date().toISOString() })
-    .eq("id", integration.id)
-    .eq("user_id", options.userId);
 
   try {
     const cutoffIso = isoDaysAgo(185);
