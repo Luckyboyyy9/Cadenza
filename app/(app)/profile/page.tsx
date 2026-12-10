@@ -19,7 +19,7 @@ import { InstallPromptCard } from "@/components/pwa/install-prompt-card";
 import { NotificationPermissionCard } from "@/components/pwa/notification-permission-card";
 import { AppHeader } from "@/components/ui/app-header";
 import { BentoCard } from "@/components/ui/bento-card";
-import { BottomNav } from "@/components/ui/bottom-nav";
+import { StickerChip } from "@/components/ui/sticker-chip";
 
 export const dynamic = "force-dynamic";
 
@@ -113,13 +113,13 @@ export default async function ProfilePage(props: {
                 />
                 <span>Zona Detak Jantung Jam Tangan</span>
               </div>
-              <span className="rounded-md border border-border bg-surface-2 px-2 py-0.5 font-sans text-[11px] font-semibold text-muted">
+              <StickerChip variant="outline">
                 {latestFitness?.hr_zones_source === "smartwatch_intervals"
                   ? "Intervals.icu"
                   : latestFitness?.hr_zones_source === "custom"
                     ? "Kustom Smartwatch"
                     : "Estimasi"}
-              </span>
+              </StickerChip>
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-xs">
@@ -185,8 +185,6 @@ export default async function ProfilePage(props: {
           />
         </div>
       </div>
-
-      <BottomNav activePath="/profile" />
     </AppShell>
   );
 }

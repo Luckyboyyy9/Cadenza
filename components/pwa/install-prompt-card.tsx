@@ -30,10 +30,10 @@ export function InstallPromptCard({ compact = false }: { compact?: boolean }) {
         </div>
 
         {isStandalone ? (
-          <span className="inline-flex items-center gap-1 rounded-lg bg-zone-easy px-2.5 py-1 font-mono text-[11px] font-bold text-ink">
+          <StickerChip variant="success" size="sm">
             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
             Terpasang
-          </span>
+          </StickerChip>
         ) : null}
       </div>
 

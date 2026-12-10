@@ -83,28 +83,30 @@ export function SessionCard({
                 {dateDisplay}
               </span>
               {isToday ? (
-                <span className="rounded-md bg-volt px-1.5 py-0.5 text-[10px] font-bold text-ink uppercase">
+                <StickerChip variant="volt" size="sm">
                   Hari Ini
-                </span>
+                </StickerChip>
               ) : null}
             </div>
 
-            <span
-              className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-semibold ${
-                isCompleted
-                  ? "bg-zone-easy text-ink"
-                  : isSkipped
-                    ? "bg-surface-3 text-muted line-through"
-                    : session.status === "moved"
-                      ? "bg-secondary/15 text-foreground"
-                      : "bg-surface-2 text-muted"
+            <StickerChip
+              variant={isCompleted ? "success" : "outline"}
+              size="sm"
+              className={`font-semibold normal-case ${
+                isSkipped
+                  ? "bg-surface-3 text-muted line-through"
+                  : session.status === "moved"
+                    ? "bg-secondary/15 text-foreground"
+                    : !isCompleted
+                      ? "text-muted"
+                      : ""
               }`}
             >
               {isCompleted ? (
                 <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
               ) : null}
               {SESSION_STATUS_LABELS[session.status]}
-            </span>
+            </StickerChip>
           </div>
 
           <div className="flex items-center justify-between gap-3">

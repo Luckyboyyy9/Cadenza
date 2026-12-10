@@ -296,10 +296,10 @@ export function IntegrationsHub({
             {copy.intervals.badge}
           </StickerChip>
           {overview.intervalsConnected && overview.intervalsAthleteId ? (
-            <span className="inline-flex items-center gap-1 rounded-lg bg-zone-easy px-2 py-0.5 font-mono text-[11px] font-bold text-ink">
+            <StickerChip variant="success" size="sm">
               <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
               {copy.intervals.connectedStatus(overview.intervalsAthleteId)}
-            </span>
+            </StickerChip>
           ) : null}
         </div>
 
@@ -477,10 +477,10 @@ export function IntegrationsHub({
             {copy.strava.badge}
           </StickerChip>
           {overview.stravaConnected && overview.stravaAthleteId ? (
-            <span className="inline-flex items-center gap-1 rounded-lg bg-zone-easy px-2 py-0.5 font-mono text-[11px] font-bold text-ink">
+            <StickerChip variant="success" size="sm">
               <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
               {copy.strava.connectedStatus(overview.stravaAthleteId)}
-            </span>
+            </StickerChip>
           ) : null}
         </div>
 

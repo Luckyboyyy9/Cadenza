@@ -59,8 +59,10 @@ import {
   type DropdownOption,
 } from "@/components/ui/custom-dropdown";
 import { DatePicker } from "@/components/ui/date-picker";
+import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { Sheet } from "@/components/ui/sheet";
 import { StickerChip } from "@/components/ui/sticker-chip";
+import { ToolbarButton } from "@/components/ui/toolbar-button";
 import { SessionCard } from "./session-card";
 
 interface PlanCalendarProps {
@@ -421,12 +423,15 @@ export function PlanCalendar({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             {activeWeek ? (
-              <StickerChip variant="volt" className="min-h-[28px]">
+              <StickerChip variant="volt">
                 {PHASE_LABELS[activeWeek.phase]}
               </StickerChip>
             ) : null}
             {goalMeta ? (
-              <span className="inline-flex min-h-[28px] items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 py-1 text-xs font-semibold text-foreground">
+              <StickerChip
+                variant="outline"
+                className="font-semibold normal-case"
+              >
                 {goalMeta.surface === "trail" ? (
                   <Mountain
                     className="h-3.5 w-3.5 text-primary"
@@ -444,12 +449,10 @@ export function PlanCalendar({
                     : "Road (Jalan Raya)"}
                   {goalMeta.eventName ? ` · ${goalMeta.eventName}` : ""}
                 </span>
-              </span>
+              </StickerChip>
             ) : null}
             {activeWeek?.isCutback ? (
-              <StickerChip variant="easy" className="min-h-[28px]">
-                {copy.cutbackBadge}
-              </StickerChip>
+              <StickerChip variant="easy">{copy.cutbackBadge}</StickerChip>
             ) : null}
             {raceDaysRemaining !== null ? (
               <span className="text-xs font-semibold text-muted tabular-nums">
@@ -460,11 +463,7 @@ export function PlanCalendar({
 
           <div className="flex flex-wrap items-center gap-2">
             {goalMeta ? (
-              <button
-                type="button"
-                onClick={() => setRaceSheetOpen(true)}
-                className="inline-flex h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 font-sans text-xs font-semibold text-foreground transition-colors hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-              >
+              <ToolbarButton onClick={() => setRaceSheetOpen(true)}>
                 <Trophy
                   className="h-3.5 w-3.5 text-primary"
                   aria-hidden="true"
@@ -475,62 +474,38 @@ export function PlanCalendar({
                     ? ` (${goalMeta.secondaryRaces.length})`
                     : ""}
                 </span>
-              </button>
+              </ToolbarButton>
             ) : null}
 
-            <a
+            <ToolbarButton
               href="/api/plan/calendar.ics"
               download="cadenza-jadwal-lari.ics"
-              className="inline-flex h-[44px] items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 font-sans text-xs font-semibold text-foreground transition-colors hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
             >
               <CalendarIcon
                 className="h-3.5 w-3.5 text-primary"
                 aria-hidden="true"
               />
               <span>Ekspor Kalender (.ics)</span>
-            </a>
+            </ToolbarButton>
 
-            <button
-              type="button"
+            <ToolbarButton
+              variant="danger"
               onClick={() => setCancelSheetOpen(true)}
-              className="inline-flex h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 font-sans text-xs font-semibold text-danger transition-colors hover:border-danger/40 hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Batalkan Rencana</span>
-            </button>
+            </ToolbarButton>
 
-            <div
-              role="tablist"
-              aria-label="Mode tampilan kalender"
-              className="inline-flex h-[44px] items-center rounded-xl border border-border bg-surface-2 p-1"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={viewMode === "week"}
-                onClick={() => setViewMode("week")}
-                className={`h-[34px] cursor-pointer rounded-lg px-3 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
-                  viewMode === "week"
-                    ? "bg-primary text-on-primary shadow-sm"
-                    : "text-muted hover:text-foreground"
-                }`}
-              >
-                {copy.viewWeek}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={viewMode === "month"}
-                onClick={() => setViewMode("month")}
-                className={`h-[34px] cursor-pointer rounded-lg px-3 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
-                  viewMode === "month"
-                    ? "bg-primary text-on-primary shadow-sm"
-                    : "text-muted hover:text-foreground"
-                }`}
-              >
-                {copy.viewMonth}
-              </button>
-            </div>
+            <SegmentedTabs
+              ariaLabel="Mode tampilan kalender"
+              layoutGroupId="plan-view-mode"
+              value={viewMode}
+              onChange={setViewMode}
+              options={[
+                { value: "week", label: copy.viewWeek },
+                { value: "month", label: copy.viewMonth },
+              ]}
+            />
           </div>
         </div>
 

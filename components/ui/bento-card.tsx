@@ -11,14 +11,14 @@ export function BentoCard({
   ...props
 }: BentoCardProps) {
   let variantStyles =
-    "border border-border bg-surface text-foreground shadow-[var(--shadow-card)] backdrop-blur-md";
+    "border border-border bg-surface text-foreground shadow-[var(--shadow-card)]";
 
   if (variant === "raised") {
     variantStyles =
-      "border border-border-strong/30 bg-surface text-foreground shadow-[var(--shadow-elevated)] backdrop-blur-md";
+      "border border-border-strong/30 bg-surface text-foreground shadow-[var(--shadow-elevated)]";
   } else if (variant === "accent") {
     variantStyles =
-      "border border-primary/35 bg-surface text-foreground shadow-[var(--shadow-card)] backdrop-blur-md";
+      "border border-primary/35 bg-surface text-foreground shadow-[var(--shadow-card)]";
   } else if (variant === "inset") {
     variantStyles = "border border-border bg-surface-2 text-foreground";
   }

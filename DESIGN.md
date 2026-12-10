@@ -1,8 +1,8 @@
-# DESIGN.md — Design System Cadenza (v0.4 · Penyelarasan KORA: Cyan × Violet)
+# DESIGN.md — Design System Cadenza (v0.5 · Penyelarasan KORA: Cyan × Violet & Anti-Slop)
 
-> Versi 0.4 (Sumber kebenaran tunggal UI & token desain). Selaras dengan [app/globals.css](./app/globals.css), [app/layout.tsx](./app/layout.tsx), dan [docs/design-notes.md](./docs/design-notes.md).
+> Versi 0.5 (Sumber kebenaran tunggal UI & token desain). Selaras dengan [app/globals.css](./app/globals.css), [app/layout.tsx](./app/layout.tsx), dan [docs/design-notes.md](./docs/design-notes.md).
 >
-> Agent: token CSS di bawah adalah satu-satunya sumber gaya. Dilarang menulis hex langsung di komponen TSX atau menambah keluarga font di luar dokumen ini.
+> Agent: token CSS di bawah adalah satu-satunya sumber gaya. Dilarang menulis hex langsung di komponen TSX atau menambah keluarga font di luar dokumen ini. Gunakan komponen reusable (`StickerChip`, `ToolbarButton`, `SegmentedTabs`, `Button`, `BentoCard`) agar tidak ada inkonsistensi antar halaman.
 
 ---
 
@@ -71,11 +71,15 @@ Untuk menjaga anggaran performa (JS awal `< 200 KB` & unduhan font minimal), **s
 2. **Aturan `--volt` & Fill Terang pada Mode Terang:** Token `--volt` (`#38bdf8`) maupun chip zona terang (`--zone-easy`, `--zone-steady`, `--zone-tempo`, `--warning`) **dilarang** digunakan sebagai teks di atas latar terang (`#f8fafc` / `#ffffff`). Teks di atasnya wajib `--ink` (`#0f172a`), sedangkan ikon/garis non-teks di latar terang wajib memakai varian `-strong` (`--zone-*-strong`, `--warning-strong`, `--success-strong`).
 3. **Larangan Warna sebagai Satu-satunya Penanda (Aman Buta Warna):** Setiap zona latihan dan status peringatan **wajib** disertai ikon Lucide atau label teks eksplisit (`Lari Santai`, `Lari Tempo`, `Long Run`, `Kekuatan`, `Perhatian`, `Perlu Istirahat`), sehingga aksen oranye/amber untuk **Tempo** tidak pernah tertukar dengan status **Peringatan**.
 
-### 2.5 Bentuk, Radius, Spasi & Gerak
+### 2.5 Bentuk, Radius, Spasi & Disiplin Komponen KORA (`R-10`, `R-11`, `R-13`)
 
-- **Radius:** BentoCard `1.25rem` (`20px`); Button/Input/Calendar `0.75rem` (`12px`); Sub-kartu `1.125rem` (`18px`); Sheet bottom `2rem`.
-- **Target Sentuh & Fokus:** Minimal `44 px` tinggi/lebar interaktif; ring fokus `2px` `--primary` terlihat di navigasi keyboard.
-- **Gerak & `prefers-reduced-motion`:** Durasi transisi singkat `150–300ms`. Aturan global di `app/globals.css` memangkas semua transisi/animasi ke `0.01ms` saat `prefers-reduced-motion: reduce` aktif, dan animasi gerakan latihan (`ExerciseIllustration`) menyediakan tombol Jeda/Putar manual. Tidak ada confetti atau animasi dekoratif berulang.
+- **R-10 · Disiplin Glassmorphism:** Efek kaca (`backdrop-filter`) dibatasi maksimal `12px` (`backdrop-blur-md`) dan dicadangkan hanya untuk navigasi mengambang (`TopNav` desktop & `BottomNav` dock mobile) serta overlay `Sheet`. Kartu konten (`BentoCard`) memakai permukaan solid bersih dengan border tipis tanpa blur menumpuk.
+- **R-11 · Hierarki Sudut / Radius & Tinggi Kontrol:**
+  - `BentoCard`: `1.25rem` (`20px`); sub-kartu: `1.125rem` (`18px`); `Sheet` bottom: `2rem`.
+  - Seluruh tombol aksi, toolbar kontrol (`ToolbarButton`), tab bersegmen (`SegmentedTabs`), dan input memakai `--radius-btn` (`0.75rem` / `12px`, `rounded-xl`) dengan tinggi seragam **`44px`** agar target sentuh WCAG terpenuhi dan sejajar dalam satu baris.
+  - Bentuk kapsul penuh (**`rounded-full`**, `9999px`) dicadangkan khusus untuk chip/badge status (`StickerChip`, minimal `28px` tinggi) dan indikator pil aktif navbar.
+- **R-13 · Disiplin Glow:** Pendaran cahaya (_glow_) dicadangkan hanya untuk tombol aksi pusat (`+` FAB di `BottomNav`) atau CTA fokus kritis; kartu dan tombol reguler memakai elevasi bayangan halus (`--shadow-card`, `--shadow-elevated`).
+- **Gerak & `prefers-reduced-motion`:** Animasi transisi kapsul navbar memakai fisika _spring_ lembut (`NAV_INDICATOR_SPRING`) via `LazyMotion` (`domAnimation`) pada compositor; seluruh gerak spasial otomatis dinonaktifkan saat `prefers-reduced-motion: reduce` aktif, dan animasi gerakan latihan (`ExerciseIllustration`) menyediakan tombol Jeda/Putar manual. Tidak ada confetti atau animasi dekoratif berulang.
 
 ### 2.6 Ikon & Aset Gerakan Latihan
 
@@ -86,7 +90,7 @@ Untuk menjaga anggaran performa (JS awal `< 200 KB` & unduhan font minimal), **s
 
 ## 3. Komponen Dasar & Pola Layar Utama
 
-- **Komponen UI Inti:** `Button`, `BentoCard`, `StickerChip`, `StatBlock`, `BottomNav` (safe-area inset mobile), `AppHeader` (desktop nav), `Sheet` (Vaul / Radix Dialog dengan Esc & focus trap), `Toast` (Sonner), `Skeleton`, `CustomDropdown`, `DatePicker`.
+- **Komponen UI Inti (Reusable):** `TopNav` (sticky floating desktop nav ber-animasi kapsul geser `layoutId`), `BottomNav` (dock melayang ber-cradle SVG + FAB `+` membuka `QuickActionSheet`), `AppHeader` (tajuk halaman), `Button`, `ToolbarButton` (`h-[44px] rounded-xl`), `SegmentedTabs` (`h-[44px] rounded-xl` ber-animasi), `BentoCard`, `StickerChip` (`rounded-full`), `StatBlock`, `Sheet` (Vaul / Radix Dialog dengan Esc & focus trap), `Toast` (Sonner), `Skeleton`, `CustomDropdown`, `DatePicker`.
 - **Layar Aplikasi:**
   - `/onboarding`: Wizard 5 langkah satu fokus per layar, ringkasan 12 aturan, pemilih zona HR jam tangan maupun mode Pace murni.
   - `/today`: SessionHero, kartu konsistensi mingguan, ringkasan Coach harian, Strip 7 Hari, ProgressRing mingguan, serta tombol cepat **Mode Sakit / Cedera** & banner **Pemulihan Pasca-Lomba**.

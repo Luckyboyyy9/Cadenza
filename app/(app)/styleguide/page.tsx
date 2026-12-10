@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { BentoCard } from "@/components/ui/bento-card";
 import { StickerChip } from "@/components/ui/sticker-chip";
 import { StatBlock } from "@/components/ui/stat-block";
-import { BottomNav } from "@/components/ui/bottom-nav";
 import { Sheet } from "@/components/ui/sheet";
 import { Toaster, toast } from "@/components/ui/toast";
 
@@ -200,8 +199,6 @@ export default function StyleguidePage() {
           </Sheet>
         </section>
       </div>
-
-      <BottomNav activePath="/today" />
     </main>
   );
 }

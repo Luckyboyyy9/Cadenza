@@ -1,5 +1,5 @@
 import { Metadata } from "next";
-import StyleguidePage from "./page";
+import * as React from "react";
 
 export const metadata: Metadata = {
   title: "Styleguide | Cadenza",
@@ -9,4 +9,10 @@ export const metadata: Metadata = {
   },
 };
 
-export default StyleguidePage;
+export default function StyleguideLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return <>{children}</>;
+}

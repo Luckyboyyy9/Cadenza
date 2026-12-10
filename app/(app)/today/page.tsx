@@ -18,7 +18,6 @@ import { InstallPromptCard } from "@/components/pwa/install-prompt-card";
 import { NotificationPermissionCard } from "@/components/pwa/notification-permission-card";
 import { PlanOfflineSync } from "@/components/pwa/plan-offline-sync";
 import { AppHeader } from "@/components/ui/app-header";
-import { BottomNav } from "@/components/ui/bottom-nav";
 import { AdaptationBanner } from "@/components/training/adaptation-banner";
 import { EmptyPlanHero } from "@/components/training/empty-plan-hero";
 import { TodayBento } from "@/components/training/today-bento";
@@ -210,8 +209,6 @@ export default async function TodayPage(props: {
           <InstallPromptCard />
         </div>
       )}
-
-      <BottomNav activePath="/today" />
     </AppShell>
   );
 }

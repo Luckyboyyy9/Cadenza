@@ -7,7 +7,6 @@ import { resolveTrainingZones } from "@/lib/training/zones";
 import { AppShell } from "@/components/pwa/app-shell";
 import { PlanOfflineSync } from "@/components/pwa/plan-offline-sync";
 import { AppHeader } from "@/components/ui/app-header";
-import { BottomNav } from "@/components/ui/bottom-nav";
 import { Toaster } from "@/components/ui/toast";
 import { AdaptationBanner } from "@/components/training/adaptation-banner";
 import { EmptyPlanHero } from "@/components/training/empty-plan-hero";
@@ -96,8 +95,6 @@ export default async function PlanPage() {
           ctaLabel={TRAINING_UI_COPY.today.emptyCta}
         />
       )}
-
-      <BottomNav activePath="/plan" />
     </AppShell>
   );
 }

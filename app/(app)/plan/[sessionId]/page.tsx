@@ -8,7 +8,6 @@ import {
 import { fetchSessionDetailBundle } from "@/services/plan-view.service";
 import { AppShell } from "@/components/pwa/app-shell";
 import { AppHeader } from "@/components/ui/app-header";
-import { BottomNav } from "@/components/ui/bottom-nav";
 import { SessionDetailView } from "@/components/training/session-detail-view";
 
 export const dynamic = "force-dynamic";
@@ -93,7 +92,6 @@ export default async function SessionDetailPage(props: {
         intervalsConnected={Boolean(intervalsRow)}
         initialOpenLog={searchParams.log === "1"}
       />
-      <BottomNav activePath="/plan" />
     </AppShell>
   );
 }

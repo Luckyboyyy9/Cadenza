@@ -7,7 +7,6 @@ import { fetchUserProgressBundle } from "@/services/progress.service";
 import { AppShell } from "@/components/pwa/app-shell";
 import { ProgressDashboard } from "@/components/progress/progress-dashboard";
 import { AppHeader } from "@/components/ui/app-header";
-import { BottomNav } from "@/components/ui/bottom-nav";
 import { EmptyPlanHero } from "@/components/training/empty-plan-hero";
 
 export const dynamic = "force-dynamic";
@@ -60,8 +59,6 @@ export default async function ProgressPage() {
           ctaLabel={TRAINING_UI_COPY.today.emptyCta}
         />
       )}
-
-      <BottomNav activePath="/progress" />
     </AppShell>
   );
 }
