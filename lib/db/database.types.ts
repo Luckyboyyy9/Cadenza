@@ -427,6 +427,7 @@ export type Database = {
       profiles: {
         Row: {
           birth_year: number | null;
+          city_key: string | null;
           created_at: string;
           display_name: string | null;
           id: string;
@@ -443,6 +444,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           birth_year?: number | null;
+          city_key?: string | null;
           created_at?: string;
           display_name?: string | null;
           id?: string;
@@ -458,6 +460,7 @@ export type Database = {
         };
         Update: {
           birth_year?: number | null;
+          city_key?: string | null;
           created_at?: string;
           display_name?: string | null;
           id?: string;

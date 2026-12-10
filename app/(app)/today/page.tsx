@@ -43,7 +43,7 @@ export default async function TodayPage(props: {
   const [{ data: profileRow }, { data: latestFitnessRow }] = await Promise.all([
     supabase
       .from("profiles")
-      .select("timezone")
+      .select("timezone, city_key")
       .eq("user_id", user.id)
       .maybeSingle(),
     supabase
@@ -56,6 +56,7 @@ export default async function TodayPage(props: {
   ]);
   const optimalRunWindow = await fetchOptimalRunningWindow(
     profileRow?.timezone ?? "Asia/Jakarta",
+    profileRow?.city_key ?? null,
   );
   let syncedActivitiesCount = 0;
   let syncedTotalKm = 0;

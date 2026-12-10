@@ -49,7 +49,7 @@ export default async function ProfilePage(props: {
         .maybeSingle(),
       supabase
         .from("profiles")
-        .select("timezone")
+        .select("timezone, city_key")
         .eq("user_id", user.id)
         .maybeSingle(),
     ]);
@@ -101,6 +101,7 @@ export default async function ProfilePage(props: {
 
           <TimezoneSelectorCard
             initialTimezone={profileRow?.timezone ?? "Asia/Jakarta"}
+            initialCityKey={profileRow?.city_key ?? null}
           />
 
           <BentoCard className="space-y-3">

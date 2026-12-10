@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient, getAuthenticatedUser } from "@/lib/db/server";
+import { findIndonesianCityByKey } from "@/lib/training/indonesia-cities";
 
 const ALLOWED_TIMEZONES = [
   "Asia/Jakarta",
@@ -9,8 +10,9 @@ const ALLOWED_TIMEZONES = [
   "Asia/Jayapura",
 ] as const;
 
-const timezoneSchema = z.object({
+const domicileTimezoneSchema = z.object({
   timezone: z.enum(ALLOWED_TIMEZONES),
+  cityKey: z.string().max(64).nullable().optional(),
 });
 
 export async function POST(request: Request) {
@@ -32,23 +34,46 @@ export async function POST(request: Request) {
     );
   }
 
-  const parsed = timezoneSchema.safeParse(body);
+  const parsed = domicileTimezoneSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Pilih zona waktu Indonesia yang valid (WIB, WITA, atau WIT)." },
+      {
+        error:
+          "Pilih kota domisili atau zona waktu Indonesia yang valid (WIB, WITA, atau WIT).",
+      },
       { status: 400 },
     );
+  }
+
+  const requestedCityKey = parsed.data.cityKey ?? null;
+  let effectiveTimezone: (typeof ALLOWED_TIMEZONES)[number] =
+    parsed.data.timezone;
+  let effectiveCityKey: string | null = null;
+
+  if (requestedCityKey) {
+    const city = findIndonesianCityByKey(requestedCityKey);
+    if (!city) {
+      return NextResponse.json(
+        { error: "Kota domisili tidak ditemukan di daftar." },
+        { status: 400 },
+      );
+    }
+    effectiveCityKey = city.key;
+    effectiveTimezone = city.timezone;
   }
 
   const supabase = await createClient();
   const { error } = await supabase
     .from("profiles")
-    .update({ timezone: parsed.data.timezone })
+    .update({
+      timezone: effectiveTimezone,
+      city_key: effectiveCityKey,
+    })
     .eq("user_id", user.id);
 
   if (error) {
     return NextResponse.json(
-      { error: "Gagal memperbarui zona waktu profil." },
+      { error: "Gagal memperbarui domisili dan zona waktu profil." },
       { status: 500 },
     );
   }
@@ -60,6 +85,7 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     ok: true,
-    timezone: parsed.data.timezone,
+    timezone: effectiveTimezone,
+    cityKey: effectiveCityKey,
   });
 }

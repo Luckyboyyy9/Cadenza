@@ -5,6 +5,11 @@ import {
   validatePlan,
 } from "@/lib/training";
 import {
+  findIndonesianCityByKey,
+  INDONESIA_CITIES,
+  resolveWeatherCityLocation,
+} from "@/lib/training/indonesia-cities";
+import {
   findIndonesianEventById,
   getIndonesianEventsBySurface,
   INDONESIA_RUNNING_EVENTS,
@@ -560,5 +565,53 @@ describe("FR-49b, FR-48b, FR-36, FR-51 & FR-52 Safety & Planner Rules (v0.7)", (
     expect(roadNoRef.segments.every((s) => !s.guidance.includes("/km"))).toBe(
       true,
     );
+  });
+
+  it("curated Indonesian domicile city catalog covers WIB/WITA/WIT and resolves weather location safely", () => {
+    expect(INDONESIA_CITIES.length).toBeGreaterThanOrEqual(25);
+    const keys = new Set(INDONESIA_CITIES.map((c) => c.key));
+    expect(keys.size).toBe(INDONESIA_CITIES.length);
+
+    for (const city of INDONESIA_CITIES) {
+      expect(city.lat).toBeGreaterThan(-12);
+      expect(city.lat).toBeLessThan(7);
+      expect(city.lon).toBeGreaterThan(94);
+      expect(city.lon).toBeLessThan(142);
+    }
+
+    expect(findIndonesianCityByKey("bandung")?.timezone).toBe("Asia/Jakarta");
+    expect(findIndonesianCityByKey("unknown-city")).toBeUndefined();
+
+    const bandungLoc = resolveWeatherCityLocation({
+      cityKey: "bandung",
+      timezone: "Asia/Jakarta",
+    });
+    expect(bandungLoc.label).toBe("Bandung · WIB");
+    expect(bandungLoc.timezone).toBe("Asia/Jakarta");
+    expect(bandungLoc.suffix).toBe("WIB");
+
+    // City key takes precedence and auto-aligns timezone to WITA
+    const denpasarLoc = resolveWeatherCityLocation({
+      cityKey: "denpasar",
+      timezone: "Asia/Jakarta",
+    });
+    expect(denpasarLoc.label).toBe("Denpasar (Bali) · WITA");
+    expect(denpasarLoc.timezone).toBe("Asia/Makassar");
+    expect(denpasarLoc.suffix).toBe("WITA");
+
+    // Null or invalid cityKey safely falls back to timezone center
+    const fallbackWita = resolveWeatherCityLocation({
+      cityKey: null,
+      timezone: "Asia/Makassar",
+    });
+    expect(fallbackWita.label).toBe("Makassar & WITA");
+    expect(fallbackWita.timezone).toBe("Asia/Makassar");
+
+    const fallbackInvalid = resolveWeatherCityLocation({
+      cityKey: "kota-tidak-ada",
+      timezone: "Asia/Jayapura",
+    });
+    expect(fallbackInvalid.label).toBe("Jayapura & WIT");
+    expect(fallbackInvalid.timezone).toBe("Asia/Jayapura");
   });
 });

@@ -1,3 +1,5 @@
+import { resolveWeatherCityLocation } from "@/lib/training/indonesia-cities";
+
 export interface OptimalRunningWindow {
   cityLabel: string;
   windowLabel: string;
@@ -7,39 +9,17 @@ export interface OptimalRunningWindow {
   tip: string;
 }
 
-const CITY_BY_TIMEZONE: Record<
-  string,
-  { lat: number; lon: number; label: string; suffix: string }
-> = {
-  "Asia/Jakarta": {
-    lat: -6.2088,
-    lon: 106.8456,
-    label: "Jakarta & WIB",
-    suffix: "WIB",
-  },
-  "Asia/Makassar": {
-    lat: -5.1477,
-    lon: 119.4327,
-    label: "Makassar & WITA",
-    suffix: "WITA",
-  },
-  "Asia/Jayapura": {
-    lat: -2.5916,
-    lon: 140.669,
-    label: "Jayapura & WIT",
-    suffix: "WIT",
-  },
-};
-
 /**
- * Fetches free hourly forecast from Open-Meteo using timezone-based city center
- * (zero user GPS stored/transmitted) and recommends the coolest low-humidity run window.
+ * Fetches free hourly forecast from Open-Meteo using chosen Indonesian domicile city
+ * or timezone city-center coordinates (zero user home address/GPS stored/transmitted)
+ * and recommends the coolest low-humidity run window.
  */
 export async function fetchOptimalRunningWindow(
   timezone = "Asia/Jakarta",
+  cityKey?: string | null,
 ): Promise<OptimalRunningWindow | null> {
-  const city = CITY_BY_TIMEZONE[timezone] ?? CITY_BY_TIMEZONE["Asia/Jakarta"]!;
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&hourly=temperature_2m,relative_humidity_2m,precipitation_probability&forecast_days=1&timezone=${encodeURIComponent(timezone)}`;
+  const city = resolveWeatherCityLocation({ cityKey, timezone });
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&hourly=temperature_2m,relative_humidity_2m,precipitation_probability&forecast_days=1&timezone=${encodeURIComponent(city.timezone)}`;
 
   try {
     const res = await fetch(url, {
@@ -122,12 +102,13 @@ export async function fetchOptimalRunningWindow(
 
 /**
  * Fetches approximate temperature and dew point for a recent run hour using
- * ONLY timezone city-center coordinates (zero user GPS stored/transmitted).
+ * domicile city center or timezone city-center coordinates (zero user GPS stored/transmitted).
  * Returns null gracefully if the run is > 14 days old, offline, or Open-Meteo fails.
  */
 export async function fetchRunWeatherContext(options: {
   startedAtIso: string;
   timezone?: string;
+  cityKey?: string | null;
 }): Promise<{ tempC: number; dewPointC: number } | null> {
   const startedMs = Date.parse(options.startedAtIso);
   if (!Number.isFinite(startedMs)) return null;
@@ -136,7 +117,10 @@ export async function fetchRunWeatherContext(options: {
   if (ageDays > 13.5 || ageDays < -1) return null;
 
   const tz = options.timezone ?? "Asia/Jakarta";
-  const city = CITY_BY_TIMEZONE[tz] ?? CITY_BY_TIMEZONE["Asia/Jakarta"]!;
+  const city = resolveWeatherCityLocation({
+    cityKey: options.cityKey,
+    timezone: tz,
+  });
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&hourly=temperature_2m,dew_point_2m&past_days=14&forecast_days=1&timezone=${encodeURIComponent(tz)}`;
 
   try {

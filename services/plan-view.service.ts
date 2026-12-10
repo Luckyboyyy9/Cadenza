@@ -93,6 +93,7 @@ function mapDbSessionRow(
 export interface ActivePlanBundle {
   todayIso: string;
   timezone: string;
+  cityKey: string | null;
   plan: {
     id: string;
     startDate: string;
@@ -129,7 +130,7 @@ export async function fetchActivePlanBundle(
   const [{ data: profile }, { data: planRow }] = await Promise.all([
     supabase
       .from("profiles")
-      .select("timezone")
+      .select("timezone, city_key")
       .eq("user_id", userId)
       .maybeSingle(),
     supabase
@@ -143,6 +144,7 @@ export async function fetchActivePlanBundle(
   ]);
 
   const timezone = profile?.timezone ?? "Asia/Jakarta";
+  const cityKey = profile?.city_key ?? null;
   const todayIso = getTodayIsoInTimezone(timezone);
 
   if (!planRow) {
@@ -219,6 +221,7 @@ export async function fetchActivePlanBundle(
   return {
     todayIso,
     timezone,
+    cityKey,
     plan: {
       id: planRow.id,
       startDate: planRow.start_date,
@@ -370,6 +373,7 @@ export async function fetchSessionDetailBundle(
     ? await fetchRunWeatherContext({
         startedAtIso: matchedActivity.started_at,
         timezone: bundle.timezone,
+        cityKey: bundle.cityKey,
       })
     : null;
 
