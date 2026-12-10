@@ -12,6 +12,7 @@ import type { CoachExplanation } from "@/lib/coach/explain-schema";
 import { COACH_UI_COPY } from "@/lib/i18n/coach-exercises";
 import { BentoCard } from "@/components/ui/bento-card";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 
 interface CoachExplainCardProps {
@@ -88,7 +89,24 @@ export function CoachExplainCard({
         </span>
       </div>
 
-      {explanation ? (
+      {isLoading ? (
+        <div
+          aria-busy="true"
+          aria-label="Menyusun penjelasan coach"
+          className="space-y-3"
+        >
+          <div className="space-y-2 rounded-xl border border-border bg-surface-2 p-3">
+            <Skeleton className="h-3 w-28" />
+            <Skeleton className="h-3.5 w-full" />
+            <Skeleton className="h-3.5 w-4/5" />
+          </div>
+          <div className="space-y-2 rounded-xl border border-border bg-surface-2 p-3">
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="h-3.5 w-full" />
+            <Skeleton className="h-3.5 w-3/4" />
+          </div>
+        </div>
+      ) : explanation ? (
         <div className="space-y-3">
           <div className="rounded-xl border border-border bg-surface-2 p-3">
             <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">

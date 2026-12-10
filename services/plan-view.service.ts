@@ -120,6 +120,7 @@ export interface ActivePlanBundle {
     hrRest: number | null;
     hrZones?: CustomHeartRateZones;
     hrZonesSource: HrZonesSource;
+    capturedAt?: string | null;
   };
 }
 
@@ -181,7 +182,7 @@ export async function fetchActivePlanBundle(
       .limit(120),
     supabase
       .from("fitness_snapshots")
-      .select("hr_max, hr_rest, hr_zones, hr_zones_source")
+      .select("hr_max, hr_rest, hr_zones, hr_zones_source, captured_at")
       .eq("user_id", userId)
       .order("captured_at", { ascending: false })
       .limit(1)
@@ -269,6 +270,7 @@ export async function fetchActivePlanBundle(
             fitnessRow.hr_zones_source === "custom"
               ? fitnessRow.hr_zones_source
               : "estimated",
+          capturedAt: fitnessRow.captured_at ?? null,
         }
       : undefined,
   };

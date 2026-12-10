@@ -7,6 +7,7 @@ import { BentoCard } from "@/components/ui/bento-card";
 import { StickerChip } from "@/components/ui/sticker-chip";
 import { StatBlock } from "@/components/ui/stat-block";
 import { Sheet } from "@/components/ui/sheet";
+import { CardSkeleton, ListSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { Toaster, toast } from "@/components/ui/toast";
 
 function subscribeTheme(callback: () => void) {
@@ -197,6 +198,17 @@ export default function StyleguidePage() {
               </Button>
             </div>
           </Sheet>
+        </section>
+
+        <section className="space-y-4">
+          <h2 className="border-b border-border pb-2 font-sans text-sm font-bold tracking-wider text-muted uppercase">
+            Skeleton Loading (Gaya Shimmer KORA)
+          </h2>
+          <div className="space-y-3">
+            <Skeleton className="h-5 w-48" />
+            <CardSkeleton lines={3} />
+            <ListSkeleton rows={2} />
+          </div>
         </section>
       </div>
     </main>

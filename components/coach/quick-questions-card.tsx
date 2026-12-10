@@ -8,6 +8,7 @@ import {
   type QuickQuestionAnswer,
 } from "@/lib/coach/quick-questions";
 import { BentoCard } from "@/components/ui/bento-card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 
 interface QuickQuestionsCardProps {
@@ -99,7 +100,17 @@ export function QuickQuestionsCard({ sessionId }: QuickQuestionsCardProps) {
         })}
       </div>
 
-      {answer ? (
+      {loadingKey !== null ? (
+        <div
+          aria-busy="true"
+          aria-label="Menyiapkan jawaban coach"
+          className="space-y-2 rounded-xl border border-border bg-surface-2 p-3"
+        >
+          <Skeleton className="h-3.5 w-44" />
+          <Skeleton className="h-3.5 w-full" />
+          <Skeleton className="h-3.5 w-5/6" />
+        </div>
+      ) : answer ? (
         <div className="rounded-xl border border-border bg-surface-2 p-3 text-xs">
           <p className="inline-flex items-center gap-1.5 font-semibold text-foreground">
             <MessageSquareText

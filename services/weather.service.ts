@@ -24,7 +24,7 @@ export async function fetchOptimalRunningWindow(
   try {
     const res = await fetch(url, {
       next: { revalidate: 1800 },
-      signal: AbortSignal.timeout(3_500),
+      signal: AbortSignal.timeout(1_800),
     });
     if (!res.ok) return null;
 
@@ -126,7 +126,7 @@ export async function fetchRunWeatherContext(options: {
   try {
     const res = await fetch(url, {
       next: { revalidate: 1800 },
-      signal: AbortSignal.timeout(3_500),
+      signal: AbortSignal.timeout(1_800),
     });
     if (!res.ok) return null;
 
