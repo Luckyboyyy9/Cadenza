@@ -43,7 +43,7 @@ export function extractActivityTelemetrySplits(
   const points: Array<{ distM: number; elapsedSec: number }> = [];
   let cumDistM = 0;
   let prevElapsed = samples[0]!.elapsedSec;
-  let hasSpike = false;
+  let spikeCount = 0;
 
   for (let i = 0; i < samples.length; i++) {
     const s = samples[i]!;
@@ -55,13 +55,15 @@ export function extractActivityTelemetrySplits(
     if (dt > 300) continue; // ignore watch pause gaps > 5 min
 
     if (s.speedMps > MAX_VALID_SPEED_MPS) {
-      hasSpike = true;
+      spikeCount += 1;
       continue;
     }
     const safeSpeed = Math.max(0, s.speedMps);
     cumDistM += safeSpeed * dt;
     points.push({ distM: cumDistM, elapsedSec: s.elapsedSec });
   }
+
+  let hasSpike = spikeCount > Math.max(3, Math.floor(samples.length * 0.05));
 
   if (points.length < 10 || cumDistM < 800) {
     return null;

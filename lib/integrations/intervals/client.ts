@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  extractActivityTelemetrySplits,
+  type ActivityTelemetrySummary,
+  type TelemetrySplitSample,
+} from "@/lib/training/match";
 import type { SessionStep } from "@/types/training";
 
 const INTERVALS_BASE_URL = "https://intervals.icu/api/v1";
@@ -374,4 +379,105 @@ export async function pushIntervalsWorkoutEvent(options: {
     throw new Error("Respons penjadwalan Intervals.icu tidak sesuai format.");
   }
   return { id: parsed.data.id };
+}
+
+const intervalsStreamSchema = z.object({
+  type: z.string(),
+  data: z.array(z.number().nullable()).nullable().optional(),
+});
+
+/**
+ * Fetches time-series distance/time/heartrate streams for an Intervals.icu activity
+ * and converts them into Cadenza's non-GPS ActivityTelemetrySummary (5K splits + best efforts).
+ */
+export async function fetchIntervalsActivityTelemetry(options: {
+  apiKey: string;
+  activityId: string;
+}): Promise<ActivityTelemetrySummary | null> {
+  const cleanId = options.activityId.trim();
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(cleanId)) {
+    return null;
+  }
+
+  const res = await fetch(
+    `${INTERVALS_BASE_URL}/activity/${encodeURIComponent(cleanId)}/streams.json?types=time,distance,heartrate`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: buildBasicAuthHeader(options.apiKey),
+        Accept: "application/json",
+      },
+      signal: AbortSignal.timeout(4500),
+      cache: "no-store",
+    },
+  );
+
+  if (!res.ok) {
+    return null;
+  }
+
+  const raw: unknown = await res.json().catch(() => null);
+  const parsed = z.array(intervalsStreamSchema).safeParse(raw);
+  if (!parsed.success) {
+    return null;
+  }
+
+  const timeStream = parsed.data.find((s) => s.type === "time")?.data ?? null;
+  const distStream =
+    parsed.data.find((s) => s.type === "distance")?.data ?? null;
+  const hrStream =
+    parsed.data.find((s) => s.type === "heartrate")?.data ?? null;
+
+  if (!timeStream || !distStream) {
+    return null;
+  }
+
+  const count = Math.min(timeStream.length, distStream.length);
+  if (count < 10) return null;
+
+  const samples: TelemetrySplitSample[] = [];
+  let prevTime: number | null = null;
+  let prevDist: number | null = null;
+
+  for (let i = 0; i < count; i++) {
+    const t = timeStream[i];
+    const d = distStream[i];
+    if (
+      typeof t !== "number" ||
+      !Number.isFinite(t) ||
+      typeof d !== "number" ||
+      !Number.isFinite(d)
+    ) {
+      continue;
+    }
+
+    const hrVal = hrStream?.[i];
+    const hr =
+      typeof hrVal === "number" && Number.isFinite(hrVal) && hrVal >= 30
+        ? hrVal
+        : undefined;
+
+    if (prevTime === null || prevDist === null) {
+      samples.push({ elapsedSec: t, speedMps: 0, hr });
+      prevTime = t;
+      prevDist = d;
+      continue;
+    }
+
+    const dt = t - prevTime;
+    const dd = Math.max(0, d - prevDist);
+    if (dt > 0 && dt <= 300) {
+      samples.push({
+        elapsedSec: t,
+        speedMps: dd / dt,
+        hr,
+      });
+    } else if (dt > 300) {
+      samples.push({ elapsedSec: t, speedMps: 0, hr });
+    }
+    prevTime = t;
+    prevDist = d;
+  }
+
+  return extractActivityTelemetrySplits(samples);
 }

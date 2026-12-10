@@ -105,6 +105,10 @@ export const COACH_UI_COPY = {
     unsupported: "Browser atau perangkat ini belum mendukung Web Push.",
     permissionDenied:
       "Izin notifikasi diblokir browser. Ubah lewat ikon gembok di bilah alamat untuk mengaktifkan.",
+    pushServiceUnavailable:
+      "Layanan Web Push browser saat ini tidak tersedia atau diblokir (sering terjadi di browser Brave tanpa Google Push Services, mode Privat/Incognito, atau webview).",
+    pushServiceHint:
+      "Jika memakai Brave: buka Settings > Privacy and security > aktifkan Use Google services for push messaging. Jika memakai Chrome/Safari: pastikan bukan mode Privat dan untuk iPhone pasang Cadenza ke Layar Utama terlebih dahulu.",
     notConfigured:
       "Kunci VAPID Web Push belum tersedia di server. Hubungi administrator.",
     enabledBadge: "Aktif",

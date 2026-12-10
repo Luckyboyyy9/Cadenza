@@ -7,6 +7,7 @@ import {
 } from "@/lib/auth/token-crypto";
 import {
   fetchIntervalsActivities,
+  fetchIntervalsActivityTelemetry,
   fetchIntervalsAthlete,
   fetchIntervalsRunHrSettings,
   formatSessionToIntervalsWorkoutText,
@@ -173,7 +174,7 @@ export async function connectIntervalsIcu(options: {
   const syncResult = await syncIntervalsRecentActivities({
     supabase: options.supabase,
     userId: options.userId,
-    daysBack: 180,
+    daysBack: 1095,
     skipPushNotifications: true,
   });
 
@@ -304,6 +305,13 @@ export async function syncIntervalsRecentActivities(options: {
       ),
     );
   }
+
+  await enrichMissingIntervalsTelemetry({
+    supabase: options.supabase,
+    userId: options.userId,
+    apiKey,
+    maxActivities: 12,
+  }).catch(() => 0);
 
   await options.supabase
     .from("integrations")
@@ -476,4 +484,107 @@ export async function pushSessionWorkoutToIntervals(options: {
     eventId: pushed.id,
     athleteId,
   };
+}
+
+/**
+ * Backfills per-second telemetrySummary (5K splits + continuous fastest 5K/10K/21K segments)
+ * from Intervals.icu streams for qualifying runs >= 4.9 km, prioritizing fastest runs first.
+ */
+export async function enrichMissingIntervalsTelemetry(options: {
+  supabase: SupabaseClient<Database>;
+  userId: string;
+  apiKey?: string;
+  maxActivities?: number;
+}): Promise<number> {
+  let apiKey = options.apiKey;
+  if (!apiKey) {
+    const { data: integration } = await options.supabase
+      .from("integrations")
+      .select("access_token_enc, status")
+      .eq("user_id", options.userId)
+      .eq("provider", "intervals_icu")
+      .eq("status", "active")
+      .maybeSingle();
+
+    if (!integration?.access_token_enc) {
+      return 0;
+    }
+    const encKey = getServerTokenEncryptionKey();
+    apiKey = decryptSecret(integration.access_token_enc, encKey);
+  }
+
+  const { data: candidates } = await options.supabase
+    .from("activities")
+    .select("id, external_id, distance_m, moving_time_s, raw")
+    .eq("user_id", options.userId)
+    .eq("provider", "intervals_icu")
+    .gte("distance_m", 4_900)
+    .gt("moving_time_s", 0);
+
+  if (!candidates || candidates.length === 0) {
+    return 0;
+  }
+
+  const pending = candidates
+    .filter((row) => {
+      const rawObj =
+        row.raw && typeof row.raw === "object" && !Array.isArray(row.raw)
+          ? (row.raw as Record<string, Json | undefined>)
+          : null;
+      return (
+        !rawObj?.telemetrySummary && rawObj?.intervalsStreamChecked !== true
+      );
+    })
+    .sort(
+      (a, b) =>
+        a.moving_time_s / Math.max(1, a.distance_m) -
+        b.moving_time_s / Math.max(1, b.distance_m),
+    )
+    .slice(0, options.maxActivities ?? 12);
+
+  if (pending.length === 0) {
+    return 0;
+  }
+
+  let updatedCount = 0;
+  const BATCH_SIZE = 4;
+
+  for (let i = 0; i < pending.length; i += BATCH_SIZE) {
+    const chunk = pending.slice(i, i + BATCH_SIZE);
+    await Promise.allSettled(
+      chunk.map(async (row) => {
+        const rawActivityId = row.external_id.includes(":")
+          ? (row.external_id.split(":").pop() ?? row.external_id)
+          : row.external_id;
+
+        const telemetry = await fetchIntervalsActivityTelemetry({
+          apiKey,
+          activityId: rawActivityId,
+        }).catch(() => null);
+
+        const baseRaw =
+          row.raw && typeof row.raw === "object" && !Array.isArray(row.raw)
+            ? (row.raw as Record<string, Json | undefined>)
+            : {};
+
+        const nextRaw: Record<string, Json | undefined> = {
+          ...baseRaw,
+          intervalsStreamChecked: true,
+          ...(telemetry ? { telemetrySummary: toJsonRecord(telemetry) } : {}),
+        };
+
+        const { error } = await options.supabase
+          .from("activities")
+          .update({ raw: toJsonRecord(nextRaw) })
+          .eq("id", row.id)
+          .eq("user_id", options.userId);
+
+        if (!error && telemetry) {
+          updatedCount += 1;
+        }
+      }),
+    );
+  }
+
+  return updatedCount;
 }

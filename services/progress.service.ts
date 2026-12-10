@@ -17,6 +17,7 @@ import {
   type TwelveWeekConsistencyCalendar,
 } from "@/lib/training/progress-v5";
 import { parseCustomHeartRateZones } from "@/lib/training/zones";
+import { enrichMissingIntervalsTelemetry } from "@/services/intervals-sync.service";
 import { getTodayIsoInTimezone } from "@/services/onboarding.service";
 import { fetchActivePlanBundle } from "@/services/plan-view.service";
 
@@ -49,6 +50,14 @@ export async function fetchUserProgressBundle(
   supabase: SupabaseClient<Database>,
   userId: string,
 ): Promise<FullProgressBundle | null> {
+  // Automatically enrich fastest missing Intervals.icu streams so 5K/10K/21K PRs
+  // use exact continuous segments rather than only exact-distance runs.
+  await enrichMissingIntervalsTelemetry({
+    supabase,
+    userId,
+    maxActivities: 15,
+  }).catch(() => 0);
+
   const [
     bundle,
     { data: profile },
@@ -76,7 +85,7 @@ export async function fetchUserProgressBundle(
       )
       .eq("user_id", userId)
       .order("started_at", { ascending: false })
-      .limit(80),
+      .limit(500),
   ]);
 
   const fitness = fitnessRows?.[0] ?? null;

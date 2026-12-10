@@ -572,6 +572,22 @@ export function computePersonalRecords(options: {
           sourceLabel = "Lari penuh";
           provider = act.provider;
         }
+      } else if (!segTimeS && act.distanceM > target.meters * 1.06) {
+        // Fallback upper bound when a longer run lacks stream best-efforts:
+        // running e.g. 10.3 km at 6:22/km mathematically guarantees >=1 5K segment at <= 6:22/km
+        const impliedSegmentTimeS = Math.round(
+          (act.movingTimeS / act.distanceM) * target.meters,
+        );
+        const impliedPace = impliedSegmentTimeS / (target.meters / 1000);
+        if (
+          impliedPace >= MIN_VALID_PACE_SEC_KM &&
+          (bestTimeS === null || impliedSegmentTimeS < bestTimeS)
+        ) {
+          bestTimeS = impliedSegmentTimeS;
+          achievedDateIso = act.startedAt.slice(0, 10);
+          sourceLabel = "Rata-rata lari lebih panjang";
+          provider = act.provider;
+        }
       }
     }
 

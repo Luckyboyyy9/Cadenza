@@ -647,5 +647,49 @@ describe("Progress Analytics Engine (Prompt 6.1)", () => {
     const fiveK = prs.find((p) => p.distanceKey === "5K");
     expect(fiveK?.bestTimeS).toBe(tel?.bestEfforts.d5kS);
     expect(fiveK?.achievedDateIso).toBe("2026-12-07");
+
+    // Longer-run upper bound prevents 5K PR from being slower than a faster 10K run
+    // even before per-second stream bestEfforts are backfilled
+    const longerFallbackPrs = computePersonalRecords({
+      activities: [
+        {
+          id: "slow-5k",
+          provider: "intervals_icu",
+          matchedSessionId: null,
+          startedAt: "2026-08-28T06:00:00Z",
+          distanceM: 5_189,
+          movingTimeS: 2_228, // ~7:09/km -> 35:47
+          avgHr: 165,
+          trimp: 60,
+          aerobicDecouplingPct: null,
+          telemetrySummary: null,
+        },
+        {
+          id: "fast-10k-no-stream",
+          provider: "intervals_icu",
+          matchedSessionId: null,
+          startedAt: "2026-11-07T06:00:00Z",
+          distanceM: 10_342,
+          movingTimeS: 3_950, // ~6:22/km -> 5K <= 31:50
+          avgHr: 175,
+          trimp: 110,
+          aerobicDecouplingPct: null,
+          telemetrySummary: null,
+        },
+      ],
+    });
+    const fallback5k = longerFallbackPrs.find((p) => p.distanceKey === "5K");
+    expect(fallback5k?.bestTimeS).toBeLessThanOrEqual(1_915);
+    expect(fallback5k?.achievedDateIso).toBe("2026-11-07");
+    expect(fallback5k?.sourceLabel).toBe("Rata-rata lari lebih panjang");
+
+    // Brief 1-sample GPS glitch inside an otherwise valid run should not discard the run
+    const glitchSamples = Array.from({ length: 120 }, (_, i) => ({
+      elapsedSec: i * 15,
+      speedMps: i === 25 ? 10.5 : 3.6,
+    }));
+    const glitchTel = extractActivityTelemetrySplits(glitchSamples);
+    expect(glitchTel?.hasImpossiblePaceSpike).toBe(false);
+    expect(glitchTel?.bestEfforts.d5kS).toBeGreaterThan(1350);
   });
 });

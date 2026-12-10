@@ -224,7 +224,7 @@ export function IntegrationsHub({
       }
       if ((data.importedCount ?? 0) === 0) {
         toast.info(
-          "Belum ada aktivitas lari baru di Intervals.icu (6 bulan terakhir). Pastikan di intervals.icu > Connections > Garmin Anda sudah klik DOWNLOAD OLD DATA.",
+          "Belum ada aktivitas lari baru di Intervals.icu (3 tahun terakhir). Pastikan di intervals.icu > Connections > Garmin Anda sudah klik DOWNLOAD OLD DATA.",
         );
       } else {
         toast.success(

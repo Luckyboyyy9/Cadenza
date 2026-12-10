@@ -6,6 +6,7 @@ import { COACH_UI_COPY } from "@/lib/i18n/coach-exercises";
 import { BentoCard } from "@/components/ui/bento-card";
 import { Button } from "@/components/ui/button";
 import { CustomDropdown } from "@/components/ui/custom-dropdown";
+import { StickerChip } from "@/components/ui/sticker-chip";
 import { toast } from "@/components/ui/toast";
 
 interface NotificationPermissionCardProps {
@@ -46,6 +47,9 @@ export function NotificationPermissionCard({
     React.useState<NotificationPermission>("default");
   const [isBusy, setIsBusy] = React.useState(false);
   const [dismissedCompact, setDismissedCompact] = React.useState(false);
+  const [pushTroubleshootingMsg, setPushTroubleshootingMsg] = React.useState<
+    string | null
+  >(null);
 
   React.useEffect(() => {
     let active = true;
@@ -120,6 +124,7 @@ export function NotificationPermissionCard({
     }
 
     setIsBusy(true);
+    setPushTroubleshootingMsg(null);
     try {
       const perm = await Notification.requestPermission();
       setPermissionState(perm);
@@ -160,13 +165,27 @@ export function NotificationPermissionCard({
       }
 
       setActiveEndpoint(subJson.endpoint);
+      setPushTroubleshootingMsg(null);
       toast.success("Notifikasi pengingat sesi aktif.");
     } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Gagal mengaktifkan notifikasi.",
-      );
+      const rawMsg = error instanceof Error ? error.message.toLowerCase() : "";
+      const errName = error instanceof Error ? error.name : "";
+      if (
+        errName === "AbortError" ||
+        rawMsg.includes("push service not available") ||
+        rawMsg.includes("registration failed")
+      ) {
+        setPushTroubleshootingMsg(copy.pushServiceHint);
+        toast.error(copy.pushServiceUnavailable);
+      } else if (errName === "NotAllowedError") {
+        toast.error(copy.permissionDenied);
+      } else {
+        toast.error(
+          error instanceof Error && !/^[a-z0-9\s\-_.:]+$/i.test(error.message)
+            ? error.message
+            : "Gagal mengaktifkan notifikasi di browser ini.",
+        );
+      }
     } finally {
       setIsBusy(false);
     }
@@ -292,6 +311,12 @@ export function NotificationPermissionCard({
           )}
           <span>{copy.enableBtn}</span>
         </Button>
+
+        {pushTroubleshootingMsg ? (
+          <p className="rounded-xl border border-warning/35 bg-surface p-3 text-xs leading-relaxed text-foreground">
+            {pushTroubleshootingMsg}
+          </p>
+        ) : null}
       </BentoCard>
     );
   }
@@ -307,9 +332,9 @@ export function NotificationPermissionCard({
         </div>
 
         {activeEndpoint ? (
-          <span className="rounded-full bg-zone-easy px-2.5 py-0.5 font-mono text-[10px] font-bold text-ink uppercase">
+          <StickerChip variant="success" size="sm">
             {copy.enabledBadge}
-          </span>
+          </StickerChip>
         ) : null}
       </div>
 
@@ -407,6 +432,12 @@ export function NotificationPermissionCard({
               </Button>
             )}
           </div>
+
+          {pushTroubleshootingMsg ? (
+            <p className="rounded-xl border border-warning/35 bg-surface-2 p-3 text-xs leading-relaxed text-foreground">
+              {pushTroubleshootingMsg}
+            </p>
+          ) : null}
         </div>
       )}
     </BentoCard>

@@ -84,7 +84,7 @@ export async function upsertActivitiesBatch(options: {
       supabase
         .from("activities")
         .select(
-          "id, provider, external_id, matched_session_id, distance_m, moving_time_s, avg_hr, elevation_m, aerobic_decoupling_pct",
+          "id, provider, external_id, matched_session_id, distance_m, moving_time_s, avg_hr, elevation_m, aerobic_decoupling_pct, raw",
         )
         .eq("user_id", userId),
     ]);
@@ -172,8 +172,24 @@ export async function upsertActivitiesBatch(options: {
       existing.elevation_m !== activity.elevationM ||
       existing.aerobic_decoupling_pct !== activity.aerobicDecouplingPct;
 
+    const existingRawObj =
+      existing?.raw &&
+      typeof existing.raw === "object" &&
+      !Array.isArray(existing.raw)
+        ? (existing.raw as Record<string, Json | undefined>)
+        : null;
+    const existingHasTelemetry = Boolean(existingRawObj?.telemetrySummary);
+    const incomingHasTelemetry = Boolean(
+      activity.summaryMeta?.telemetrySummary,
+    );
+    const needsTelemetryUpgrade = !existingHasTelemetry && incomingHasTelemetry;
+
     const needsDbUpsert =
-      alwaysUpsertExisting || isNewActivity || newlyMatched || changedMetrics;
+      alwaysUpsertExisting ||
+      isNewActivity ||
+      newlyMatched ||
+      changedMetrics ||
+      needsTelemetryUpgrade;
     const needsSessionSync =
       matchedSessionId !== null && (isNewActivity || newlyMatched);
 

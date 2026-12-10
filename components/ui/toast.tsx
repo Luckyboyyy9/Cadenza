@@ -7,8 +7,8 @@ export function Toaster() {
     <Sonner
       theme="system"
       position="bottom-center"
-      offset={{ bottom: 96 }}
-      mobileOffset={{ bottom: 96 }}
+      offset={{ bottom: 112 }}
+      mobileOffset={{ bottom: 112 }}
       toastOptions={{
         unstyled: true,
         classNames: {
