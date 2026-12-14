@@ -10,6 +10,7 @@ import {
   Gauge,
   HeartPulse,
   Mountain,
+  Pencil,
   PlusCircle,
   Route,
   Search,
@@ -20,10 +21,11 @@ import {
   Trophy,
   Watch,
 } from "lucide-react";
-import { formatIsoDateShortId } from "@/lib/i18n/training-ui";
 import { INTEGRATIONS_UI_COPY } from "@/lib/i18n/integrations";
+import { formatIsoDateShortId } from "@/lib/i18n/training-ui";
 import {
   findIndonesianEventById,
+  findIndonesianEventByName,
   getIndonesianEventsBySurface,
 } from "@/lib/training/indonesia-events";
 import { formatTimeHmsId } from "@/lib/training/progress";
@@ -58,6 +60,28 @@ interface RaceRecapViewProps {
 type CategoryFilter =
   "all" | "5K" | "10K" | "Half Marathon" | "Marathon" | "other";
 
+const MONTHS_SHORT_ID = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "Mei",
+  "Jun",
+  "Jul",
+  "Agu",
+  "Sep",
+  "Okt",
+  "Nov",
+  "Des",
+] as const;
+
+function formatDateMediumId(iso: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  const [y, m, d] = iso.split("-").map(Number);
+  const monthLabel = MONTHS_SHORT_ID[(m ?? 1) - 1] ?? "";
+  return `${d} ${monthLabel} ${y}`;
+}
+
 function formatDeltaDuration(deltaSec: number): string {
   const absSec = Math.abs(Math.round(deltaSec));
   const minPart = Math.floor(absSec / 60);
@@ -69,6 +93,28 @@ function formatDeltaDuration(deltaSec: number): string {
     return `${minPart} menit`;
   }
   return `${secPart} detik`;
+}
+
+function resolveDistancePreset(distanceM: number): {
+  preset: "5k" | "10k" | "21k" | "42k" | "custom";
+  customKm: number;
+} {
+  if (Math.abs(distanceM - 5_000) <= 200) {
+    return { preset: "5k", customKm: 5 };
+  }
+  if (Math.abs(distanceM - 10_000) <= 300) {
+    return { preset: "10k", customKm: 10 };
+  }
+  if (Math.abs(distanceM - 21_097) <= 500) {
+    return { preset: "21k", customKm: 21.1 };
+  }
+  if (Math.abs(distanceM - 42_195) <= 600) {
+    return { preset: "42k", customKm: 42.2 };
+  }
+  return {
+    preset: "custom",
+    customKm: Math.max(3, Math.round((distanceM / 1000) * 10) / 10),
+  };
 }
 
 export function RaceRecapView({
@@ -86,8 +132,10 @@ export function RaceRecapView({
   );
   const [busyActionId, setBusyActionId] = React.useState<string | null>(null);
 
-  // Sheet 1: Manual Race Entry
-  const [addOpen, setAddOpen] = React.useState(false);
+  // Sheet 1: Unified Manual Race Entry & Edit Modal
+  const [raceSheetOpen, setRaceSheetOpen] = React.useState(false);
+  const [editingRace, setEditingRace] =
+    React.useState<RaceReportSummary | null>(null);
   const [surface, setSurface] = React.useState<RaceSurface>("road");
   const [selectedEventId, setSelectedEventId] = React.useState("__custom__");
   const [raceName, setRaceName] = React.useState("");
@@ -99,13 +147,18 @@ export function RaceRecapView({
   const [raceSeconds, setRaceSeconds] = React.useState(3_600);
   const [elevationGainM, setElevationGainM] = React.useState(0);
   const [notes, setNotes] = React.useState("");
-  const [savingAdd, setSavingAdd] = React.useState(false);
+  const [savingRace, setSavingRace] = React.useState(false);
 
   // Sheet 2: Tag Watch Run as Race
   const [tagOpen, setTagOpen] = React.useState(false);
   const [tagSearch, setTagSearch] = React.useState("");
   const [tagCustomName, setTagCustomName] = React.useState("");
   const [tagSurface, setTagSurface] = React.useState<RaceSurface>("road");
+
+  const isWatchLocked =
+    editingRace !== null &&
+    editingRace.provider !== "manual" &&
+    editingRace.activityId !== "snapshot-race-latest";
 
   const eventOptions = React.useMemo<DropdownOption[]>(() => {
     const customOpt: DropdownOption = {
@@ -142,7 +195,27 @@ export function RaceRecapView({
     return raceReports.filter((r) => r.distanceLabel === categoryFilter);
   }, [raceReports, categoryFilter]);
 
-  // Progression line chart only applies when comparing apples-to-apples at the same distance
+  const categoryCounts = React.useMemo(() => {
+    const counts = {
+      all: raceReports.length,
+      "5K": 0,
+      "10K": 0,
+      "Half Marathon": 0,
+      Marathon: 0,
+      other: 0,
+    };
+    for (const r of raceReports) {
+      if (r.distanceLabel === "5K") counts["5K"] += 1;
+      else if (r.distanceLabel === "10K") counts["10K"] += 1;
+      else if (r.distanceLabel === "Half Marathon")
+        counts["Half Marathon"] += 1;
+      else if (r.distanceLabel === "Marathon") counts.Marathon += 1;
+      else counts.other += 1;
+    }
+    return counts;
+  }, [raceReports]);
+
+  // Progression line chart applies when comparing apples-to-apples at the same distance
   const chartSeries = React.useMemo(() => {
     const groups = new Map<string, RaceReportSummary[]>();
     for (const r of filteredReports) {
@@ -156,7 +229,6 @@ export function RaceRecapView({
       return { label: categoryFilter, points: list };
     }
 
-    // In "all", pick the distance category with the most entries >= 2
     let bestLabel = "";
     let bestList: RaceReportSummary[] = [];
     for (const [label, list] of groups.entries()) {
@@ -171,62 +243,122 @@ export function RaceRecapView({
     };
   }, [filteredReports, categoryFilter]);
 
+  const openAddSheet = () => {
+    setEditingRace(null);
+    setSurface("road");
+    setSelectedEventId("__custom__");
+    setRaceName("");
+    setRaceDate(todayIso);
+    setDistancePreset("10k");
+    setCustomKm(15);
+    setRaceSeconds(3_600);
+    setElevationGainM(0);
+    setNotes("");
+    setRaceSheetOpen(true);
+  };
+
+  const openEditSheet = (report: RaceReportSummary) => {
+    setEditingRace(report);
+    setSurface(report.surface);
+    const matchedCatalog = report.raceName
+      ? findIndonesianEventByName(report.raceName)
+      : null;
+    setSelectedEventId(matchedCatalog?.id ?? "__custom__");
+    setRaceName(report.raceName ?? "");
+    setRaceDate(report.dateIso || todayIso);
+    const resolved = resolveDistancePreset(report.distanceM);
+    setDistancePreset(resolved.preset);
+    setCustomKm(resolved.customKm);
+    setRaceSeconds(Math.max(360, report.officialTimeS));
+    setElevationGainM(report.elevationM ?? 0);
+    setNotes(report.notes ?? "");
+    setRaceSheetOpen(true);
+  };
+
   const handleSelectCatalogEvent = (evId: string) => {
     setSelectedEventId(evId);
     if (evId === "__custom__") return;
     const ev = findIndonesianEventById(evId);
     if (!ev) return;
     setRaceName(ev.name);
+    if (isWatchLocked) return;
     const firstDist = ev.distances[0];
     if (firstDist) {
-      const m = firstDist.distanceM;
-      if (Math.abs(m - 5_000) <= 200) setDistancePreset("5k");
-      else if (Math.abs(m - 10_000) <= 300) setDistancePreset("10k");
-      else if (Math.abs(m - 21_097) <= 500) setDistancePreset("21k");
-      else if (Math.abs(m - 42_195) <= 600) setDistancePreset("42k");
-      else {
-        setDistancePreset("custom");
-        setCustomKm(Math.round((m / 1000) * 10) / 10);
-      }
+      const resolved = resolveDistancePreset(firstDist.distanceM);
+      setDistancePreset(resolved.preset);
+      setCustomKm(resolved.customKm);
       if (firstDist.elevationGainM !== undefined) {
         setElevationGainM(firstDist.elevationGainM);
       }
     }
   };
 
-  const handleSaveManualRace = async (e: React.FormEvent) => {
+  const handleSubmitRaceSheet = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (savingAdd) return;
-    setSavingAdd(true);
+    if (savingRace) return;
+    setSavingRace(true);
     try {
+      const isCreate =
+        editingRace === null ||
+        editingRace.activityId === "snapshot-race-latest";
+
       const res = await fetch("/api/progress/race-result", {
-        method: "POST",
+        method: isCreate ? "POST" : "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          distanceM: effectiveDistanceM,
-          timeS: Math.max(360, raceSeconds),
-          raceName: raceName.trim() || null,
-          raceDate,
-          surface,
-          elevationGainM:
-            surface === "trail" && elevationGainM > 0 ? elevationGainM : null,
-          notes: notes.trim() || null,
-        }),
+        body: JSON.stringify(
+          isCreate
+            ? {
+                distanceM: effectiveDistanceM,
+                timeS: Math.max(360, raceSeconds),
+                raceName: raceName.trim() || null,
+                raceDate,
+                surface,
+                elevationGainM:
+                  surface === "trail" && elevationGainM > 0
+                    ? elevationGainM
+                    : null,
+                notes: notes.trim() || null,
+              }
+            : {
+                activityId: editingRace.activityId,
+                isRace: true,
+                raceName: raceName.trim() || null,
+                surface,
+                notes: notes.trim() || null,
+                ...(!isWatchLocked
+                  ? {
+                      raceDate,
+                      distanceM: effectiveDistanceM,
+                      timeS: Math.max(360, raceSeconds),
+                      elevationGainM:
+                        surface === "trail" && elevationGainM > 0
+                          ? elevationGainM
+                          : null,
+                    }
+                  : {}),
+              },
+        ),
       });
+
       const json = (await res.json()) as { message?: string; error?: string };
       if (!res.ok) {
-        toast.error(json.error ?? "Gagal menyimpan catatan lomba.");
+        toast.error(json.error ?? "Gagal menyimpan data lomba.");
         return;
       }
-      setAddOpen(false);
-      setRaceName("");
-      setNotes("");
-      toast.success(json.message ?? "Catatan lomba tersimpan.");
+
+      setRaceSheetOpen(false);
+      setEditingRace(null);
+      toast.success(
+        json.message ??
+          (isCreate
+            ? "Catatan lomba tersimpan."
+            : "Perubahan detail lomba berhasil disimpan."),
+      );
       router.refresh();
     } catch {
-      toast.error("Koneksi bermasalah saat menyimpan catatan lomba.");
+      toast.error("Koneksi bermasalah saat menyimpan data lomba.");
     } finally {
-      setSavingAdd(false);
+      setSavingRace(false);
     }
   };
 
@@ -282,9 +414,6 @@ export function RaceRecapView({
     }
   };
 
-  const pr10k = personalRecords.find((p) => p.distanceKey === "10K");
-  const pr21k = personalRecords.find((p) => p.distanceKey === "21K");
-
   const filteredCandidates = React.useMemo(() => {
     const q = tagSearch.trim().toLowerCase();
     if (!q) return watchRaceCandidates;
@@ -298,171 +427,208 @@ export function RaceRecapView({
   }, [watchRaceCandidates, tagSearch]);
 
   const filterChips: Array<{ id: CategoryFilter; label: string }> = [
-    { id: "all", label: `Semua (${raceReports.length})` },
-    { id: "5K", label: "5K" },
-    { id: "10K", label: "10K" },
-    { id: "Half Marathon", label: "Half Marathon" },
-    { id: "Marathon", label: "Marathon" },
-    { id: "other", label: "Trail / Lainnya" },
+    { id: "all", label: `Semua (${categoryCounts.all})` },
+    {
+      id: "5K",
+      label: categoryCounts["5K"] > 0 ? `5K (${categoryCounts["5K"]})` : "5K",
+    },
+    {
+      id: "10K",
+      label:
+        categoryCounts["10K"] > 0 ? `10K (${categoryCounts["10K"]})` : "10K",
+    },
+    {
+      id: "Half Marathon",
+      label:
+        categoryCounts["Half Marathon"] > 0
+          ? `Half Marathon (${categoryCounts["Half Marathon"]})`
+          : "Half Marathon",
+    },
+    {
+      id: "Marathon",
+      label:
+        categoryCounts.Marathon > 0
+          ? `Marathon (${categoryCounts.Marathon})`
+          : "Marathon",
+    },
+    {
+      id: "other",
+      label:
+        categoryCounts.other > 0
+          ? `Trail / Lainnya (${categoryCounts.other})`
+          : "Trail / Lainnya",
+    },
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <Toaster />
 
       <ProgressSubnav active="races" raceCount={raceReports.length} />
 
-      {/* Highlight Summary & Actions */}
-      <BentoCard variant="accent" className="space-y-3.5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <Flag className="h-4 w-4 text-primary" aria-hidden="true" />
-              <span className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
-                Perjalanan Lomba &amp; Event
-              </span>
+      {/* Hero Bento Grid: Summary & Actions (left) + Personal Records Strip (right) */}
+      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
+        <BentoCard
+          variant="accent"
+          className="flex flex-col justify-between gap-4 lg:col-span-7"
+        >
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-on-primary">
+                  <Flag className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+                  Ringkasan Perjalanan Lomba
+                </span>
+              </div>
+              {raceRecapStats.latestRaceDateIso ? (
+                <StickerChip variant="outline" size="sm">
+                  Terakhir:{" "}
+                  {formatDateMediumId(raceRecapStats.latestRaceDateIso)}
+                </StickerChip>
+              ) : null}
             </div>
-            <p className="text-sm leading-relaxed font-medium text-foreground">
+
+            <p className="font-display text-base leading-snug font-bold text-foreground sm:text-lg">
               {raceRecapStats.pbTrendSummary}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              onClick={() => setAddOpen(true)}
-              className="min-h-[44px] gap-1.5"
-            >
-              <PlusCircle className="h-4 w-4" aria-hidden="true" />
-              <span>Catat Lomba Baru</span>
-            </Button>
-            {watchRaceCandidates.length > 0 ? (
+
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+              <div className="rounded-xl border border-border bg-surface-2 px-3.5 py-2.5">
+                <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                  Total Lomba
+                </p>
+                <p className="mt-0.5 font-display text-2xl font-extrabold text-foreground tabular-nums">
+                  {raceRecapStats.totalRaces}
+                </p>
+              </div>
+              <div className="rounded-xl border border-border bg-surface-2 px-3.5 py-2.5">
+                <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                  Jarak Terjauh
+                </p>
+                <p className="mt-0.5 font-display text-2xl font-extrabold text-foreground tabular-nums">
+                  {raceRecapStats.furthestKm > 0
+                    ? `${raceRecapStats.furthestKm.toFixed(1).replace(".", ",")} km`
+                    : "0 km"}
+                </p>
+              </div>
+              <div className="col-span-2 rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 sm:col-span-1">
+                <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                  Dari Jam Tangan
+                </p>
+                <p className="mt-0.5 font-display text-2xl font-extrabold text-foreground tabular-nums">
+                  {raceReports.filter((r) => r.provider !== "manual").length}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
               <Button
                 type="button"
-                variant="secondary"
+                variant="primary"
                 size="sm"
-                onClick={() => setTagOpen(true)}
+                onClick={openAddSheet}
                 className="min-h-[44px] gap-1.5"
               >
-                <Watch className="h-4 w-4" aria-hidden="true" />
-                <span>
-                  Tandai dari Jam Tangan ({watchRaceCandidates.length})
-                </span>
+                <PlusCircle className="h-4 w-4" aria-hidden="true" />
+                <span>Catat Lomba Baru</span>
               </Button>
-            ) : null}
+              {watchRaceCandidates.length > 0 ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setTagOpen(true)}
+                  className="min-h-[44px] gap-1.5"
+                >
+                  <Watch className="h-4 w-4" aria-hidden="true" />
+                  <span>
+                    Tandai dari Jam Tangan ({watchRaceCandidates.length})
+                  </span>
+                </Button>
+              ) : null}
+            </div>
           </div>
-        </div>
+        </BentoCard>
 
-        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-          {[
-            {
-              label: "Total Lomba",
-              value: `${raceRecapStats.totalRaces}`,
-              sub: "event tercatat",
-            },
-            {
-              label: "Jarak Terjauh",
-              value: `${
-                raceRecapStats.furthestKm > 0
-                  ? raceRecapStats.furthestKm.toFixed(1).replace(".", ",")
-                  : "0"
-              } km`,
-              sub: "dari daftar lomba",
-            },
-            {
-              label: "Rekor Pribadi 10K",
-              value: pr10k?.bestTimeLabel ?? "—",
-              sub: pr10k?.paceLabel ?? "Belum tercatat",
-            },
-            {
-              label: "Rekor Pribadi 21K",
-              value: pr21k?.bestTimeLabel ?? "—",
-              sub: pr21k?.paceLabel ?? "Belum tercatat",
-            },
-          ].map((kpi) => (
-            <div
-              key={kpi.label}
-              className="flex min-w-0 flex-col justify-between gap-1 rounded-xl border border-border bg-surface-2 p-3"
-            >
-              <span className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
-                {kpi.label}
-              </span>
-              <span className="font-display text-xl font-extrabold tracking-tight text-foreground tabular-nums sm:text-2xl">
-                {kpi.value}
-              </span>
-              <span className="font-mono text-[11px] font-medium text-muted tabular-nums">
-                {kpi.sub}
-              </span>
+        {/* Personal Records Column (5K / 10K / 21K - Single Consolidated Source) */}
+        <BentoCard className="flex flex-col justify-between gap-3 lg:col-span-5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Trophy
+                className="h-4 w-4 text-zone-steady-strong dark:text-zone-steady"
+                aria-hidden="true"
+              />
+              <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+                Rekor Pribadi Riwayat Lari
+              </h2>
             </div>
-          ))}
-        </div>
-      </BentoCard>
+            <span className="font-mono text-[10px] text-muted">
+              5K · 10K · 21K
+            </span>
+          </div>
 
-      {/* Personal Records Strip */}
-      <BentoCard className="space-y-3">
-        <div className="flex items-center gap-2">
-          <Trophy
-            className="h-4 w-4 text-zone-steady-strong dark:text-zone-steady"
-            aria-hidden="true"
-          />
-          <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
-            Rekor Pribadi dari Riwayat Lari (5K · 10K · 21K)
-          </h2>
-        </div>
-
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-          {personalRecords.map((pr) => (
-            <div
-              key={pr.distanceKey}
-              className="rounded-xl border border-border bg-surface-2 p-3"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <StickerChip variant="volt" size="sm">
-                  {pr.distanceKey}
-                </StickerChip>
-                <span className="font-mono text-[11px] text-muted tabular-nums">
-                  {pr.paceLabel}
-                </span>
+          <div className="space-y-2">
+            {personalRecords.map((pr) => (
+              <div
+                key={pr.distanceKey}
+                className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-2 px-3.5 py-2.5"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <StickerChip variant="volt" size="sm">
+                      {pr.distanceKey}
+                    </StickerChip>
+                    <span className="font-mono text-[11px] font-medium text-muted tabular-nums">
+                      {pr.paceLabel}
+                    </span>
+                  </div>
+                  <p className="truncate text-[11px] text-muted">
+                    {pr.achievedDateIso
+                      ? `${formatDateMediumId(pr.achievedDateIso)} · ${pr.sourceLabel}`
+                      : "Belum ada catatan memenuhi syarat"}
+                  </p>
+                </div>
+                <p className="shrink-0 font-display text-xl font-extrabold text-foreground tabular-nums">
+                  {pr.bestTimeLabel}
+                </p>
               </div>
-              <p className="mt-2 font-display text-2xl font-bold text-foreground tabular-nums">
-                {pr.bestTimeLabel}
-              </p>
-              <p className="mt-0.5 text-[11px] text-muted">
-                {pr.achievedDateIso
-                  ? `Tercatat ${pr.achievedDateIso} (${pr.sourceLabel})`
-                  : "Belum ada catatan jarak penuh atau segmen yang memenuhi syarat."}
-              </p>
-            </div>
-          ))}
-        </div>
-      </BentoCard>
-
-      {/* Distance Filter + Progression Chart */}
-      <div className="flex flex-wrap items-center gap-2">
-        {filterChips.map((chip) => {
-          const active = categoryFilter === chip.id;
-          return (
-            <button
-              key={chip.id}
-              type="button"
-              aria-pressed={active}
-              onClick={() => {
-                setCategoryFilter(chip.id);
-                setSelectedChartIdx(null);
-              }}
-              className={`min-h-[44px] cursor-pointer rounded-xl border px-3.5 py-2 font-sans text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
-                active
-                  ? "border-primary bg-primary text-on-primary"
-                  : "border-border bg-surface text-foreground hover:bg-surface-2"
-              }`}
-            >
-              {chip.label}
-            </button>
-          );
-        })}
+            ))}
+          </div>
+        </BentoCard>
       </div>
 
+      {/* Category Filter Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {filterChips.map((chip) => {
+            const active = categoryFilter === chip.id;
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setCategoryFilter(chip.id);
+                  setSelectedChartIdx(null);
+                }}
+                className={`min-h-[44px] cursor-pointer rounded-xl border px-3.5 py-2 font-sans text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
+                  active
+                    ? "border-primary bg-primary text-on-primary"
+                    : "border-border bg-surface text-foreground hover:bg-surface-2"
+                }`}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Progression Chart (only shown when >= 2 same-distance races exist) */}
       {chartSeries.points.length >= 2 ? (
         <BentoCard className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -473,7 +639,7 @@ export function RaceRecapView({
               </h2>
             </div>
             <span className="font-mono text-[11px] text-muted">
-              Atas = finis lebih cepat
+              Posisi lebih tinggi = finis lebih cepat
             </span>
           </div>
 
@@ -542,7 +708,6 @@ export function RaceRecapView({
                       .map((p, idx) => {
                         const x =
                           60 + (idx / Math.max(1, pts.length - 1)) * 272;
-                        // Faster time (smaller sec) sits higher
                         const norm = 1 - (p.officialTimeS - minT) / span;
                         const y = 104 - norm * 84;
                         return `${x.toFixed(1)},${y.toFixed(1)}`;
@@ -580,12 +745,12 @@ export function RaceRecapView({
                   })}
                 </svg>
 
-                <p className="rounded-lg border border-border bg-surface px-2.5 py-1.5 font-mono text-[11px] text-foreground tabular-nums">
+                <p className="rounded-lg border border-border bg-surface px-3 py-2 font-mono text-[11px] text-foreground tabular-nums">
                   <strong>
                     {activePt.raceName ?? `Lomba ${activePt.distanceLabel}`}
                   </strong>{" "}
-                  ({activePt.dateIso}) · {activePt.officialTimeLabel} ·{" "}
-                  {activePt.paceLabel}
+                  ({formatDateMediumId(activePt.dateIso)}) ·{" "}
+                  {activePt.officialTimeLabel} · {activePt.paceLabel}
                 </p>
               </div>
             );
@@ -595,7 +760,7 @@ export function RaceRecapView({
 
       {/* Race Timeline Cards */}
       {filteredReports.length > 0 ? (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {filteredReports.map((report) => {
             const deltaImproved =
               report.deltaVsPreviousSec !== null &&
@@ -605,15 +770,27 @@ export function RaceRecapView({
               report.deltaVsPreviousSec > 2;
             const titleText =
               report.raceName ?? `Lomba ${report.distanceLabel}`;
+            const isSyntheticSnapshot =
+              report.activityId === "snapshot-race-latest";
+
+            const hasSplitOrPredDetails =
+              Boolean(report.predictedRangeLabel) ||
+              Boolean(report.firstHalfPaceLabel && report.secondHalfPaceLabel);
+
             return (
-              <BentoCard key={report.activityId} className="space-y-3.5">
-                <div className="flex flex-wrap items-start justify-between gap-2.5">
-                  <div className="min-w-0 space-y-1.5">
+              <BentoCard
+                key={report.activityId}
+                variant="raised"
+                className="space-y-4"
+              >
+                {/* Card Header + Edit & Remove Actions */}
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1 space-y-2">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <StickerChip variant="volt" size="sm">
                         {report.distanceLabel}
                       </StickerChip>
-                      <span className="inline-flex min-h-[24px] items-center gap-1 rounded-full border border-border bg-surface-2 px-2.5 py-0.5 font-sans text-[10px] font-semibold text-muted">
+                      <span className="inline-flex min-h-[24px] items-center gap-1 rounded-full border border-border bg-surface-2 px-2.5 py-0.5 font-sans text-[11px] font-semibold text-muted">
                         {report.surface === "trail" ? (
                           <Mountain className="h-3 w-3" aria-hidden="true" />
                         ) : (
@@ -636,47 +813,73 @@ export function RaceRecapView({
                         </StickerChip>
                       ) : null}
                     </div>
-                    <h3 className="font-display text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
-                      {titleText}
-                    </h3>
-                    <p className="flex flex-wrap items-center gap-2 font-mono text-xs text-muted tabular-nums">
-                      <span className="inline-flex items-center gap-1">
-                        <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{report.dateIso}</span>
-                      </span>
-                      <span>·</span>
-                      <span>
-                        Sumber:{" "}
-                        {INTEGRATIONS_UI_COPY.providerLabels[report.provider] ??
-                          report.provider}
-                      </span>
-                    </p>
+
+                    <div>
+                      <h3 className="font-display text-lg leading-tight font-extrabold tracking-tight text-foreground sm:text-xl">
+                        {titleText}
+                      </h3>
+                      <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-xs text-muted tabular-nums">
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar
+                            className="h-3.5 w-3.5"
+                            aria-hidden="true"
+                          />
+                          <span>{formatDateMediumId(report.dateIso)}</span>
+                        </span>
+                        <span>·</span>
+                        <span>
+                          Sumber:{" "}
+                          {INTEGRATIONS_UI_COPY.providerLabels[
+                            report.provider
+                          ] ?? report.provider}
+                        </span>
+                      </p>
+                    </div>
                   </div>
 
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={busyActionId === report.activityId}
-                    onClick={() => handleRemoveRace(report)}
-                    aria-label={
-                      report.provider === "manual"
-                        ? `Hapus catatan ${titleText}`
-                        : `Lepas tanda lomba ${titleText}`
-                    }
-                    className="min-h-[44px] gap-1.5 border border-border text-muted hover:text-danger"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span className="text-xs">
-                      {report.provider === "manual" ? "Hapus" : "Lepas Tanda"}
-                    </span>
-                  </Button>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={busyActionId === report.activityId}
+                      onClick={() => openEditSheet(report)}
+                      aria-label={`Edit detail ${titleText}`}
+                      className="min-h-[44px] gap-1.5"
+                    >
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Edit</span>
+                    </Button>
+
+                    {!isSyntheticSnapshot ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={busyActionId === report.activityId}
+                        onClick={() => handleRemoveRace(report)}
+                        aria-label={
+                          report.provider === "manual"
+                            ? `Hapus catatan ${titleText}`
+                            : `Lepas tanda lomba ${titleText}`
+                        }
+                        className="min-h-[44px] gap-1.5 border border-border text-muted hover:text-danger"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span className="text-xs">
+                          {report.provider === "manual"
+                            ? "Hapus"
+                            : "Lepas Tanda"}
+                        </span>
+                      </Button>
+                    ) : null}
+                  </div>
                 </div>
 
-                {/* Comparison Delta Banner */}
+                {/* Comparison Delta Strip */}
                 {report.deltaVsPreviousSec !== null ? (
                   <div
-                    className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${
+                    className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
                       deltaImproved
                         ? "border-zone-easy-strong/30 bg-zone-easy/15 text-foreground"
                         : deltaSlower
@@ -710,9 +913,9 @@ export function RaceRecapView({
                   </div>
                 ) : null}
 
-                {/* Core Race Telemetry Tiles */}
-                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                  <div className="rounded-xl border border-border bg-surface-2 p-3">
+                {/* Unified 4-Metric Telemetry Strip */}
+                <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-4">
+                  <div className="bg-surface-2 p-3">
                     <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
                       <Timer
                         className="h-3 w-3 text-primary"
@@ -720,11 +923,11 @@ export function RaceRecapView({
                       />
                       <span>Waktu Resmi</span>
                     </span>
-                    <p className="mt-1 font-mono text-base font-extrabold text-foreground tabular-nums">
+                    <p className="mt-1 font-display text-lg font-extrabold text-foreground tabular-nums">
                       {report.officialTimeLabel}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-border bg-surface-2 p-3">
+                  <div className="bg-surface-2 p-3">
                     <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
                       <Gauge
                         className="h-3 w-3 text-primary"
@@ -732,11 +935,11 @@ export function RaceRecapView({
                       />
                       <span>Pace Rata-rata</span>
                     </span>
-                    <p className="mt-1 font-mono text-base font-extrabold text-foreground tabular-nums">
+                    <p className="mt-1 font-display text-lg font-extrabold text-foreground tabular-nums">
                       {report.paceLabel}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-border bg-surface-2 p-3">
+                  <div className="bg-surface-2 p-3">
                     <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
                       <HeartPulse
                         className="h-3 w-3 text-secondary"
@@ -744,11 +947,11 @@ export function RaceRecapView({
                       />
                       <span>Detak Jantung</span>
                     </span>
-                    <p className="mt-1 font-mono text-base font-extrabold text-foreground tabular-nums">
-                      {report.avgHr ? `${report.avgHr} /menit` : "—"}
+                    <p className="mt-1 font-display text-lg font-extrabold text-foreground tabular-nums">
+                      {report.avgHr ? `${report.avgHr} denyut/menit` : "—"}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-border bg-surface-2 p-3">
+                  <div className="bg-surface-2 p-3">
                     <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
                       <Mountain
                         className="h-3 w-3 text-muted"
@@ -756,7 +959,7 @@ export function RaceRecapView({
                       />
                       <span>Total Tanjakan</span>
                     </span>
-                    <p className="mt-1 font-mono text-base font-extrabold text-foreground tabular-nums">
+                    <p className="mt-1 font-display text-lg font-extrabold text-foreground tabular-nums">
                       {report.elevationM
                         ? `${report.elevationM} meter`
                         : "Datar"}
@@ -764,33 +967,43 @@ export function RaceRecapView({
                   </div>
                 </div>
 
-                {/* Split & Prediction Comparison */}
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <div className="rounded-xl border border-border bg-surface-2 p-3 text-xs">
-                    <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
-                      Waktu Resmi vs Prediksi Sebelum Lomba
-                    </p>
-                    <p className="mt-1 font-mono text-sm font-bold text-foreground tabular-nums">
-                      {report.officialTimeLabel}
-                      {report.predictedRangeLabel
-                        ? ` (prediksi ${report.predictedRangeLabel})`
-                        : ""}
-                    </p>
+                {/* Prediction & Split Comparison (only when data exists) */}
+                {hasSplitOrPredDetails ? (
+                  <div
+                    className={`grid grid-cols-1 gap-2.5 ${
+                      report.predictedRangeLabel && report.firstHalfPaceLabel
+                        ? "sm:grid-cols-2"
+                        : ""
+                    }`}
+                  >
+                    {report.predictedRangeLabel ? (
+                      <div className="rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 text-xs">
+                        <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                          Waktu Resmi vs Prediksi Pra-Lomba
+                        </p>
+                        <p className="mt-1 font-mono text-sm font-bold text-foreground tabular-nums">
+                          {report.officialTimeLabel} · prediksi{" "}
+                          {report.predictedRangeLabel}
+                        </p>
+                      </div>
+                    ) : null}
+
+                    {report.firstHalfPaceLabel && report.secondHalfPaceLabel ? (
+                      <div className="rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 text-xs">
+                        <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                          Paruh Pertama vs Paruh Kedua
+                        </p>
+                        <p className="mt-1 font-mono text-sm font-bold text-foreground tabular-nums">
+                          {report.firstHalfPaceLabel} →{" "}
+                          {report.secondHalfPaceLabel}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-muted">
+                          {report.splitSummaryLabel}
+                        </p>
+                      </div>
+                    ) : null}
                   </div>
-                  <div className="rounded-xl border border-border bg-surface-2 p-3 text-xs">
-                    <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
-                      Paruh Pertama vs Paruh Kedua
-                    </p>
-                    <p className="mt-1 font-mono text-sm font-bold text-foreground tabular-nums">
-                      {report.firstHalfPaceLabel && report.secondHalfPaceLabel
-                        ? `${report.firstHalfPaceLabel} → ${report.secondHalfPaceLabel}`
-                        : "Data per-titik belum tersedia"}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-muted">
-                      {report.splitSummaryLabel}
-                    </p>
-                  </div>
-                </div>
+                ) : null}
 
                 {report.fiveKmSplits.length > 0 ? (
                   <div className="space-y-1.5">
@@ -811,12 +1024,13 @@ export function RaceRecapView({
                 ) : null}
 
                 {report.notes ? (
-                  <p className="rounded-xl border border-border bg-surface-2 p-3 text-xs leading-relaxed text-foreground">
-                    Catatan lomba: {report.notes}
-                  </p>
+                  <div className="rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 text-xs leading-relaxed text-foreground">
+                    <span className="font-semibold">Catatan: </span>
+                    <span>{report.notes}</span>
+                  </div>
                 ) : null}
 
-                <p className="text-xs leading-relaxed text-muted">
+                <p className="border-l-2 border-primary/50 pl-3 text-xs leading-relaxed text-muted">
                   {report.nextBlockNote}
                 </p>
               </BentoCard>
@@ -824,7 +1038,7 @@ export function RaceRecapView({
           })}
         </div>
       ) : (
-        <BentoCard className="space-y-3 text-center">
+        <BentoCard className="space-y-3 py-8 text-center">
           <p className="font-display text-base font-bold text-foreground">
             {raceReports.length === 0
               ? "Belum Ada Lomba di Rekap Lomba"
@@ -840,7 +1054,7 @@ export function RaceRecapView({
               type="button"
               variant="primary"
               size="sm"
-              onClick={() => setAddOpen(true)}
+              onClick={openAddSheet}
               className="min-h-[44px] gap-1.5"
             >
               <PlusCircle className="h-4 w-4" aria-hidden="true" />
@@ -862,7 +1076,7 @@ export function RaceRecapView({
         </BentoCard>
       )}
 
-      {/* Back to Progress overview shortcut */}
+      {/* Shortcut back to Progress Overview */}
       <div className="flex justify-end">
         <Button
           type="button"
@@ -876,12 +1090,30 @@ export function RaceRecapView({
         </Button>
       </div>
 
-      {/* Sheet 1: Manual Race Entry */}
-      <Sheet open={addOpen} onOpenChange={setAddOpen} title="Catat Lomba Baru">
-        <form onSubmit={handleSaveManualRace} className="space-y-4 font-sans">
-          <h3 className="font-display text-lg font-bold text-foreground">
-            Catat Hasil Lomba
-          </h3>
+      {/* Sheet 1: Unified Add / Edit Race Form */}
+      <Sheet
+        open={raceSheetOpen}
+        onOpenChange={(open) => {
+          setRaceSheetOpen(open);
+          if (!open) setEditingRace(null);
+        }}
+        title={editingRace ? "Edit Detail Lomba" : "Catat Lomba Baru"}
+      >
+        <form onSubmit={handleSubmitRaceSheet} className="space-y-4 font-sans">
+          <div className="space-y-1">
+            <h3 className="font-display text-lg font-bold text-foreground">
+              {editingRace ? "Edit Detail Lomba" : "Catat Hasil Lomba"}
+            </h3>
+            {isWatchLocked && editingRace ? (
+              <p className="rounded-xl border border-border bg-surface-2 p-3 text-xs leading-relaxed text-muted">
+                Jarak ({editingRace.distanceLabel}), tanggal (
+                {formatDateMediumId(editingRace.dateIso)}), dan waktu finis (
+                {editingRace.officialTimeLabel}) mengikuti rekaman asli jam
+                tangan. Kamu bebas memperbarui nama event, medan (Road/Trail),
+                dan catatan lomba di bawah.
+              </p>
+            ) : null}
+          </div>
 
           {/* Surface Selector */}
           <div className="grid grid-cols-2 gap-2">
@@ -956,99 +1188,105 @@ export function RaceRecapView({
             />
           </div>
 
-          <div className="space-y-2">
-            <span className="block text-xs font-semibold text-foreground">
-              Jarak Lomba
-            </span>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-              {(
-                [
-                  { id: "5k", label: "5K", secs: 1_800 },
-                  { id: "10k", label: "10K", secs: 3_600 },
-                  { id: "21k", label: "Half Marathon", secs: 8_100 },
-                  { id: "42k", label: "Marathon", secs: 17_100 },
-                  { id: "custom", label: "Custom", secs: 5_400 },
-                ] as const
-              ).map((d) => (
-                <button
-                  key={d.id}
-                  type="button"
-                  aria-pressed={distancePreset === d.id}
-                  onClick={() => {
-                    setDistancePreset(d.id);
-                    setRaceSeconds(d.secs);
-                  }}
-                  className={`min-h-[44px] cursor-pointer rounded-xl border px-2.5 py-2 text-xs font-semibold transition-colors ${
-                    distancePreset === d.id
-                      ? "border-primary bg-primary text-on-primary"
-                      : "border-border bg-surface-2 text-foreground hover:bg-surface-3"
-                  }`}
-                >
-                  {d.label}
-                </button>
-              ))}
-            </div>
-            {distancePreset === "custom" ? (
-              <div className="pt-1">
-                <label
-                  htmlFor="recap-custom-km"
-                  className="mb-1 block text-xs font-semibold text-muted"
-                >
-                  Jarak pilihan (kilometer)
-                </label>
-                <input
-                  id="recap-custom-km"
-                  type="number"
-                  min={3}
-                  max={200}
-                  step={0.1}
-                  value={customKm}
-                  onChange={(e) => setCustomKm(Number(e.target.value))}
-                  className="min-h-[44px] w-full [appearance:textfield] rounded-xl border border-border bg-surface-2 px-3 py-2 font-mono text-sm font-bold text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          {!isWatchLocked ? (
+            <>
+              <div className="space-y-2">
+                <span className="block text-xs font-semibold text-foreground">
+                  Jarak Lomba
+                </span>
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                  {(
+                    [
+                      { id: "5k", label: "5K", secs: 1_800 },
+                      { id: "10k", label: "10K", secs: 3_600 },
+                      { id: "21k", label: "Half Marathon", secs: 8_100 },
+                      { id: "42k", label: "Marathon", secs: 17_100 },
+                      { id: "custom", label: "Custom", secs: 5_400 },
+                    ] as const
+                  ).map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      aria-pressed={distancePreset === d.id}
+                      onClick={() => {
+                        setDistancePreset(d.id);
+                        if (!editingRace) {
+                          setRaceSeconds(d.secs);
+                        }
+                      }}
+                      className={`min-h-[44px] cursor-pointer rounded-xl border px-2.5 py-2 text-xs font-semibold transition-colors ${
+                        distancePreset === d.id
+                          ? "border-primary bg-primary text-on-primary"
+                          : "border-border bg-surface-2 text-foreground hover:bg-surface-3"
+                      }`}
+                    >
+                      {d.label}
+                    </button>
+                  ))}
+                </div>
+                {distancePreset === "custom" ? (
+                  <div className="pt-1">
+                    <label
+                      htmlFor="recap-custom-km"
+                      className="mb-1 block text-xs font-semibold text-muted"
+                    >
+                      Jarak pilihan (kilometer)
+                    </label>
+                    <input
+                      id="recap-custom-km"
+                      type="number"
+                      min={3}
+                      max={200}
+                      step={0.1}
+                      value={customKm}
+                      onChange={(e) => setCustomKm(Number(e.target.value))}
+                      className="min-h-[44px] w-full [appearance:textfield] rounded-xl border border-border bg-surface-2 px-3 py-2 font-mono text-sm font-bold text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    />
+                  </div>
+                ) : null}
+              </div>
+
+              <DatePicker
+                id="recap-race-date"
+                label="Tanggal Lomba"
+                maxDate={todayIso}
+                value={raceDate}
+                onChange={setRaceDate}
+              />
+
+              <div className="space-y-1.5">
+                <span className="block text-xs font-semibold text-foreground">
+                  Waktu Finis Resmi
+                </span>
+                <DurationInputs
+                  idPrefix="recap-race-time"
+                  totalSeconds={raceSeconds}
+                  onChange={(secs) => setRaceSeconds(Math.max(360, secs))}
+                  labels={{ hours: "Jam", minutes: "Menit", seconds: "Detik" }}
                 />
               </div>
-            ) : null}
-          </div>
 
-          <DatePicker
-            id="recap-race-date"
-            label="Tanggal Lomba"
-            maxDate={todayIso}
-            value={raceDate}
-            onChange={setRaceDate}
-          />
-
-          <div className="space-y-1.5">
-            <span className="block text-xs font-semibold text-foreground">
-              Waktu Finis Resmi
-            </span>
-            <DurationInputs
-              idPrefix="recap-race-time"
-              totalSeconds={raceSeconds}
-              onChange={(secs) => setRaceSeconds(Math.max(360, secs))}
-              labels={{ hours: "Jam", minutes: "Menit", seconds: "Detik" }}
-            />
-          </div>
-
-          {surface === "trail" ? (
-            <div className="space-y-1.5">
-              <label
-                htmlFor="recap-elev-gain"
-                className="block text-xs font-semibold text-foreground"
-              >
-                Perkiraan Total Tanjakan (meter, opsional)
-              </label>
-              <input
-                id="recap-elev-gain"
-                type="number"
-                min={0}
-                max={15000}
-                step={50}
-                value={elevationGainM}
-                onChange={(e) => setElevationGainM(Number(e.target.value))}
-                className="min-h-[44px] w-full [appearance:textfield] rounded-xl border border-border bg-surface-2 px-3 py-2 font-mono text-sm font-bold text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-              />
-            </div>
+              {surface === "trail" ? (
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="recap-elev-gain"
+                    className="block text-xs font-semibold text-foreground"
+                  >
+                    Perkiraan Total Tanjakan (meter, opsional)
+                  </label>
+                  <input
+                    id="recap-elev-gain"
+                    type="number"
+                    min={0}
+                    max={15000}
+                    step={50}
+                    value={elevationGainM}
+                    onChange={(e) => setElevationGainM(Number(e.target.value))}
+                    className="min-h-[44px] w-full [appearance:textfield] rounded-xl border border-border bg-surface-2 px-3 py-2 font-mono text-sm font-bold text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  />
+                </div>
+              ) : null}
+            </>
           ) : null}
 
           <div className="space-y-1.5">
@@ -1074,7 +1312,10 @@ export function RaceRecapView({
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => setAddOpen(false)}
+              onClick={() => {
+                setRaceSheetOpen(false);
+                setEditingRace(null);
+              }}
               className="min-h-[44px]"
             >
               Batal
@@ -1082,10 +1323,14 @@ export function RaceRecapView({
             <Button
               type="submit"
               variant="primary"
-              disabled={savingAdd}
+              disabled={savingRace}
               className="min-h-[44px]"
             >
-              {savingAdd ? "Menyimpan..." : "Simpan ke Rekap Lomba"}
+              {savingRace
+                ? "Menyimpan..."
+                : editingRace
+                  ? "Simpan Perubahan"
+                  : "Simpan ke Rekap Lomba"}
             </Button>
           </div>
         </form>
@@ -1191,7 +1436,7 @@ export function RaceRecapView({
                     </span>
                   </div>
                   <p className="font-mono text-[11px] text-muted tabular-nums">
-                    {cand.dateIso} ·{" "}
+                    {formatDateMediumId(cand.dateIso)} ·{" "}
                     {cand.distanceKm.toFixed(1).replace(".", ",")} km
                     {cand.avgHr ? ` · ${cand.avgHr} denyut/menit` : ""}
                   </p>

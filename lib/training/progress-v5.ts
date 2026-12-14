@@ -394,6 +394,7 @@ export interface RaceReportSummary {
   raceName: string | null;
   surface: RaceSurface;
   dateIso: string;
+  distanceM: number;
   distanceKm: number;
   distanceLabel: string;
   officialTimeS: number;
@@ -593,6 +594,7 @@ export function buildRaceReports(options: {
       raceName: act.raceName ?? null,
       surface: effectiveSurface,
       dateIso: actDateIso,
+      distanceM: act.distanceM,
       distanceKm: Math.round((act.distanceM / 1000) * 10) / 10,
       distanceLabel,
       officialTimeS: act.movingTimeS,
