@@ -11,6 +11,7 @@ import type {
 } from "@/types/training";
 import {
   addDaysIso,
+  computeTrainingBlockEndDate,
   diffDaysIso,
   getDayOfWeekIso,
   getMondayOfWeekIso,
@@ -2125,7 +2126,8 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
   }
 
   const endDate =
-    input.goal.raceDate ?? addDaysIso(planMondayStart, totalWeeks * 7 - 1);
+    input.goal.raceDate ??
+    computeTrainingBlockEndDate(input.startDate, totalWeeks);
 
   const rawPlan: GeneratedPlan = {
     generatorVersion: GENERATOR_VERSION,

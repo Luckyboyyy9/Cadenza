@@ -17,6 +17,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { ONBOARDING_COPY } from "@/lib/i18n/onboarding";
+import { computeTrainingBlockEndDate } from "@/lib/training/date";
 import {
   findIndonesianEventById,
   findIndonesianEventByName,
@@ -780,23 +781,53 @@ export function StepGoal({
               <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {BLOCK_WEEK_OPTIONS.map((weeks) => {
                   const active = data.blockWeeks === weeks;
+                  const blockEndIso = computeTrainingBlockEndDate(
+                    todayIso,
+                    weeks,
+                  );
+                  const blockEndShort = new Intl.DateTimeFormat("id-ID", {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                    timeZone: "UTC",
+                  }).format(new Date(`${blockEndIso}T00:00:00Z`));
                   return (
                     <button
                       key={weeks}
                       type="button"
                       aria-pressed={active}
                       onClick={() => onChange({ blockWeeks: weeks })}
-                      className={`min-h-[48px] cursor-pointer rounded-xl border px-3 font-sans text-xs font-bold tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none sm:text-sm ${
+                      className={`flex min-h-[58px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border px-3 py-2 font-sans transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
                         active
                           ? "border-primary bg-primary text-on-primary"
                           : "border-border bg-surface-2 text-foreground hover:bg-surface-3"
                       }`}
                     >
-                      {weeks} minggu
+                      <span className="text-xs font-bold tabular-nums sm:text-sm">
+                        {weeks} minggu
+                      </span>
+                      <span
+                        className={`text-[11px] font-medium tabular-nums ${
+                          active ? "text-on-primary/85" : "text-muted"
+                        }`}
+                      >
+                        s.d. {blockEndShort}
+                      </span>
                     </button>
                   );
                 })}
               </div>
+              <p className="mt-2.5 text-xs text-muted tabular-nums">
+                Latihan berjalan sampai{" "}
+                <strong className="text-foreground">
+                  {formatOfficialRaceDateId(
+                    computeTrainingBlockEndDate(todayIso, data.blockWeeks),
+                  )}
+                </strong>{" "}
+                ({data.blockWeeks} minggu Senin–Minggu). Jika nanti punya event
+                di tengah jalan, kamu bisa langsung menyesuaikan di halaman
+                Jadwal.
+              </p>
             </div>
           )}
         </section>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { summarizeIntervalsWellness } from "@/lib/integrations/intervals/client";
+import { computeTrainingBlockEndDate } from "@/lib/training/date";
 import {
   adaptPlan,
   classifyRunnerLevel,
@@ -376,6 +377,22 @@ describe("v0.8 Performance Methodology Upgrades", () => {
     for (const s of trailQuality) {
       expect(s.targetPaceLowS).toBeNull();
       expect(s.targetPaceHighS).toBeNull();
+    }
+  });
+
+  it("computeTrainingBlockEndDate matches generatePlan block end dates exactly for 8, 10, 12, and 16 weeks", () => {
+    for (const weeks of [8, 10, 12, 16] as const) {
+      const startIso = "2026-12-14";
+      const expectedEnd = computeTrainingBlockEndDate(startIso, weeks);
+      const plan = generatePlan(
+        createRoadHmInput({
+          startDate: startIso,
+          goal: { distanceM: 10_000, surface: "road" },
+          blockWeeks: weeks,
+        }),
+      );
+      expect(plan.endDate).toBe(expectedEnd);
+      expect(plan.weeks).toHaveLength(weeks);
     }
   });
 });

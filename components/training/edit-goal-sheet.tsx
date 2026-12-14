@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/custom-dropdown";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Sheet } from "@/components/ui/sheet";
-import { addDaysIso } from "@/lib/training/date";
+import { addDaysIso, computeTrainingBlockEndDate } from "@/lib/training/date";
 import {
   findIndonesianEventById,
   findIndonesianEventByName,
@@ -43,6 +43,7 @@ export interface EditGoalSheetMeta {
   eventName: string | null;
   elevationGainM: number | null;
   maxAltitudeM: number | null;
+  planStartDate?: string | null;
   totalWeeks: number;
   secondaryRaceCount: number;
 }
@@ -52,6 +53,7 @@ interface EditGoalSheetProps {
   onOpenChange: (open: boolean) => void;
   todayIso: string;
   goalMeta: EditGoalSheetMeta;
+  initialRaceMode?: boolean;
 }
 
 const DISTANCE_PRESETS = [
@@ -106,6 +108,7 @@ export function EditGoalSheet({
   onOpenChange,
   todayIso,
   goalMeta,
+  initialRaceMode = false,
 }: EditGoalSheetProps) {
   const [saving, setSaving] = React.useState(false);
 
@@ -119,10 +122,11 @@ export function EditGoalSheet({
     >
       {open ? (
         <EditGoalSheetForm
-          key={`${goalMeta.distanceM}-${goalMeta.raceDate ?? "block"}-${goalMeta.surface}-${goalMeta.eventName ?? ""}`}
+          key={`${goalMeta.distanceM}-${goalMeta.raceDate ?? "block"}-${goalMeta.surface}-${goalMeta.eventName ?? ""}-${initialRaceMode ? "race" : "keep"}`}
           onClose={() => onOpenChange(false)}
           todayIso={todayIso}
           goalMeta={goalMeta}
+          initialRaceMode={initialRaceMode}
           saving={saving}
           setSaving={setSaving}
         />
@@ -135,12 +139,14 @@ function EditGoalSheetForm({
   onClose,
   todayIso,
   goalMeta,
+  initialRaceMode,
   saving,
   setSaving,
 }: {
   onClose: () => void;
   todayIso: string;
   goalMeta: EditGoalSheetMeta;
+  initialRaceMode: boolean;
   saving: boolean;
   setSaving: (v: boolean) => void;
 }) {
@@ -169,7 +175,7 @@ function EditGoalSheetForm({
     Math.round((goalMeta.distanceM / 1000) * 10) / 10,
   );
   const [hasRaceDate, setHasRaceDate] = React.useState<boolean>(
-    Boolean(goalMeta.raceDate),
+    initialRaceMode || Boolean(goalMeta.raceDate),
   );
   const [raceDate, setRaceDate] = React.useState<string>(
     goalMeta.raceDate && goalMeta.raceDate >= minRaceDateIso
@@ -286,8 +292,8 @@ function EditGoalSheetForm({
       matchingDist?.distanceM,
       minRaceDateIso,
     );
+    setHasRaceDate(true);
     if (resolved.raceDate) {
-      setHasRaceDate(true);
       setRaceDate(resolved.raceDate);
     }
   };
@@ -619,23 +625,49 @@ function EditGoalSheetForm({
             <span className="mb-2 block text-xs font-semibold text-foreground">
               Durasi blok latihan
             </span>
-            <div className="grid grid-cols-4 gap-2">
-              {BLOCK_WEEK_OPTIONS.map((w) => (
-                <button
-                  key={w}
-                  type="button"
-                  aria-pressed={blockWeeks === w}
-                  onClick={() => setBlockWeeks(w)}
-                  className={`min-h-[44px] cursor-pointer rounded-xl border text-xs font-bold tabular-nums transition-colors ${
-                    blockWeeks === w
-                      ? "border-primary bg-primary text-on-primary"
-                      : "border-border bg-surface text-foreground hover:bg-surface-3"
-                  }`}
-                >
-                  {w} mgg
-                </button>
-              ))}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {BLOCK_WEEK_OPTIONS.map((w) => {
+                const blockAnchor = goalMeta.planStartDate || todayIso;
+                const endIso = computeTrainingBlockEndDate(blockAnchor, w);
+                const active = blockWeeks === w;
+                return (
+                  <button
+                    key={w}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setBlockWeeks(w)}
+                    className={`flex min-h-[54px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border px-2 py-1.5 transition-colors ${
+                      active
+                        ? "border-primary bg-primary text-on-primary"
+                        : "border-border bg-surface text-foreground hover:bg-surface-3"
+                    }`}
+                  >
+                    <span className="text-xs font-bold tabular-nums">
+                      {w} minggu
+                    </span>
+                    <span
+                      className={`text-[10px] font-medium tabular-nums ${
+                        active ? "text-on-primary/85" : "text-muted"
+                      }`}
+                    >
+                      s.d. {formatDateId(endIso)}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
+            <p className="mt-2 text-[11px] text-muted tabular-nums">
+              Program berjalan hingga Minggu,{" "}
+              <strong className="text-foreground">
+                {formatDateId(
+                  computeTrainingBlockEndDate(
+                    goalMeta.planStartDate || todayIso,
+                    blockWeeks,
+                  ),
+                )}
+              </strong>
+              .
+            </p>
             {goalMeta.secondaryRaceCount > 0 ? (
               <p className="mt-2 text-[11px] text-warning">
                 Beralih ke mode Blok Latihan tanpa tanggal lomba akan menghapus{" "}

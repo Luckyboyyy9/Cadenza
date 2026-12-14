@@ -129,6 +129,8 @@ export function PlanCalendar({
   const [viewMode, setViewMode] = React.useState<"week" | "month">("week");
   const [weekFilter, setWeekFilter] = React.useState<WeekFilterKey>("all");
   const [editGoalSheetOpen, setEditGoalSheetOpen] = React.useState(false);
+  const [editGoalForceRaceMode, setEditGoalForceRaceMode] =
+    React.useState(false);
   const [raceSheetOpen, setRaceSheetOpen] = React.useState(false);
   const [secEventPick, setSecEventPick] = React.useState("__custom__");
   const [secName, setSecName] = React.useState("");
@@ -570,13 +572,23 @@ export function PlanCalendar({
               <span className="text-xs font-semibold text-muted tabular-nums">
                 {copy.raceCountdown(raceDaysRemaining)}
               </span>
+            ) : goalMeta ? (
+              <span className="text-xs font-semibold text-muted tabular-nums">
+                Blok {goalMeta.totalWeeks ?? weeks.length} minggu · s.d.{" "}
+                {formatIsoDateShortId(goalMeta.planEndDate)}
+              </span>
             ) : null}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {goalMeta ? (
               <>
-                <ToolbarButton onClick={() => setEditGoalSheetOpen(true)}>
+                <ToolbarButton
+                  onClick={() => {
+                    setEditGoalForceRaceMode(false);
+                    setEditGoalSheetOpen(true);
+                  }}
+                >
                   <Pencil
                     className="h-3.5 w-3.5 text-primary"
                     aria-hidden="true"
@@ -629,6 +641,28 @@ export function PlanCalendar({
             />
           </div>
         </div>
+
+        {!raceDate && goalMeta ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/5 px-3.5 py-2.5 text-xs">
+            <p className="text-foreground">
+              Sedang di mode <strong>Blok Latihan</strong> (s.d.{" "}
+              <span className="font-semibold tabular-nums">
+                {formatIsoDateShortId(goalMeta.planEndDate)}
+              </span>
+              ). Baru mendaftar event lomba di tengah jalan?
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setEditGoalForceRaceMode(true);
+                setEditGoalSheetOpen(true);
+              }}
+              className="min-h-[36px] shrink-0 cursor-pointer rounded-lg border border-primary bg-primary px-3 py-1.5 font-semibold text-on-primary transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+            >
+              Tambahkan Event &amp; Sesuaikan Jadwal
+            </button>
+          </div>
+        ) : null}
 
         {viewMode === "week" && activeWeek ? (
           <div className="space-y-4 border-t border-border pt-3.5">
@@ -982,6 +1016,7 @@ export function PlanCalendar({
                 variant="secondary"
                 onClick={() => {
                   setRaceSheetOpen(false);
+                  setEditGoalForceRaceMode(!raceDate);
                   setEditGoalSheetOpen(true);
                 }}
                 className="min-h-[40px] px-3 text-xs"
@@ -1316,6 +1351,7 @@ export function PlanCalendar({
           open={editGoalSheetOpen}
           onOpenChange={setEditGoalSheetOpen}
           todayIso={todayIso}
+          initialRaceMode={editGoalForceRaceMode}
           goalMeta={{
             distanceM: goalMeta.distanceM ?? 10_000,
             raceDate,
@@ -1324,6 +1360,7 @@ export function PlanCalendar({
             eventName: goalMeta.eventName,
             elevationGainM: goalMeta.elevationGainM,
             maxAltitudeM: goalMeta.maxAltitudeM ?? null,
+            planStartDate: goalMeta.planStartDate,
             totalWeeks: goalMeta.totalWeeks ?? weeks.length,
             secondaryRaceCount: goalMeta.secondaryRaces.length,
           }}

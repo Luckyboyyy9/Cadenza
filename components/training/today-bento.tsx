@@ -478,6 +478,13 @@ export function TodayBento({
               <StickerChip variant="volt">
                 H-{dashboard.raceDaysRemaining} lomba
               </StickerChip>
+            ) : !raceDate ? (
+              <Link
+                href="/plan"
+                className="text-xs font-semibold text-primary hover:underline"
+              >
+                Punya event lomba? Atur di Jadwal →
+              </Link>
             ) : null}
           </div>
           <WeekStrip days={dashboard.weekStrip} />

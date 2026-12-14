@@ -56,6 +56,19 @@ export function getMondayOfWeekIso(isoDate: string): string {
   return addDaysIso(isoDate, offsetToMonday);
 }
 
+/**
+ * Computes the exact Sunday end date (YYYY-MM-DD) for a Monday–Sunday training
+ * block of `blockWeeks` weeks starting on `startIso`.
+ */
+export function computeTrainingBlockEndDate(
+  startIso: string,
+  blockWeeks: number,
+): string {
+  const planMondayStart = getMondayOfWeekIso(startIso);
+  const clampedWeeks = Math.min(24, Math.max(4, Math.round(blockWeeks)));
+  return addDaysIso(planMondayStart, clampedWeeks * 7 - 1);
+}
+
 /** Formats an ISO timestamp string into YYYY-MM-DD in the given IANA timezone. */
 export function formatTimestampDateInTimezone(
   timestampIso: string,
