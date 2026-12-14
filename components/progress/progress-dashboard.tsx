@@ -185,9 +185,9 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
             </p>
           </div>
 
-          <div className="flex shrink-0 items-center justify-between gap-5 sm:flex-col sm:items-end sm:gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-4 sm:shrink-0 sm:flex-col sm:items-end sm:gap-3">
             <div className="flex items-center gap-3.5">
-              <div className="text-right">
+              <div className="sm:text-right">
                 <p className="text-xs font-medium text-muted">
                   {progress.hasActivePlan ? "Kepatuhan jadwal" : "Minggu aktif"}
                 </p>

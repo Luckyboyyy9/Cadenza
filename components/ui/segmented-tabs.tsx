@@ -54,8 +54,10 @@ export function SegmentedTabs<T extends string>({
               role="tab"
               aria-selected={active}
               onClick={() => onChange(opt.value)}
-              className={`relative flex h-[34px] cursor-pointer items-center justify-center rounded-lg px-3 font-sans text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
-                active ? "text-on-accent" : "text-muted hover:text-foreground"
+              className={`relative flex h-[34px] cursor-pointer items-center justify-center rounded-lg px-3 font-sans text-xs transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
+                active
+                  ? "font-bold text-accent"
+                  : "font-semibold text-muted hover:text-foreground"
               }`}
             >
               {active ? (
@@ -63,7 +65,7 @@ export function SegmentedTabs<T extends string>({
                   layoutId={`${layoutGroupId}-pill`}
                   aria-hidden="true"
                   transition={transition}
-                  className="absolute inset-0 rounded-lg bg-accent shadow-sm"
+                  className="absolute inset-0 rounded-lg bg-surface shadow-xs ring-1 ring-accent/40"
                 />
               ) : null}
               <span className="relative z-10">{opt.label}</span>

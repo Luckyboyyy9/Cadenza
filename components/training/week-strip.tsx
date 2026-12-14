@@ -15,7 +15,7 @@ interface WeekStripProps {
 export function WeekStrip({ days }: WeekStripProps) {
   return (
     <ul
-      className="grid grid-cols-7 gap-1.5"
+      className="grid grid-cols-7 gap-0.5 sm:gap-1.5"
       aria-label="Ringkasan jadwal 7 hari"
     >
       {days.map((day) => {
@@ -59,7 +59,7 @@ export function WeekStrip({ days }: WeekStripProps) {
               {dayName}
             </span>
             <span
-              className={`flex h-9 w-9 items-center justify-center rounded-full border text-xs font-bold tabular-nums transition-transform ${circleClasses}`}
+              className={`flex h-8 w-8 items-center justify-center rounded-full border text-xs font-bold tabular-nums transition-transform sm:h-9 sm:w-9 ${circleClasses}`}
             >
               {day.status === "completed" ? (
                 <Check
@@ -76,7 +76,7 @@ export function WeekStrip({ days }: WeekStripProps) {
               )}
             </span>
             <span
-              className={`max-w-full truncate px-0.5 text-[9px] font-semibold sm:text-[10px] ${
+              className={`max-w-full text-center text-[8.5px] leading-tight font-semibold tracking-tighter sm:px-0.5 sm:text-[10px] sm:tracking-normal ${
                 day.isToday
                   ? "text-accent"
                   : day.status === "completed"
