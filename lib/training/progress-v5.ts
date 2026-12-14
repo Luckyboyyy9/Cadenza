@@ -669,14 +669,106 @@ export function buildRaceRecapStats(
   };
 }
 
+/**
+ * Matches a manually logged race (date + distance) against synced smartwatch activities
+ * on the same local calendar date to recover objective heart rate, elevation, and splits.
+ */
+export function findMatchingWatchActivityForRace(options: {
+  targetDateIso: string;
+  targetDistanceM: number;
+  candidates: RaceActivityWithRaw[];
+  timezone?: string;
+}): RaceActivityWithRaw | null {
+  const tz = options.timezone ?? "Asia/Jakarta";
+  const maxDistanceDeltaM = Math.max(1_500, options.targetDistanceM * 0.25);
+
+  let best: RaceActivityWithRaw | null = null;
+  let bestDelta = Number.POSITIVE_INFINITY;
+
+  for (const act of options.candidates) {
+    if (act.provider === "manual") continue;
+    if (act.distanceM < 2_500 || act.movingTimeS < 300) continue;
+
+    const actLocalDate = formatTimestampDateInTimezone(act.startedAt, tz);
+    if (actLocalDate !== options.targetDateIso) continue;
+
+    const delta = Math.abs(act.distanceM - options.targetDistanceM);
+    if (delta <= maxDistanceDeltaM && delta < bestDelta) {
+      best = act;
+      bestDelta = delta;
+    }
+  }
+
+  return best;
+}
+
+/**
+ * Enriches manually entered race rows with synced smartwatch heart rate, elevation gain,
+ * aerobic decoupling, and split telemetry from the corresponding watch recording.
+ */
+export function enrichManualRaceEntriesWithWatchTelemetry(
+  activities: RaceActivityWithRaw[],
+  timezone = "Asia/Jakarta",
+): RaceActivityWithRaw[] {
+  const watchPool = activities.filter((a) => a.provider !== "manual");
+  if (watchPool.length === 0) return activities;
+
+  return activities.map((act) => {
+    if (act.provider !== "manual" || !act.isRaceFlag) return act;
+    const needsEnrichment =
+      act.avgHr === null || act.elevationM === null || !act.telemetrySummary;
+    if (!needsEnrichment) return act;
+
+    const targetDateIso = formatTimestampDateInTimezone(
+      act.startedAt,
+      timezone,
+    );
+    const match = findMatchingWatchActivityForRace({
+      targetDateIso,
+      targetDistanceM: act.distanceM,
+      candidates: watchPool,
+      timezone,
+    });
+    if (!match) return act;
+
+    return {
+      ...act,
+      avgHr: act.avgHr ?? match.avgHr,
+      elevationM: act.elevationM ?? match.elevationM,
+      aerobicDecouplingPct:
+        act.aerobicDecouplingPct ?? match.aerobicDecouplingPct,
+      telemetrySummary: act.telemetrySummary ?? match.telemetrySummary,
+    };
+  });
+}
+
 export function listWatchRaceCandidates(
   activities: RaceActivityWithRaw[],
   sessions: DbSessionRow[],
+  timezone = "Asia/Jakarta",
 ): WatchRaceCandidate[] {
   const sessionMap = new Map(sessions.map((s) => [s.id, s]));
+  const pairedWatchIds = new Set<string>();
+  for (const act of activities) {
+    if (act.provider === "manual" && act.isRaceFlag) {
+      const targetDateIso = formatTimestampDateInTimezone(
+        act.startedAt,
+        timezone,
+      );
+      const match = findMatchingWatchActivityForRace({
+        targetDateIso,
+        targetDistanceM: act.distanceM,
+        candidates: activities,
+        timezone,
+      });
+      if (match) pairedWatchIds.add(match.id);
+    }
+  }
+
   return [...activities]
     .filter((act) => {
       if (act.provider === "manual") return false;
+      if (pairedWatchIds.has(act.id)) return false;
       if (act.distanceM < 3_000 || act.movingTimeS < 300) return false;
       const matched = act.matchedSessionId
         ? sessionMap.get(act.matchedSessionId)
@@ -691,7 +783,7 @@ export function listWatchRaceCandidates(
       const paceSec = Math.round(act.movingTimeS / (act.distanceM / 1000));
       return {
         activityId: act.id,
-        dateIso: act.startedAt.slice(0, 10),
+        dateIso: formatTimestampDateInTimezone(act.startedAt, timezone),
         distanceM: act.distanceM,
         distanceKm: Math.round((act.distanceM / 1000) * 10) / 10,
         distanceLabel: resolveDistanceLabel(act.distanceM),

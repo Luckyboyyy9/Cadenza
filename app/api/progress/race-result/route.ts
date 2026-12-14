@@ -3,6 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database, Json } from "@/lib/db/database.types";
 import { createClient, getAuthenticatedUser } from "@/lib/db/server";
+import { addDaysIso } from "@/lib/training/date";
+import { findMatchingWatchActivityForRace } from "@/lib/training/progress-v5";
 import { calculateVdot } from "@/lib/training/zones";
 import { getTodayIsoInTimezone } from "@/services/onboarding.service";
 
@@ -99,6 +101,68 @@ async function updateVdotSnapshotFromRoadRace(options: {
   return Math.round(vdot * 10) / 10;
 }
 
+/**
+ * Looks up a matching synced smartwatch activity on the same local calendar date
+ * to populate missing heart rate and elevation when saving a manual race entry.
+ */
+async function lookupWatchTelemetryForRaceDate(options: {
+  supabase: SupabaseClient<Database>;
+  userId: string;
+  raceDateIso: string;
+  distanceM: number;
+  timezone: string;
+}): Promise<{ avgHr: number | null; elevationM: number | null }> {
+  const fromIso = `${addDaysIso(options.raceDateIso, -1)}T00:00:00Z`;
+  const toIso = `${addDaysIso(options.raceDateIso, 1)}T23:59:59Z`;
+
+  const { data: candidates } = await options.supabase
+    .from("activities")
+    .select(
+      "id, provider, matched_session_id, started_at, distance_m, moving_time_s, avg_hr, elevation_m, trimp, aerobic_decoupling_pct",
+    )
+    .eq("user_id", options.userId)
+    .neq("provider", "manual")
+    .gte("started_at", fromIso)
+    .lte("started_at", toIso);
+
+  if (!candidates || candidates.length === 0) {
+    return { avgHr: null, elevationM: null };
+  }
+
+  const matched = findMatchingWatchActivityForRace({
+    targetDateIso: options.raceDateIso,
+    targetDistanceM: options.distanceM,
+    timezone: options.timezone,
+    candidates: candidates.map((a) => ({
+      id: a.id,
+      provider: a.provider,
+      matchedSessionId: a.matched_session_id,
+      startedAt: a.started_at,
+      distanceM: a.distance_m,
+      movingTimeS: a.moving_time_s,
+      avgHr: a.avg_hr,
+      elevationM: a.elevation_m,
+      trimp: a.trimp !== null ? Number(a.trimp) : null,
+      aerobicDecouplingPct:
+        a.aerobic_decoupling_pct !== null
+          ? Number(a.aerobic_decoupling_pct)
+          : null,
+    })),
+  });
+
+  if (!matched) {
+    return { avgHr: null, elevationM: null };
+  }
+
+  return {
+    avgHr: matched.avgHr,
+    elevationM:
+      typeof matched.elevationM === "number"
+        ? Math.round(matched.elevationM)
+        : null,
+  };
+}
+
 export async function POST(request: Request) {
   const user = await getAuthenticatedUser();
   if (!user) {
@@ -144,10 +208,31 @@ export async function POST(request: Request) {
     .eq("user_id", user.id)
     .maybeSingle();
 
+  const timezone = profile?.timezone ?? "Asia/Jakarta";
   const effectiveDateIso =
     raceDate && raceDate.length === 10
       ? raceDate
-      : getTodayIsoInTimezone(profile?.timezone ?? "Asia/Jakarta");
+      : getTodayIsoInTimezone(timezone);
+
+  const watchFallback =
+    avgHr === null ||
+    avgHr === undefined ||
+    elevationGainM === null ||
+    elevationGainM === undefined
+      ? await lookupWatchTelemetryForRaceDate({
+          supabase,
+          userId: user.id,
+          raceDateIso: effectiveDateIso,
+          distanceM,
+          timezone,
+        })
+      : { avgHr: null, elevationM: null };
+
+  const resolvedAvgHr = avgHr ?? watchFallback.avgHr;
+  const resolvedElevationM =
+    typeof elevationGainM === "number" && elevationGainM > 0
+      ? elevationGainM
+      : watchFallback.elevationM;
 
   const { error: actErr } = await supabase.from("activities").insert({
     user_id: user.id,
@@ -156,11 +241,8 @@ export async function POST(request: Request) {
     started_at: `${effectiveDateIso}T06:00:00Z`,
     distance_m: distanceM,
     moving_time_s: timeS,
-    avg_hr: avgHr ?? null,
-    elevation_m:
-      typeof elevationGainM === "number" && elevationGainM > 0
-        ? elevationGainM
-        : null,
+    avg_hr: resolvedAvgHr,
+    elevation_m: resolvedElevationM,
     raw: {
       is_race: true,
       is_race_result: true,
@@ -235,12 +317,21 @@ export async function PATCH(request: Request) {
   }
 
   const supabase = await createClient();
-  const { data: act } = await supabase
-    .from("activities")
-    .select("id, provider, distance_m, moving_time_s, started_at, raw")
-    .eq("id", parsed.data.activityId)
-    .eq("user_id", user.id)
-    .maybeSingle();
+  const [{ data: act }, { data: profile }] = await Promise.all([
+    supabase
+      .from("activities")
+      .select(
+        "id, provider, distance_m, moving_time_s, started_at, avg_hr, elevation_m, raw",
+      )
+      .eq("id", parsed.data.activityId)
+      .eq("user_id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("profiles")
+      .select("timezone")
+      .eq("user_id", user.id)
+      .maybeSingle(),
+  ]);
 
   if (!act) {
     return NextResponse.json(
@@ -278,6 +369,11 @@ export async function PATCH(request: Request) {
   };
 
   if (isManual) {
+    const nextDateIso =
+      parsed.data.raceDate && parsed.data.raceDate.length === 10
+        ? parsed.data.raceDate
+        : act.started_at.slice(0, 10);
+
     if (parsed.data.raceDate && parsed.data.raceDate.length === 10) {
       updateFields.started_at = `${parsed.data.raceDate}T06:00:00Z`;
     }
@@ -293,6 +389,32 @@ export async function PATCH(request: Request) {
         parsed.data.elevationGainM > 0
           ? parsed.data.elevationGainM
           : null;
+    }
+
+    // Refresh HR/elevation from watch recording if still missing or date/distance changed
+    const dateOrDistChanged =
+      parsed.data.raceDate !== undefined || parsed.data.distanceM !== undefined;
+    if (act.avg_hr === null || act.elevation_m === null || dateOrDistChanged) {
+      const watchFallback = await lookupWatchTelemetryForRaceDate({
+        supabase,
+        userId: user.id,
+        raceDateIso: nextDateIso,
+        distanceM: nextDistanceM,
+        timezone: profile?.timezone ?? "Asia/Jakarta",
+      });
+      if (
+        watchFallback.avgHr !== null &&
+        (act.avg_hr === null || dateOrDistChanged)
+      ) {
+        updateFields.avg_hr = watchFallback.avgHr;
+      }
+      if (
+        watchFallback.elevationM !== null &&
+        updateFields.elevation_m === undefined &&
+        (act.elevation_m === null || dateOrDistChanged)
+      ) {
+        updateFields.elevation_m = watchFallback.elevationM;
+      }
     }
   }
 

@@ -1,5 +1,9 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { PATCH } from "@/app/api/progress/race-result/route";
+import {
+  enrichManualRaceEntriesWithWatchTelemetry,
+  findMatchingWatchActivityForRace,
+} from "@/lib/training/progress-v5";
 
 const mockGetAuthenticatedUser = vi.fn();
 const mockCreateClient = vi.fn();
@@ -15,6 +19,8 @@ function buildMockSupabase(activityRow: {
   distance_m: number;
   moving_time_s: number;
   started_at: string;
+  avg_hr?: number | null;
+  elevation_m?: number | null;
   raw: Record<string, unknown>;
 }) {
   const updatedPayloads: Array<Record<string, unknown>> = [];
@@ -22,14 +28,35 @@ function buildMockSupabase(activityRow: {
 
   const client = {
     from(table: string) {
+      if (table === "profiles") {
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: { timezone: "Asia/Jakarta" },
+                error: null,
+              }),
+            }),
+          }),
+        };
+      }
       if (table === "activities") {
         return {
           select: () => ({
             eq: () => ({
               eq: () => ({
                 maybeSingle: async () => ({
-                  data: activityRow,
+                  data: {
+                    avg_hr: activityRow.avg_hr ?? null,
+                    elevation_m: activityRow.elevation_m ?? null,
+                    ...activityRow,
+                  },
                   error: null,
+                }),
+              }),
+              neq: () => ({
+                gte: () => ({
+                  lte: async () => ({ data: [], error: null }),
                 }),
               }),
             }),
@@ -92,6 +119,8 @@ describe("PATCH /api/progress/race-result (Edit Race Details)", () => {
       distance_m: 10_000,
       moving_time_s: 3_600,
       started_at: "2026-10-01T06:00:00Z",
+      avg_hr: 185,
+      elevation_m: 60,
       raw: { is_race: true, race_name: "Lari 10K Lama", surface: "road" },
     });
     mockCreateClient.mockResolvedValue(client);
@@ -153,7 +182,7 @@ describe("PATCH /api/progress/race-result (Edit Race Details)", () => {
           isRace: true,
           raceName: "Borobudur Half Marathon",
           surface: "road",
-          distanceM: 5_000, // attempt to mutate watch distance must be ignored
+          distanceM: 5_000,
           timeS: 1_500,
           notes: "Finis kuat meski lembap.",
         }),
@@ -173,5 +202,58 @@ describe("PATCH /api/progress/race-result (Edit Race Details)", () => {
       notes: "Finis kuat meski lembap.",
     });
     expect(insertedSnapshots).toHaveLength(0);
+  });
+
+  it("enriches manual races from matching watch activities on the same WIB calendar date", () => {
+    const watchHm = {
+      id: "watch-hm",
+      provider: "intervals_icu",
+      matchedSessionId: null,
+      // 2026-12-05 21:51 UTC = 2026-12-06 04:51 WIB
+      startedAt: "2026-12-05T21:51:19+00",
+      distanceM: 21_270,
+      movingTimeS: 9_692,
+      avgHr: 190,
+      elevationM: 141,
+      trimp: null,
+      aerobicDecouplingPct: null,
+      telemetrySummary: {
+        firstHalfPaceSecPerKm: 448,
+        secondHalfPaceSecPerKm: 462,
+        fiveKmSplits: [],
+        bestEfforts: {},
+        hasImpossiblePaceSpike: false,
+      },
+    };
+    const manualHm = {
+      id: "manual-hm",
+      provider: "manual",
+      matchedSessionId: null,
+      startedAt: "2026-12-06T06:00:00Z",
+      distanceM: 21_097,
+      movingTimeS: 9_644,
+      avgHr: null,
+      elevationM: null,
+      trimp: null,
+      aerobicDecouplingPct: null,
+      isRaceFlag: true,
+      raceName: "BCA Citraland Marathon",
+    };
+
+    const match = findMatchingWatchActivityForRace({
+      targetDateIso: "2026-12-06",
+      targetDistanceM: 21_097,
+      candidates: [watchHm],
+      timezone: "Asia/Jakarta",
+    });
+    expect(match?.id).toBe("watch-hm");
+
+    const enriched = enrichManualRaceEntriesWithWatchTelemetry(
+      [manualHm, watchHm],
+      "Asia/Jakarta",
+    );
+    expect(enriched[0]?.avgHr).toBe(190);
+    expect(enriched[0]?.elevationM).toBe(141);
+    expect(enriched[0]?.telemetrySummary?.firstHalfPaceSecPerKm).toBe(448);
   });
 });

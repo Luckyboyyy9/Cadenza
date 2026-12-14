@@ -12,6 +12,7 @@ import {
   buildRaceReports,
   buildTwelveWeekCalendarHeatmap,
   computePersonalRecords,
+  enrichManualRaceEntriesWithWatchTelemetry,
   listWatchRaceCandidates,
   type PersonalRecordItem,
   type RaceActivityWithRaw,
@@ -236,8 +237,13 @@ export async function fetchUserProgressBundle(
     ];
   }
 
+  const enrichedRaceInputs = enrichManualRaceEntriesWithWatchTelemetry(
+    raceInputs,
+    timezone,
+  );
+
   const raceReports = buildRaceReports({
-    activities: raceInputs,
+    activities: enrichedRaceInputs,
     sessions: bundle?.sessions ?? [],
     preRaceVdot,
     preRaceWeeklyKm4w: fitness?.weekly_km_4w
@@ -257,6 +263,7 @@ export async function fetchUserProgressBundle(
   const watchRaceCandidates = listWatchRaceCandidates(
     enrichedActivities,
     bundle?.sessions ?? [],
+    timezone,
   );
 
   return {

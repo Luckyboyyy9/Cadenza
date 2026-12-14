@@ -74,7 +74,12 @@ export function formatTimestampDateInTimezone(
   timestampIso: string,
   timezone = "Asia/Jakarta",
 ): string {
-  const parsedMs = Date.parse(timestampIso);
+  // Normalize Postgres/PostgREST timestamp variants like "2026-12-05 21:51:19+00"
+  const normalized = timestampIso
+    .trim()
+    .replace(" ", "T")
+    .replace(/([+-]\d{2})$/, "$1:00");
+  const parsedMs = Date.parse(normalized);
   if (!Number.isFinite(parsedMs)) {
     return timestampIso.slice(0, 10);
   }
