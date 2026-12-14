@@ -363,7 +363,7 @@ export function SessionDetailView({
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <Link
           href="/plan"
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 font-sans text-xs font-semibold text-foreground transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 font-sans text-xs font-semibold text-foreground transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>{copy.backToPlan}</span>
@@ -402,11 +402,14 @@ export function SessionDetailView({
         </div>
       ) : null}
 
-      {/* 2-Column Balanced KORA Bento Layout */}
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-        <div className="space-y-4 lg:col-span-7">
-          {/* Main Session Hero Card */}
-          <BentoCard variant="accent" className="space-y-4">
+      {/* 2-Column Editorial Fajar Telemetri Layout */}
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+        <div className="space-y-6 lg:col-span-7">
+          {/* Main Session Hero */}
+          <section
+            aria-label="Ringkasan sesi"
+            className="space-y-5 rounded-3xl border border-border bg-surface bg-[radial-gradient(at_0_0,color-mix(in_srgb,var(--accent)_9%,transparent),transparent_62%)] p-6 sm:p-7"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <StickerChip variant={SESSION_TYPE_ZONE_VARIANT[session.type]}>
                 {SESSION_TYPE_LABELS[session.type]}
@@ -427,9 +430,9 @@ export function SessionDetailView({
                 {session.title}
               </h2>
               {session.plannedDistanceM || session.plannedDurationS ? (
-                <div className="mt-2.5 flex flex-wrap items-center gap-2.5 font-mono tabular-nums">
+                <div className="mt-2.5 flex flex-wrap items-baseline gap-2.5 font-mono tabular-nums">
                   {session.plannedDistanceM && session.plannedDistanceM > 0 ? (
-                    <span className="font-display text-3xl font-extrabold text-foreground sm:text-4xl">
+                    <span className="font-display text-5xl leading-[0.95] font-extrabold tracking-tighter text-foreground sm:text-6xl">
                       {formatMetersAsKmId(session.plannedDistanceM)}
                     </span>
                   ) : null}
@@ -443,7 +446,7 @@ export function SessionDetailView({
             </div>
 
             <div
-              className={`grid gap-2.5 ${
+              className={`grid gap-x-8 gap-y-5 border-t border-border pt-5 ${
                 hrTarget && session.targetPaceLowS !== null
                   ? "grid-cols-1 sm:grid-cols-3"
                   : hrTarget || session.targetPaceLowS !== null
@@ -452,16 +455,16 @@ export function SessionDetailView({
               }`}
             >
               {hrTarget ? (
-                <div className="flex flex-col justify-between gap-1.5 rounded-xl border border-border bg-surface-2 p-3.5">
-                  <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                <div className="flex flex-col justify-between gap-1.5">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted">
                     <HeartPulse
-                      className="h-3.5 w-3.5 text-primary"
+                      className="h-3.5 w-3.5 text-accent"
                       aria-hidden="true"
                     />
                     <span>Detak Jantung</span>
                   </span>
                   <div>
-                    <span className="block font-mono text-base font-extrabold text-foreground tabular-nums">
+                    <span className="block text-xl font-extrabold text-foreground tabular-nums">
                       {hrTarget.minBpm}–{hrTarget.maxBpm}
                     </span>
                     <span className="mt-0.5 block font-mono text-[11px] font-medium text-muted">
@@ -471,16 +474,16 @@ export function SessionDetailView({
                 </div>
               ) : null}
               {session.targetPaceLowS !== null ? (
-                <div className="flex flex-col justify-between gap-1.5 rounded-xl border border-border bg-surface-2 p-3.5">
-                  <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                <div className="flex flex-col justify-between gap-1.5">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted">
                     <Gauge
-                      className="h-3.5 w-3.5 text-primary"
+                      className="h-3.5 w-3.5 text-accent"
                       aria-hidden="true"
                     />
                     <span>{copy.paceTargetLabel}</span>
                   </span>
                   <div>
-                    <span className="block font-mono text-base font-extrabold text-foreground tabular-nums">
+                    <span className="block text-xl font-extrabold text-foreground tabular-nums">
                       {formatPaceWindowId(
                         session.targetPaceLowS,
                         session.targetPaceHighS,
@@ -492,16 +495,16 @@ export function SessionDetailView({
                   </div>
                 </div>
               ) : null}
-              <div className="flex flex-col justify-between gap-1.5 rounded-xl border border-border bg-surface-2 p-3.5">
-                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+              <div className="flex flex-col justify-between gap-1.5">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted">
                   <Flame
-                    className="h-3.5 w-3.5 text-primary"
+                    className="h-3.5 w-3.5 text-accent"
                     aria-hidden="true"
                   />
                   <span>{copy.rpeTargetLabel}</span>
                 </span>
                 <div>
-                  <span className="block font-mono text-base font-extrabold text-foreground tabular-nums">
+                  <span className="block text-xl font-extrabold text-foreground tabular-nums">
                     {session.targetRpe
                       ? `${session.targetRpe} / 10`
                       : "Fleksibel"}
@@ -516,9 +519,9 @@ export function SessionDetailView({
             </div>
 
             {session.type !== "rest" ? (
-              <div className="space-y-2 rounded-xl border border-border bg-surface-2 p-3.5">
+              <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                  <span className="text-xs font-semibold text-muted">
                     {copy.intensityTitle}
                   </span>
                   <span className="font-mono text-[10px] font-medium text-muted">
@@ -533,8 +536,8 @@ export function SessionDetailView({
             ) : null}
 
             {session.purpose ? (
-              <div className="rounded-xl border border-l-2 border-border border-l-primary bg-surface-2 p-3.5">
-                <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+              <div className="border-l-2 border-accent pl-3.5">
+                <p className="text-xs font-semibold text-muted">
                   {copy.whyTitle}
                 </p>
                 <p className="mt-1 text-sm leading-relaxed text-foreground">
@@ -542,13 +545,13 @@ export function SessionDetailView({
                 </p>
               </div>
             ) : null}
-          </BentoCard>
+          </section>
 
           {/* Structured workout steps */}
           {session.structure.length > 0 ? (
-            <BentoCard className="space-y-3">
+            <section className="space-y-4 border-t border-border pt-6">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+                <h3 className="text-base font-bold tracking-tight text-foreground">
                   {copy.stepsTitle}
                 </h3>
                 <span className="font-mono text-[11px] text-muted tabular-nums">
@@ -556,7 +559,7 @@ export function SessionDetailView({
                 </span>
               </div>
               <StepList steps={session.structure} />
-            </BentoCard>
+            </section>
           ) : null}
 
           {/* FR-51 & FR-52: Race Day Planner & Trail/Ultra Nutrition + Gear + Altitude Guide */}
@@ -611,16 +614,16 @@ export function SessionDetailView({
           />
         </div>
 
-        <div className="space-y-4 lg:col-span-5">
-          {/* Unified Action & Schedule Control Card */}
-          <BentoCard className="space-y-3.5">
+        <div className="space-y-6 lg:col-span-5">
+          {/* Unified Action & Schedule Control Section */}
+          <section className="space-y-3.5 border-t border-border pt-6 lg:border-t-0 lg:pt-0">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal
-                  className="h-4 w-4 text-primary"
+                  className="h-4 w-4 text-accent"
                   aria-hidden="true"
                 />
-                <h3 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+                <h3 className="text-base font-bold tracking-tight text-foreground">
                   Aksi Sesi
                 </h3>
               </div>
@@ -716,7 +719,7 @@ export function SessionDetailView({
                 </Button>
               </div>
             ) : null}
-          </BentoCard>
+          </section>
 
           {/* Matched Watch / Strava Activity OR Watch Import Card */}
           {matchedActivity ? (
@@ -746,9 +749,9 @@ export function SessionDetailView({
               return (
                 <BentoCard variant="inset" className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-foreground uppercase">
+                    <span className="inline-flex items-center gap-1.5 text-sm font-bold text-foreground">
                       <Watch
-                        className="h-4 w-4 text-secondary"
+                        className="h-4 w-4 text-muted"
                         aria-hidden="true"
                       />
                       Sinkronisasi{" "}
@@ -795,10 +798,10 @@ export function SessionDetailView({
               );
             })()
           ) : (
-            <BentoCard className="space-y-3">
+            <section className="space-y-3 border-t border-border pt-6">
               <div className="flex items-center gap-2">
-                <Watch className="h-4 w-4 text-secondary" aria-hidden="true" />
-                <h3 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+                <Watch className="h-4 w-4 text-muted" aria-hidden="true" />
+                <h3 className="text-base font-bold tracking-tight text-foreground">
                   Sinkronisasi Jam Tangan
                 </h3>
               </div>
@@ -818,13 +821,13 @@ export function SessionDetailView({
                 open={importOpen}
                 onOpenChange={setImportOpen}
               />
-            </BentoCard>
+            </section>
           )}
 
           {/* Recorded logs */}
           {optimisticLogs.length > 0 ? (
-            <BentoCard className="space-y-2.5">
-              <h3 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+            <section className="space-y-2.5 border-t border-border pt-6">
+              <h3 className="text-base font-bold tracking-tight text-foreground">
                 Catatan Tersimpan
               </h3>
               <ul className="space-y-2">
@@ -860,19 +863,19 @@ export function SessionDetailView({
                   </li>
                 ))}
               </ul>
-            </BentoCard>
+            </section>
           ) : null}
 
           {/* Export structured workout (.FIT / .ZWO) + Push to Garmin/COROS via Intervals.icu */}
           {isRunSession ? (
-            <BentoCard className="space-y-3">
+            <section className="space-y-3 border-t border-border pt-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Download
-                    className="h-4 w-4 text-primary"
+                    className="h-4 w-4 text-accent"
                     aria-hidden="true"
                   />
-                  <h3 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+                  <h3 className="text-base font-bold tracking-tight text-foreground">
                     Ekspor Workout ke Jam
                   </h3>
                 </div>
@@ -885,7 +888,7 @@ export function SessionDetailView({
                 <a
                   href={`/api/sessions/${session.id}/workout?format=fit`}
                   download
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 py-2 font-sans text-xs font-semibold text-foreground transition-colors hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 py-2 font-sans text-xs font-semibold text-foreground transition-colors hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Unduh .FIT</span>
@@ -893,7 +896,7 @@ export function SessionDetailView({
                 <a
                   href={`/api/sessions/${session.id}/workout?format=zwo`}
                   download
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 py-2 font-sans text-xs font-semibold text-foreground transition-colors hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 py-2 font-sans text-xs font-semibold text-foreground transition-colors hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Unduh .ZWO</span>
@@ -922,13 +925,13 @@ export function SessionDetailView({
               ) : (
                 <Link
                   href="/profile"
-                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 py-2 font-sans text-xs font-semibold text-muted transition-colors hover:bg-surface-3 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 py-2 font-sans text-xs font-semibold text-muted transition-colors hover:bg-surface-3 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                 >
                   <Send className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Hubungkan Intervals.icu di Profil</span>
                 </Link>
               )}
-            </BentoCard>
+            </section>
           ) : null}
 
           {/* Tropical Heat & Humidity Pace Calculator */}
@@ -977,7 +980,7 @@ export function SessionDetailView({
                 max={120}
                 value={actualDistanceKm}
                 onChange={(e) => setActualDistanceKm(Number(e.target.value))}
-                className="min-h-[44px] w-full [appearance:textfield] rounded-xl border border-border bg-surface-2 px-3 py-2 font-mono text-base font-bold text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                className="min-h-[44px] w-full [appearance:textfield] rounded-xl border border-border bg-surface-2 px-3 py-2 font-mono text-base font-bold text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               />
             </div>
 
@@ -995,7 +998,7 @@ export function SessionDetailView({
                 max={720}
                 value={actualDurationMin}
                 onChange={(e) => setActualDurationMin(Number(e.target.value))}
-                className="min-h-[44px] w-full [appearance:textfield] rounded-xl border border-border bg-surface-2 px-3 py-2 font-mono text-base font-bold text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                className="min-h-[44px] w-full [appearance:textfield] rounded-xl border border-border bg-surface-2 px-3 py-2 font-mono text-base font-bold text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               />
             </div>
           </div>
@@ -1011,7 +1014,7 @@ export function SessionDetailView({
                   type="button"
                   aria-pressed={rpe === val}
                   onClick={() => setRpe(val)}
-                  className={`min-h-[44px] cursor-pointer rounded-xl border font-mono text-sm font-bold tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
+                  className={`min-h-[44px] cursor-pointer rounded-xl border font-mono text-sm font-bold tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
                     rpe === val
                       ? "border-primary bg-primary text-on-primary"
                       : "border-border bg-surface-2 text-foreground hover:bg-surface-3"
@@ -1034,9 +1037,9 @@ export function SessionDetailView({
                   type="button"
                   aria-pressed={feeling === opt.value}
                   onClick={() => setFeeling(opt.value)}
-                  className={`min-h-[48px] cursor-pointer rounded-xl border px-3 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
+                  className={`min-h-[48px] cursor-pointer rounded-xl border px-3 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
                     feeling === opt.value
-                      ? "border-primary bg-surface-2 shadow-sm"
+                      ? "border-accent bg-surface-2 shadow-sm"
                       : "border-border bg-surface hover:bg-surface-2"
                   }`}
                 >
@@ -1079,7 +1082,7 @@ export function SessionDetailView({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Contoh: cuaca lembap, kaki terasa ringan di 3 km akhir"
-              className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
             />
           </div>
 
@@ -1161,9 +1164,9 @@ export function SessionDetailView({
                     type="button"
                     aria-pressed={selected}
                     onClick={() => setSwapTargetId(cand.id)}
-                    className={`flex min-h-[52px] w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
+                    className={`flex min-h-[52px] w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
                       selected
-                        ? "border-primary bg-surface-2 shadow-sm"
+                        ? "border-accent bg-surface-2 shadow-sm"
                         : "border-border bg-surface hover:bg-surface-2"
                     }`}
                   >

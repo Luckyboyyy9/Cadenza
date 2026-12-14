@@ -36,7 +36,7 @@ export function StepList({ steps }: StepListProps) {
   }
 
   return (
-    <ol className="relative space-y-3 pl-5" aria-label="Tahapan sesi latihan">
+    <ol className="relative space-y-6 pl-5" aria-label="Tahapan sesi latihan">
       <span
         aria-hidden="true"
         className="absolute top-2 bottom-2 left-[7px] w-[2px] bg-border"
@@ -50,20 +50,17 @@ export function StepList({ steps }: StepListProps) {
               ? `${step.repeats && step.repeats > 1 ? `${step.repeats}× ` : ""}${formatDurationMinutesId(step.durationSec)}`
               : "";
         return (
-          <li
-            key={`${step.label}-${idx}`}
-            className="relative rounded-xl border border-border bg-surface-2 p-3.5"
-          >
+          <li key={`${step.label}-${idx}`} className="relative">
             <span
               aria-hidden="true"
-              className={`absolute top-4 -left-[18px] h-3 w-3 rounded-full ring-2 ring-background ${NODE_DOT_CLASS[variant]}`}
+              className={`absolute top-1.5 -left-[18px] h-3 w-3 rounded-full ring-2 ring-background ${NODE_DOT_CLASS[variant]}`}
             />
             <div className="flex items-start justify-between gap-2.5">
-              <p className="font-sans text-sm font-bold text-foreground">
+              <p className="font-sans text-[15px] font-bold text-foreground">
                 {step.label}
               </p>
               {volumeBadge ? (
-                <span className="shrink-0 rounded-lg border border-border bg-surface px-2.5 py-0.5 font-mono text-xs font-bold text-foreground tabular-nums">
+                <span className="shrink-0 text-base font-extrabold text-foreground tabular-nums">
                   {volumeBadge}
                 </span>
               ) : null}
@@ -72,10 +69,10 @@ export function StepList({ steps }: StepListProps) {
             {step.targetPaceLowS ||
             step.targetRpe ||
             (step.recoverySec && step.recoverySec > 0) ? (
-              <div className="mt-2 flex flex-wrap items-center gap-1.5 font-mono text-[11px] font-semibold text-muted tabular-nums">
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-muted tabular-nums">
                 {step.targetPaceLowS ? (
-                  <span className="rounded-md border border-border bg-surface px-2 py-0.5 text-foreground">
-                    Pace{" "}
+                  <span className="text-foreground">
+                    Kecepatan{" "}
                     {formatPaceWindowId(
                       step.targetPaceLowS,
                       step.targetPaceHighS,
@@ -83,14 +80,10 @@ export function StepList({ steps }: StepListProps) {
                   </span>
                 ) : null}
                 {step.targetRpe ? (
-                  <span className="rounded-md border border-border bg-surface px-2 py-0.5">
-                    Skala Usaha {step.targetRpe}/10
-                  </span>
+                  <span>Skala Usaha {step.targetRpe}/10</span>
                 ) : null}
                 {step.recoverySec && step.recoverySec > 0 ? (
-                  <span className="rounded-md border border-border bg-surface px-2 py-0.5">
-                    Pemulihan {step.recoverySec} detik
-                  </span>
+                  <span>Pemulihan {step.recoverySec} detik</span>
                 ) : null}
               </div>
             ) : null}

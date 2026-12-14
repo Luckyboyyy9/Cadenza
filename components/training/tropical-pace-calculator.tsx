@@ -8,7 +8,6 @@ import {
   applyTropicalPaceAdjustment,
 } from "@/lib/training/zones";
 import type { PaceRange } from "@/types/training";
-import { BentoCard } from "@/components/ui/bento-card";
 import { StickerChip } from "@/components/ui/sticker-chip";
 
 interface TropicalPaceCalculatorProps {
@@ -79,14 +78,14 @@ export function TropicalPaceCalculator({
         : "Pace Normal";
 
   return (
-    <BentoCard className="space-y-3.5">
+    <section className="space-y-3.5 border-t border-border pt-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Sun
             className="h-4 w-4 text-warning-strong dark:text-warning"
             aria-hidden="true"
           />
-          <h3 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+          <h3 className="text-base font-bold tracking-tight text-foreground">
             Kalkulator Pace Cuaca Tropis
           </h3>
         </div>
@@ -120,7 +119,7 @@ export function TropicalPaceCalculator({
             step={1}
             value={tempC}
             onChange={(e) => setTempC(Number(e.target.value))}
-            className="h-2 w-full cursor-pointer accent-primary"
+            className="h-2 w-full cursor-pointer accent-accent"
           />
         </div>
 
@@ -155,25 +154,21 @@ export function TropicalPaceCalculator({
           type="checkbox"
           checked={acclimatized}
           onChange={(e) => setAcclimatized(e.target.checked)}
-          className="h-4 w-4 rounded accent-primary"
+          className="h-4 w-4 rounded accent-accent"
         />
         <span>Sudah aklimatisasi panas minimal 14 hari terakhir</span>
       </label>
 
       <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-border bg-surface-2 p-3">
         <div>
-          <p className="font-mono text-[10px] text-muted uppercase">
-            Target Asli
-          </p>
+          <p className="text-xs font-medium text-muted">Target Asli</p>
           <p className="mt-0.5 font-mono text-sm font-bold text-foreground tabular-nums">
             {formatPaceWindowId(fastSecPerKm, slowSecPerKm)}
           </p>
         </div>
         <div>
-          <p className="font-mono text-[10px] text-muted uppercase">
-            Pace Aman Cuaca Ini
-          </p>
-          <p className="mt-1 inline-block rounded-lg bg-primary px-2 py-0.5 font-mono text-sm font-bold text-on-primary tabular-nums">
+          <p className="text-xs font-medium text-muted">Pace Aman Cuaca Ini</p>
+          <p className="mt-1 inline-block rounded-lg bg-accent px-2 py-0.5 font-mono text-sm font-bold text-on-accent tabular-nums">
             {formatPaceWindowId(
               adjustedPace.fastSecPerKm,
               adjustedPace.slowSecPerKm,
@@ -185,6 +180,6 @@ export function TropicalPaceCalculator({
       <p className="text-xs leading-relaxed text-muted">
         {adjustment.guidance}
       </p>
-    </BentoCard>
+    </section>
   );
 }
