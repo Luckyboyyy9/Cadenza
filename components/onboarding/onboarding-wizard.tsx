@@ -33,6 +33,14 @@ import { StepSchedule } from "./step-schedule";
 import { StepSummary } from "./step-summary";
 import "./onboarding.css";
 
+export interface DetectedPersonalRecord {
+  preset: "5k" | "10k" | "21k";
+  label: string;
+  timeS: number;
+  timeLabel: string;
+  achievedDateIso: string | null;
+}
+
 export interface OnboardingWatchDefaults {
   syncedRunCount: number;
   weeklyKm4w?: number;
@@ -43,6 +51,11 @@ export interface OnboardingWatchDefaults {
   customHrZones?: CustomHeartRateZones;
   hrZonesSource?: HrZonesSource;
   easyPaceSecPerKm?: number;
+  detectedPersonalRecords?: DetectedPersonalRecord[];
+  defaultBenchmark?: {
+    preset: "5k" | "10k" | "21k";
+    timeS: number;
+  };
 }
 
 interface OnboardingWizardProps {
@@ -101,9 +114,9 @@ export function OnboardingWizard({
     weeklyKm4w: initialWeeklyKm,
     longestRunKm: initialLongestKm,
     previousLongestRunM: watchDefaults?.previousLongestRunM,
-    hasRecentRace: false,
-    recentRacePreset: "5k",
-    recentRaceTimeS: undefined,
+    hasRecentRace: Boolean(watchDefaults?.defaultBenchmark),
+    recentRacePreset: watchDefaults?.defaultBenchmark?.preset ?? "5k",
+    recentRaceTimeS: watchDefaults?.defaultBenchmark?.timeS,
     trainingGuidanceMode: "heart_rate",
     hrMax: watchDefaults?.hrMax ?? 190,
     hrRest: watchDefaults?.hrRest ?? 58,
@@ -381,6 +394,7 @@ export function OnboardingWizard({
             data={formData}
             onChange={patchData}
             syncedRunCount={watchDefaults?.syncedRunCount ?? 0}
+            detectedPersonalRecords={watchDefaults?.detectedPersonalRecords}
           />
         ) : null}
 

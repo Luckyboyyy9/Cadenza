@@ -12,6 +12,7 @@ import {
 import { formatPaceSecPerKm, ONBOARDING_COPY } from "@/lib/i18n/onboarding";
 import type { OnboardingPayload } from "@/lib/training/onboarding-schema";
 import { computeHeartRateZones } from "@/lib/training/zones";
+import type { DetectedPersonalRecord } from "./onboarding-wizard";
 import {
   DurationInputs,
   RangeSliderField,
@@ -22,6 +23,7 @@ interface StepFitnessProps {
   data: OnboardingPayload;
   onChange: (patch: Partial<OnboardingPayload>) => void;
   syncedRunCount?: number;
+  detectedPersonalRecords?: DetectedPersonalRecord[];
 }
 
 const ZONE_EDIT_FIELDS = [
@@ -90,6 +92,7 @@ export function StepFitness({
   data,
   onChange,
   syncedRunCount = 0,
+  detectedPersonalRecords = [],
 }: StepFitnessProps) {
   const copy = ONBOARDING_COPY.fitness;
   const goalCopy = ONBOARDING_COPY.goal;
@@ -478,22 +481,35 @@ export function StepFitness({
       </section>
 
       <section aria-labelledby="benchmark-heading" className="space-y-3">
-        <h2
-          id="benchmark-heading"
-          className="text-xs font-semibold tracking-wide text-muted uppercase"
-        >
-          {copy.benchmarkTitle}
-        </h2>
+        <div>
+          <h2
+            id="benchmark-heading"
+            className="text-xs font-semibold tracking-wide text-muted uppercase"
+          >
+            {copy.benchmarkTitle}
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-muted">
+            Dipakai untuk mengukur tingkat kebugaran saat ini agar pace sesi
+            Tempo dan Interval tepat sasaran. Lari Santai tetap mengutamakan
+            zona detak jantungmu.
+          </p>
+        </div>
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <SelectableCard
             selected={data.hasRecentRace}
             title={copy.hasBenchmark}
-            onSelect={() =>
+            onSelect={() => {
+              const fallbackPr = detectedPersonalRecords[0];
               onChange({
                 hasRecentRace: true,
-                recentRaceTimeS: data.recentRaceTimeS ?? 1_800,
-              })
-            }
+                recentRacePreset:
+                  data.recentRaceTimeS !== undefined
+                    ? data.recentRacePreset
+                    : (fallbackPr?.preset ?? data.recentRacePreset),
+                recentRaceTimeS:
+                  data.recentRaceTimeS ?? fallbackPr?.timeS ?? 1_800,
+              });
+            }}
           />
           <SelectableCard
             selected={!data.hasRecentRace}
@@ -509,6 +525,45 @@ export function StepFitness({
 
         {data.hasRecentRace ? (
           <div className="space-y-4 rounded-2xl border border-border bg-surface p-4">
+            {detectedPersonalRecords.length > 0 ? (
+              <div className="space-y-2 rounded-xl border border-primary/25 bg-surface-2 p-3">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                  <CheckCircle2
+                    className="h-4 w-4 shrink-0 text-primary"
+                    aria-hidden="true"
+                  />
+                  <span>Terdeteksi dari Rekor Pribadi jam tanganmu</span>
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {detectedPersonalRecords.map((pr) => {
+                    const active =
+                      data.recentRacePreset === pr.preset &&
+                      data.recentRaceTimeS === pr.timeS;
+                    return (
+                      <button
+                        key={pr.preset}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() =>
+                          onChange({
+                            recentRacePreset: pr.preset,
+                            recentRaceTimeS: pr.timeS,
+                          })
+                        }
+                        className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-1.5 font-mono text-xs font-bold tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
+                          active
+                            ? "border-primary bg-primary text-on-primary"
+                            : "border-border bg-surface text-foreground hover:bg-surface-3"
+                        }`}
+                      >
+                        {pr.label} · {pr.timeLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+
             <div>
               <span className="block text-xs font-semibold tracking-wide text-muted uppercase">
                 {copy.benchmarkDistanceLabel}
@@ -516,12 +571,22 @@ export function StepFitness({
               <div className="mt-2 grid grid-cols-4 gap-2">
                 {copy.benchmarkDistances.map((item) => {
                   const active = data.recentRacePreset === item.id;
+                  const matchedPr = detectedPersonalRecords.find(
+                    (pr) => pr.preset === item.id,
+                  );
                   return (
                     <button
                       key={item.id}
                       type="button"
                       aria-pressed={active}
-                      onClick={() => onChange({ recentRacePreset: item.id })}
+                      onClick={() =>
+                        onChange({
+                          recentRacePreset: item.id,
+                          ...(matchedPr
+                            ? { recentRaceTimeS: matchedPr.timeS }
+                            : {}),
+                        })
+                      }
                       className={`min-h-[44px] cursor-pointer rounded-xl border text-sm font-bold transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
                         active
                           ? "border-primary bg-primary text-on-primary"

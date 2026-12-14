@@ -26,7 +26,7 @@ export interface FullProgressBundle extends ProgressBundle {
   personalRecords: PersonalRecordItem[];
 }
 
-function parseRawActivityMeta(raw: Json): {
+export function parseRawActivityMeta(raw: Json): {
   telemetrySummary: ActivityTelemetrySummary | null;
   isRaceFlag: boolean;
 } {

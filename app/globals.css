@@ -220,6 +220,16 @@ body {
     radial-gradient(at 100% 100%, rgba(124, 58, 237, 0.04) 0px, transparent 58%);
 }
 
+::selection {
+  background-color: color-mix(in srgb, var(--volt) 45%, #ffffff);
+  color: var(--ink);
+}
+
+[data-theme="dark"] ::selection {
+  background-color: rgba(0, 209, 255, 0.28);
+  color: var(--foreground);
+}
+
 /* ═══════════════════════════════════════════════════════════════
    KORA STYLE 04 FLOATING BOTTOM DOCK & ANIMATED TOP NAVBAR
    (R-10 max 12px blur on floating nav only; R-13 glow on center FAB only)
