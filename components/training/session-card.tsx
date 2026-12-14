@@ -55,6 +55,8 @@ interface SessionCardProps {
   hrTarget?: HeartRateRange | null;
   companionSessions?: DbSessionRow[];
   hrBySessionId?: Record<string, HeartRateRange | null>;
+  appearance?: "card" | "row";
+  dimmed?: boolean;
 }
 
 const LEFT_BAR_CLASS: Record<ZoneStyleVariant, string> = {
@@ -67,12 +69,19 @@ const LEFT_BAR_CLASS: Record<ZoneStyleVariant, string> = {
   rest: "bg-zone-rest-strong dark:bg-zone-rest",
 };
 
+/**
+ * Displays a planned training session with optional companion strength/mobility
+ * blocks. Supports "row" appearance for hairline-divided weekly agendas and
+ * "card" appearance for month-day inspection.
+ */
 export function SessionCard({
   session,
   isToday = false,
   hrTarget = null,
   companionSessions = [],
   hrBySessionId,
+  appearance = "card",
+  dimmed = false,
 }: SessionCardProps) {
   const zoneVariant = SESSION_TYPE_ZONE_VARIANT[session.type];
   const dow = getDayOfWeekIso(session.date);
@@ -82,24 +91,37 @@ export function SessionCard({
   const resolvedHr = hrBySessionId?.[session.id] ?? hrTarget;
   const mainSetSummary = summarizeMainStructure(session.structure);
 
+  const containerClass =
+    appearance === "row"
+      ? isToday
+        ? "overflow-hidden rounded-2xl border border-accent bg-accent/5 ring-1 ring-accent/20 transition-opacity"
+        : "transition-opacity"
+      : isToday
+        ? "overflow-hidden rounded-2xl border border-accent bg-surface shadow-[var(--shadow-card)] transition-opacity"
+        : "overflow-hidden rounded-2xl border border-border bg-surface transition-opacity";
+
   return (
-    <div
-      className={`overflow-hidden rounded-2xl border transition-colors ${
-        isToday
-          ? "border-primary bg-surface shadow-[var(--shadow-card)]"
-          : "border-border bg-surface"
-      }`}
-    >
+    <div className={`${containerClass} ${dimmed ? "opacity-35" : ""}`}>
       <Link
         href={`/plan/${session.id}`}
-        className="group relative flex min-h-[72px] items-stretch transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+        className={`group relative flex min-h-[72px] items-stretch transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
+          appearance === "row" && !isToday
+            ? "rounded-xl hover:bg-surface-2/60"
+            : "hover:bg-surface-2"
+        }`}
       >
         <div
           aria-hidden="true"
-          className={`w-1 shrink-0 ${LEFT_BAR_CLASS[zoneVariant]}`}
+          className={`w-1 shrink-0 rounded-full ${LEFT_BAR_CLASS[zoneVariant]} ${
+            appearance === "row" && !isToday ? "my-3 ml-1" : ""
+          }`}
         />
 
-        <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 p-3.5 sm:p-4">
+        <div
+          className={`flex min-w-0 flex-1 flex-col justify-between gap-2 ${
+            appearance === "row" && !isToday ? "px-3.5 py-4" : "p-3.5 sm:p-4"
+          }`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <StickerChip variant={zoneVariant}>
@@ -195,14 +217,20 @@ export function SessionCard({
       </Link>
 
       {companionSessions.length > 0 ? (
-        <div className="divide-y divide-border border-t border-border bg-surface-2/60">
+        <div
+          className={`divide-y divide-border/70 border-t border-border/70 ${
+            appearance === "row" && !isToday
+              ? "mx-3 mb-2 rounded-xl bg-surface-2/40"
+              : "bg-surface-2/60"
+          }`}
+        >
           {companionSessions.map((comp) => {
             const compCompleted = comp.status === "completed";
             return (
               <Link
                 key={comp.id}
                 href={`/plan/${comp.id}`}
-                className="group flex min-h-[44px] items-center justify-between gap-3 px-4 py-2.5 text-xs transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                className="group flex min-h-[44px] items-center justify-between gap-3 px-4 py-2 text-xs transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
               >
                 <div className="flex min-w-0 items-center gap-2.5">
                   {comp.type === "strength" ? (

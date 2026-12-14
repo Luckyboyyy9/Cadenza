@@ -1,9 +1,11 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
+  ArrowRight,
   Calendar as CalendarIcon,
   ChevronLeft,
   ChevronRight,
@@ -15,6 +17,7 @@ import {
   Plus,
   RotateCcw,
   Route,
+  ShieldCheck,
   Trash2,
   Trophy,
 } from "lucide-react";
@@ -111,10 +114,55 @@ interface DayScheduleGroup {
   hasEasy: boolean;
   hasSpeed: boolean;
   hasLongRun: boolean;
-  hasSupportOnly: boolean;
+  hasSupport: boolean;
   isRestOnly: boolean;
 }
 
+function formatDistanceLabelKm(distanceM?: number): string {
+  const km = Math.round(((distanceM ?? 10_000) / 1000) * 10) / 10;
+  if (Math.abs(km - 21.1) < 0.2 || distanceM === 21_097) {
+    return "Half Marathon";
+  }
+  if (Math.abs(km - 42.2) < 0.2 || distanceM === 42_195) {
+    return "Marathon";
+  }
+  return `${km} km`;
+}
+
+function summarizePlanPhaseRoadmap(weeks: DbPlanWeekRow[]): string {
+  if (weeks.length === 0) return "";
+  const buildWeeks = weeks.filter((w) => w.phase === "build");
+  const peakWeeks = weeks.filter((w) => w.phase === "peak");
+  const taperWeeks = weeks.filter((w) => w.phase === "taper");
+
+  const parts: string[] = [];
+  if (buildWeeks.length > 0) {
+    parts.push(
+      `Tahap Build sampai Minggu ${buildWeeks[buildWeeks.length - 1]!.weekIndex}`,
+    );
+  }
+  if (peakWeeks.length > 0) {
+    parts.push(
+      `Puncak di Minggu ${peakWeeks[0]!.weekIndex}${peakWeeks.length > 1 ? `–${peakWeeks[peakWeeks.length - 1]!.weekIndex}` : ""}`,
+    );
+  }
+  if (taperWeeks.length > 0) {
+    parts.push(
+      `Pengurangan Beban Menjelang Lomba (${taperWeeks.length} minggu terakhir)`,
+    );
+  }
+  return parts.length > 0
+    ? `${parts.join(", lalu ")}.`
+    : "Tahapan latihan disesuaikan bertahap menjaga konsistensi aman.";
+}
+
+/**
+ * Editorial /plan interactive view:
+ * - Main column: prominent week hero ("Minggu N"), accent progress bar,
+ *   7-day Monday-Sunday hairline agenda with accent frame on today, or multi-month grid.
+ * - Side panel (moves below on mobile): Main race countdown, clickable N-week
+ *   progression strip, weekly summary, multi-race manager, and cancel plan dialog.
+ */
 export function PlanCalendar({
   todayIso,
   weeks,
@@ -150,6 +198,7 @@ export function PlanCalendar({
   );
   const [cancelSheetOpen, setCancelSheetOpen] = React.useState(false);
   const [cancellingPlan, setCancellingPlan] = React.useState(false);
+
   const minPromoDateIso = React.useMemo(
     () => addDaysIso(todayIso, 14),
     [todayIso],
@@ -397,16 +446,21 @@ export function PlanCalendar({
       .sort((a, b) => a.date.localeCompare(b.date));
   }, [activeWeek, sessions]);
 
-  // Always anchor weekly calendar grid to Monday–Sunday to match Strava weekly mileage
+  // Always anchor weekly calendar grid to Monday-Sunday to match Strava weekly mileage
   const weekStartIso = React.useMemo(() => {
     if (weekSessions.length > 0) {
-      return getMondayOfWeekIso(weekSessions[0].date);
+      return getMondayOfWeekIso(weekSessions[0]!.date);
     }
     const baseMonday = getMondayOfWeekIso(sessions[0]?.date ?? todayIso);
     return addDaysIso(baseMonday, ((activeWeek?.weekIndex ?? 1) - 1) * 7);
   }, [weekSessions, sessions, todayIso, activeWeek]);
 
-  // Build strict 7-day sequential schedule (no zig-zag gaps)
+  const weekEndIso = React.useMemo(
+    () => addDaysIso(weekStartIso, 6),
+    [weekStartIso],
+  );
+
+  // Build strict 7-day sequential schedule (Monday -> Sunday)
   const sevenDayGroups: DayScheduleGroup[] = React.useMemo(() => {
     return Array.from({ length: 7 }, (_, offset) => {
       const date = addDaysIso(weekStartIso, offset);
@@ -429,11 +483,9 @@ export function PlanCalendar({
           s.type === "race",
       );
       const hasLongRun = nonRest.some((s) => s.type === "long_run");
-      const hasSupportOnly =
-        !hasEasy &&
-        !hasSpeed &&
-        !hasLongRun &&
-        nonRest.some((s) => s.type === "strength" || s.type === "mobility");
+      const hasSupport = nonRest.some(
+        (s) => s.type === "strength" || s.type === "mobility",
+      );
       const isRestOnly = !primarySession || primarySession.type === "rest";
 
       return {
@@ -445,7 +497,7 @@ export function PlanCalendar({
         hasEasy,
         hasSpeed,
         hasLongRun,
-        hasSupportOnly,
+        hasSupport,
         isRestOnly,
       };
     });
@@ -457,21 +509,22 @@ export function PlanCalendar({
       easy: sevenDayGroups.filter((d) => d.hasEasy).length,
       speed: sevenDayGroups.filter((d) => d.hasSpeed).length,
       long_run: sevenDayGroups.filter((d) => d.hasLongRun).length,
-      support: sevenDayGroups.filter((d) => d.hasSupportOnly).length,
+      support: sevenDayGroups.filter((d) => d.hasSupport).length,
       rest: sevenDayGroups.filter((d) => d.isRestOnly).length,
     };
   }, [sevenDayGroups]);
 
-  const visibleDays = React.useMemo(() => {
-    if (weekFilter === "all") return sevenDayGroups;
-    if (weekFilter === "easy") return sevenDayGroups.filter((d) => d.hasEasy);
-    if (weekFilter === "speed") return sevenDayGroups.filter((d) => d.hasSpeed);
-    if (weekFilter === "long_run")
-      return sevenDayGroups.filter((d) => d.hasLongRun);
-    if (weekFilter === "support")
-      return sevenDayGroups.filter((d) => d.hasSupportOnly);
-    return sevenDayGroups.filter((d) => d.isRestOnly);
-  }, [sevenDayGroups, weekFilter]);
+  const matchesWeekFilter = React.useCallback(
+    (day: DayScheduleGroup): boolean => {
+      if (weekFilter === "all") return true;
+      if (weekFilter === "easy") return day.hasEasy;
+      if (weekFilter === "speed") return day.hasSpeed;
+      if (weekFilter === "long_run") return day.hasLongRun;
+      if (weekFilter === "support") return day.hasSupport;
+      return day.isRestOnly;
+    },
+    [weekFilter],
+  );
 
   const hrBySessionId = React.useMemo(() => {
     const map: Record<string, HeartRateRange | null> = {};
@@ -482,6 +535,30 @@ export function PlanCalendar({
     return map;
   }, [sessions, trainingZones]);
 
+  const weekRunSessions = React.useMemo(
+    () => weekSessions.filter((s) => isRunningSessionType(s.type)),
+    [weekSessions],
+  );
+  const completedRunCount = React.useMemo(
+    () => weekRunSessions.filter((s) => s.status === "completed").length,
+    [weekRunSessions],
+  );
+
+  const weekSupportSummary = React.useMemo(() => {
+    const supportSessions = weekSessions.filter(
+      (s) => s.type === "strength" || s.type === "mobility",
+    );
+    const hasStrength = supportSessions.some((s) => s.type === "strength");
+    const hasMobility = supportSessions.some((s) => s.type === "mobility");
+    const labels: string[] = [];
+    if (hasStrength) labels.push("Kekuatan");
+    if (hasMobility) labels.push("Mobilitas");
+    return {
+      count: supportSessions.length,
+      labelText: labels.length > 0 ? labels.join(", ") : "—",
+    };
+  }, [weekSessions]);
+
   const weekCompletedKm = React.useMemo(() => {
     const logMap = new Map<string, number>();
     for (const l of logs) {
@@ -489,14 +566,14 @@ export function PlanCalendar({
         logMap.set(l.sessionId, l.actualDistanceM);
       }
     }
-    const meters = weekSessions
-      .filter((s) => isRunningSessionType(s.type) && s.status === "completed")
+    const meters = weekRunSessions
+      .filter((s) => s.status === "completed")
       .reduce(
         (sum, s) => sum + (logMap.get(s.id) ?? s.plannedDistanceM ?? 0),
         0,
       );
     return Math.round((meters / 1000) * 10) / 10;
-  }, [logs, weekSessions]);
+  }, [logs, weekRunSessions]);
 
   const weekPct =
     activeWeek && activeWeek.targetKm > 0
@@ -520,6 +597,13 @@ export function PlanCalendar({
   );
 
   const raceDaysRemaining = raceDate ? diffDaysIso(todayIso, raceDate) : null;
+  const daysSinceRace =
+    raceDate && todayIso > raceDate ? diffDaysIso(raceDate, todayIso) : null;
+
+  const roadmapText = React.useMemo(
+    () => summarizePlanPhaseRoadmap(weeks),
+    [weeks],
+  );
 
   const shiftMonth = (delta: number) => {
     setMonthCursor((prev) => {
@@ -531,447 +615,760 @@ export function PlanCalendar({
   };
 
   return (
-    <div className="space-y-4">
-      {/* Week / Month Control Header */}
-      <BentoCard className="space-y-4 p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            {activeWeek ? (
-              <StickerChip variant="volt">
-                {PHASE_LABELS[activeWeek.phase]}
-              </StickerChip>
-            ) : null}
-            {goalMeta ? (
-              <StickerChip
-                variant="outline"
-                className="font-semibold normal-case"
-              >
-                {goalMeta.surface === "trail" ? (
-                  <Mountain
-                    className="h-3.5 w-3.5 text-primary"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <Route
-                    className="h-3.5 w-3.5 text-primary"
-                    aria-hidden="true"
-                  />
-                )}
-                <span>
-                  {goalMeta.surface === "trail"
-                    ? "Trail (Lintas Alam)"
-                    : "Road (Jalan Raya)"}
-                  {goalMeta.eventName ? ` · ${goalMeta.eventName}` : ""}
-                </span>
-              </StickerChip>
-            ) : null}
-            {activeWeek?.isCutback ? (
-              <StickerChip variant="easy">{copy.cutbackBadge}</StickerChip>
-            ) : null}
-            {raceDaysRemaining !== null ? (
-              <span className="text-xs font-semibold text-muted tabular-nums">
-                {copy.raceCountdown(raceDaysRemaining)}
-              </span>
-            ) : goalMeta ? (
-              <span className="text-xs font-semibold text-muted tabular-nums">
-                Blok {goalMeta.totalWeeks ?? weeks.length} minggu · s.d.{" "}
-                {formatIsoDateShortId(goalMeta.planEndDate)}
-              </span>
-            ) : null}
-          </div>
+    <div className="space-y-6">
+      {/* Top Toolbar: View Mode + Surface Chip + Action Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <SegmentedTabs
+            ariaLabel="Mode tampilan kalender"
+            layoutGroupId="plan-view-mode"
+            value={viewMode}
+            onChange={setViewMode}
+            options={[
+              { value: "week", label: copy.viewWeek },
+              { value: "month", label: copy.viewMonth },
+            ]}
+          />
 
-          <div className="flex flex-wrap items-center gap-2">
-            {goalMeta ? (
-              <>
-                <ToolbarButton
-                  onClick={() => {
-                    setEditGoalForceRaceMode(false);
-                    setEditGoalSheetOpen(true);
-                  }}
-                >
-                  <Pencil
-                    className="h-3.5 w-3.5 text-primary"
-                    aria-hidden="true"
-                  />
-                  <span>Edit Target</span>
-                </ToolbarButton>
-                <ToolbarButton onClick={() => setRaceSheetOpen(true)}>
-                  <Trophy
-                    className="h-3.5 w-3.5 text-primary"
-                    aria-hidden="true"
-                  />
-                  <span>
-                    Kelola Lomba
-                    {goalMeta.secondaryRaces.length > 0
-                      ? ` (${goalMeta.secondaryRaces.length})`
-                      : ""}
-                  </span>
-                </ToolbarButton>
-              </>
-            ) : null}
-
-            <ToolbarButton
-              href="/api/plan/calendar.ics"
-              download="cadenza-jadwal-lari.ics"
+          {goalMeta ? (
+            <StickerChip
+              variant="outline"
+              className="font-semibold normal-case"
             >
-              <CalendarIcon
-                className="h-3.5 w-3.5 text-primary"
-                aria-hidden="true"
-              />
-              <span>Ekspor Kalender (.ics)</span>
-            </ToolbarButton>
+              {goalMeta.surface === "trail" ? (
+                <Mountain
+                  className="h-3.5 w-3.5 text-accent"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Route className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+              )}
+              <span>
+                {goalMeta.surface === "trail"
+                  ? "Trail (Lintas Alam)"
+                  : "Road (Jalan Raya)"}
+                {goalMeta.eventName ? ` · ${goalMeta.eventName}` : ""}
+              </span>
+            </StickerChip>
+          ) : null}
 
-            <ToolbarButton
-              variant="danger"
-              onClick={() => setCancelSheetOpen(true)}
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Batalkan Rencana</span>
-            </ToolbarButton>
-
-            <SegmentedTabs
-              ariaLabel="Mode tampilan kalender"
-              layoutGroupId="plan-view-mode"
-              value={viewMode}
-              onChange={setViewMode}
-              options={[
-                { value: "week", label: copy.viewWeek },
-                { value: "month", label: copy.viewMonth },
-              ]}
-            />
-          </div>
+          {activeWeek?.isCutback ? (
+            <StickerChip variant="easy">{copy.cutbackBadge}</StickerChip>
+          ) : null}
         </div>
 
-        {!raceDate && goalMeta ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/5 px-3.5 py-2.5 text-xs">
-            <p className="text-foreground">
-              Sedang di mode <strong>Blok Latihan</strong> (s.d.{" "}
-              <span className="font-semibold tabular-nums">
-                {formatIsoDateShortId(goalMeta.planEndDate)}
-              </span>
-              ). Baru mendaftar event lomba di tengah jalan?
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setEditGoalForceRaceMode(true);
-                setEditGoalSheetOpen(true);
-              }}
-              className="min-h-[36px] shrink-0 cursor-pointer rounded-lg border border-primary bg-primary px-3 py-1.5 font-semibold text-on-primary transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-            >
-              Tambahkan Event &amp; Sesuaikan Jadwal
-            </button>
-          </div>
-        ) : null}
-
-        {viewMode === "week" && activeWeek ? (
-          <div className="space-y-4 border-t border-border pt-3.5">
-            <div className="flex items-center justify-between gap-3">
-              <button
-                type="button"
-                aria-label={copy.prevLabel}
-                disabled={selectedWeekIndex <= (weeks[0]?.weekIndex ?? 1)}
-                onClick={() => setSelectedWeekIndex((w) => Math.max(1, w - 1))}
-                className="flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center rounded-xl border border-border bg-surface-2 text-foreground hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+        <div className="flex flex-wrap items-center gap-2">
+          {goalMeta ? (
+            <>
+              <ToolbarButton
+                onClick={() => {
+                  setEditGoalForceRaceMode(false);
+                  setEditGoalSheetOpen(true);
+                }}
               >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              </button>
+                <Pencil className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                <span>Edit Target</span>
+              </ToolbarButton>
+              <ToolbarButton onClick={() => setRaceSheetOpen(true)}>
+                <Trophy className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                <span>
+                  Kelola Lomba
+                  {goalMeta.secondaryRaces.length > 0
+                    ? ` (${goalMeta.secondaryRaces.length})`
+                    : ""}
+                </span>
+              </ToolbarButton>
+            </>
+          ) : null}
 
-              <div className="min-w-0 flex-1 space-y-1.5 text-center">
-                <div className="flex flex-wrap items-baseline justify-center gap-2">
-                  <p className="text-base font-bold text-foreground tabular-nums">
-                    Minggu {activeWeek.weekIndex} dari {weeks.length}
-                  </p>
-                  <span className="text-xs font-medium text-muted tabular-nums">
-                    ·{" "}
-                    {copy.targetVolumeLabel(
-                      weekCompletedKm,
-                      activeWeek.targetKm,
-                    )}
-                    {activeWeek.targetElevationM &&
-                    activeWeek.targetElevationM > 0
-                      ? ` · +${activeWeek.targetElevationM.toLocaleString("id-ID")} m Total Tanjakan`
-                      : ""}
-                  </span>
+          <ToolbarButton
+            href="/api/plan/calendar.ics"
+            download="cadenza-jadwal-lari.ics"
+          >
+            <CalendarIcon
+              className="h-3.5 w-3.5 text-muted"
+              aria-hidden="true"
+            />
+            <span>Ekspor Kalender (.ics)</span>
+          </ToolbarButton>
+
+          <ToolbarButton
+            variant="danger"
+            onClick={() => setCancelSheetOpen(true)}
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Batalkan Rencana</span>
+          </ToolbarButton>
+        </div>
+      </div>
+
+      {/* FR-20c Post-Race Recovery Banner on /plan */}
+      {daysSinceRace !== null && daysSinceRace > 0 ? (
+        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-zone-easy-strong/40 bg-zone-easy/10 p-4 sm:flex-row sm:items-center">
+          <div className="flex items-start gap-2.5">
+            <ShieldCheck
+              className="mt-0.5 h-5 w-5 shrink-0 text-zone-easy-strong dark:text-zone-easy"
+              aria-hidden="true"
+            />
+            <div>
+              <p className="text-sm font-bold text-foreground">
+                Pemulihan Pasca-Lomba (Hari ke-{Math.min(14, daysSinceRace)}{" "}
+                dari 14)
+              </p>
+              <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                Hari lomba utama sudah terlewati. Prioritaskan lari pemulihan
+                ringan selama 7–14 hari sebelum memulai blok target lomba baru.
+              </p>
+            </div>
+          </div>
+          <Link href="/onboarding" className="shrink-0">
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              className="min-h-[44px] gap-1.5"
+            >
+              <span>Mulai Blok Baru Aman</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+          </Link>
+        </div>
+      ) : null}
+
+      {/* Mid-block Add Event Notice (no raceDate yet) */}
+      {!raceDate && goalMeta ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/25 bg-accent/5 px-4 py-3 text-xs">
+          <p className="text-foreground">
+            Sedang di mode <strong>Blok Latihan</strong> (s.d.{" "}
+            <span className="font-semibold tabular-nums">
+              {formatIsoDateShortId(goalMeta.planEndDate)}
+            </span>
+            ). Baru mendaftar event lomba di tengah jalan?
+          </p>
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={() => {
+              setEditGoalForceRaceMode(true);
+              setEditGoalSheetOpen(true);
+            }}
+            className="min-h-[44px] shrink-0"
+          >
+            Tambahkan Event &amp; Sesuaikan Jadwal
+          </Button>
+        </div>
+      ) : null}
+
+      {/* Main 2-Column Editorial Grid: Agenda on left (desktop) / top (mobile); Side Panel right / bottom */}
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10">
+        <div className="space-y-6 lg:col-span-8">
+          {viewMode === "week" && activeWeek ? (
+            <>
+              {/* Editorial Week Hero Header */}
+              <div className="space-y-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <div className="flex items-baseline gap-2.5">
+                      <h2 className="text-3xl font-extrabold tracking-tight text-foreground tabular-nums sm:text-4xl">
+                        Minggu {activeWeek.weekIndex}
+                      </h2>
+                      <span className="text-sm font-medium text-muted tabular-nums">
+                        dari {weeks.length}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-muted tabular-nums">
+                      {formatIsoDateShortId(weekStartIso)} –{" "}
+                      {formatIsoDateShortId(weekEndIso)} ·{" "}
+                      {PHASE_LABELS[activeWeek.phase]}
+                      {activeWeek.targetElevationM &&
+                      activeWeek.targetElevationM > 0
+                        ? ` · +${activeWeek.targetElevationM.toLocaleString("id-ID")} m Total Tanjakan`
+                        : ""}
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      aria-label={copy.prevLabel}
+                      disabled={selectedWeekIndex <= (weeks[0]?.weekIndex ?? 1)}
+                      onClick={() =>
+                        setSelectedWeekIndex((w) => Math.max(1, w - 1))
+                      }
+                      className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={copy.nextLabel}
+                      disabled={
+                        selectedWeekIndex >=
+                        (weeks[weeks.length - 1]?.weekIndex ?? 1)
+                      }
+                      onClick={() =>
+                        setSelectedWeekIndex((w) =>
+                          Math.min(
+                            weeks[weeks.length - 1]?.weekIndex ?? w,
+                            w + 1,
+                          ),
+                        )
+                      }
+                      className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
-                <div
-                  aria-hidden="true"
-                  className="mx-auto h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-surface-3"
-                >
+
+                {/* Running Progress Readout + Accent Bar */}
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted tabular-nums">
+                    <span>
+                      <strong className="text-foreground">
+                        {completedRunCount}
+                      </strong>{" "}
+                      dari {weekRunSessions.length} sesi lari selesai
+                    </span>
+                    <span>
+                      <strong className="text-foreground">
+                        {weekCompletedKm}
+                      </strong>{" "}
+                      dari {activeWeek.targetKm} km
+                    </span>
+                  </div>
                   <div
-                    style={{ width: `${weekPct}%` }}
-                    className="h-full rounded-full bg-primary transition-all"
-                  />
+                    aria-hidden="true"
+                    className="h-2 w-full overflow-hidden rounded-full bg-surface-3"
+                  >
+                    <div
+                      style={{ width: `${weekPct}%` }}
+                      className="h-full rounded-full bg-accent transition-all"
+                    />
+                  </div>
+                </div>
+
+                {/* 7-Day Glance Strip */}
+                <div className="grid grid-cols-7 gap-1 pt-1 sm:gap-2">
+                  {sevenDayGroups.map((day) => {
+                    const variant: ZoneStyleVariant = day.primarySession
+                      ? SESSION_TYPE_ZONE_VARIANT[day.primarySession.type]
+                      : "rest";
+                    const shortTag = day.primarySession
+                      ? SESSION_TYPE_SHORT_LABELS[day.primarySession.type]
+                      : "Libur";
+                    const dayNum = day.date.slice(8, 10).replace(/^0/, "");
+
+                    return (
+                      <div
+                        key={day.date}
+                        className={`flex flex-col items-center rounded-xl border px-0.5 py-2 text-center sm:px-1 ${
+                          day.isToday
+                            ? "border-accent bg-accent/10"
+                            : "border-border/70 bg-surface-2/50"
+                        }`}
+                      >
+                        <span className="text-[10px] font-semibold text-muted uppercase">
+                          {getShortDayLabelId(day.dow)}
+                        </span>
+                        <span
+                          className={`mt-0.5 text-xs font-bold tabular-nums ${
+                            day.isToday ? "text-accent" : "text-foreground"
+                          }`}
+                        >
+                          {dayNum}
+                        </span>
+                        <span
+                          className={`mt-1.5 h-2 w-2 rounded-full ${DOT_CLASS[variant]}`}
+                          aria-hidden="true"
+                        />
+                        <span className="mt-1 max-w-full truncate text-[9px] font-semibold tracking-tight text-foreground sm:text-[10px]">
+                          {shortTag}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Intensity Filter Pills (dim non-matching rows) */}
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  {(
+                    [
+                      { id: "all", label: `Semua (${filterCounts.all})` },
+                      {
+                        id: "easy",
+                        label: `Lari Santai (${filterCounts.easy})`,
+                      },
+                      {
+                        id: "speed",
+                        label: `Cepat & Tempo (${filterCounts.speed})`,
+                      },
+                      {
+                        id: "long_run",
+                        label: `Long Run (${filterCounts.long_run})`,
+                      },
+                      ...(filterCounts.support > 0
+                        ? [
+                            {
+                              id: "support" as const,
+                              label: `Kekuatan & Mobilitas (${filterCounts.support})`,
+                            },
+                          ]
+                        : []),
+                      {
+                        id: "rest",
+                        label: `Istirahat (${filterCounts.rest})`,
+                      },
+                    ] as const
+                  ).map((item) => {
+                    const active = weekFilter === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setWeekFilter(item.id)}
+                        className={`min-h-[36px] cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
+                          active
+                            ? "border-primary bg-primary text-on-primary"
+                            : "border-border bg-surface text-muted hover:text-foreground"
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              <button
-                type="button"
-                aria-label={copy.nextLabel}
-                disabled={
-                  selectedWeekIndex >= (weeks[weeks.length - 1]?.weekIndex ?? 1)
-                }
-                onClick={() =>
-                  setSelectedWeekIndex((w) =>
-                    Math.min(weeks[weeks.length - 1]?.weekIndex ?? w, w + 1),
-                  )
-                }
-                className="flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center rounded-xl border border-border bg-surface-2 text-foreground hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
+              {/* Editorial 7-Day Agenda List (hairline divided rows; today highlighted with accent frame) */}
+              <div className="divide-y divide-border border-y border-border">
+                {sevenDayGroups.map((day) => {
+                  const isDimmed = !matchesWeekFilter(day);
 
-            {/* 7-Day Glance Strip: Instantly see which days are Easy, Speed, Long Run, or Rest */}
-            <div className="grid grid-cols-7 gap-1 sm:gap-2">
-              {sevenDayGroups.map((day) => {
-                const variant: ZoneStyleVariant = day.primarySession
-                  ? SESSION_TYPE_ZONE_VARIANT[day.primarySession.type]
-                  : "rest";
-                const shortTag = day.primarySession
-                  ? SESSION_TYPE_SHORT_LABELS[day.primarySession.type]
-                  : "Libur";
-                const dayNum = day.date.slice(8, 10).replace(/^0/, "");
-
-                return (
-                  <div
-                    key={day.date}
-                    className={`flex flex-col items-center rounded-xl border px-0.5 py-2 text-center sm:px-1 ${
-                      day.isToday
-                        ? "border-primary bg-primary/10"
-                        : "border-border bg-surface-2/70"
-                    }`}
-                  >
-                    <span className="text-[10px] font-semibold text-muted uppercase">
-                      {getShortDayLabelId(day.dow)}
-                    </span>
-                    <span className="mt-0.5 text-xs font-bold text-foreground tabular-nums">
-                      {dayNum}
-                    </span>
-                    <span
-                      className={`mt-1.5 h-2 w-2 rounded-full ${DOT_CLASS[variant]}`}
-                      aria-hidden="true"
-                    />
-                    <span className="mt-1 max-w-full truncate text-[9px] font-semibold tracking-tight text-foreground sm:text-[10px]">
-                      {shortTag}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Quick Intensity Filter Pills */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  { id: "all", label: `Semua (${filterCounts.all})` },
-                  { id: "easy", label: `Lari Santai (${filterCounts.easy})` },
-                  {
-                    id: "speed",
-                    label: `Cepat & Tempo (${filterCounts.speed})`,
-                  },
-                  {
-                    id: "long_run",
-                    label: `Long Run (${filterCounts.long_run})`,
-                  },
-                  ...(filterCounts.support > 0
-                    ? [
-                        {
-                          id: "support" as const,
-                          label: `Kekuatan (${filterCounts.support})`,
-                        },
-                      ]
-                    : []),
-                  { id: "rest", label: `Istirahat (${filterCounts.rest})` },
-                ] as const
-              ).map((item) => {
-                const active = weekFilter === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setWeekFilter(item.id)}
-                    className={`min-h-[32px] cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
-                      active
-                        ? "border-primary bg-primary text-on-primary"
-                        : "border-border bg-surface-2 text-muted hover:text-foreground"
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ) : (
-          <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
-            <button
-              type="button"
-              aria-label="Bulan sebelumnya"
-              onClick={() => shiftMonth(-1)}
-              className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-xl border border-border bg-surface-2 text-foreground hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-            >
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-            </button>
-
-            <div className="flex items-center gap-2 text-base font-bold text-foreground">
-              <CalendarIcon
-                className="h-4 w-4 text-secondary"
-                aria-hidden="true"
-              />
-              <span>
-                {formatMonthYearId(monthCursor.year, monthCursor.month0)}
-              </span>
-            </div>
-
-            <button
-              type="button"
-              aria-label="Bulan berikutnya"
-              onClick={() => shiftMonth(1)}
-              className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-xl border border-border bg-surface-2 text-foreground hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-            >
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        )}
-      </BentoCard>
-
-      {viewMode === "week" ? (
-        <div className="space-y-2.5">
-          {visibleDays.length === 0 ? (
-            <BentoCard variant="inset" className="text-sm text-muted">
-              Tidak ada sesi untuk filter ini di Minggu{" "}
-              {activeWeek?.weekIndex ?? 1}.
-            </BentoCard>
-          ) : (
-            visibleDays.map((day) => {
-              if (!day.primarySession || day.primarySession.type === "rest") {
-                const dateLabel = `${getShortDayLabelId(day.dow)}, ${formatIsoDateShortId(day.date)}`;
-                return (
-                  <div
-                    key={day.date}
-                    className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs ${
-                      day.isToday
-                        ? "border-primary bg-surface"
-                        : "border-border bg-surface-2/50"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <Coffee
-                        className="h-4 w-4 shrink-0 text-muted"
-                        aria-hidden="true"
-                      />
-                      <div>
-                        <span className="font-semibold text-foreground">
-                          Hari Istirahat &amp; Pemulihan
-                        </span>
-                        <span className="ml-2 text-muted tabular-nums">
-                          {dateLabel}
-                        </span>
+                  if (
+                    !day.primarySession ||
+                    day.primarySession.type === "rest"
+                  ) {
+                    const dateLabel = `${getShortDayLabelId(day.dow)}, ${formatIsoDateShortId(day.date)}`;
+                    return (
+                      <div
+                        key={day.date}
+                        className={`flex items-center justify-between gap-3 py-3.5 text-xs transition-opacity ${
+                          isDimmed ? "opacity-35" : ""
+                        } ${
+                          day.isToday
+                            ? "my-1.5 rounded-2xl border border-accent bg-accent/5 px-4 ring-1 ring-accent/20"
+                            : "px-2"
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <Coffee
+                            className="h-4 w-4 shrink-0 text-muted"
+                            aria-hidden="true"
+                          />
+                          <div>
+                            <span className="font-semibold text-foreground">
+                              Hari Istirahat &amp; Pemulihan
+                            </span>
+                            <span className="ml-2 text-muted tabular-nums">
+                              {dateLabel}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          {day.isToday ? (
+                            <StickerChip variant="volt" size="sm">
+                              Hari Ini
+                            </StickerChip>
+                          ) : null}
+                          <span className="rounded-lg bg-surface-2 px-2.5 py-0.5 text-[11px] font-semibold text-muted">
+                            Libur
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                    <span className="rounded-lg bg-surface-3 px-2 py-0.5 text-[11px] font-semibold text-muted">
-                      Libur
-                    </span>
-                  </div>
-                );
-              }
+                    );
+                  }
 
-              return (
-                <SessionCard
-                  key={day.primarySession.id}
-                  session={day.primarySession}
-                  isToday={day.isToday}
-                  companionSessions={day.companionSessions}
-                  hrBySessionId={hrBySessionId}
-                />
-              );
-            })
+                  return (
+                    <div
+                      key={day.primarySession.id}
+                      className={day.isToday ? "py-2" : ""}
+                    >
+                      <SessionCard
+                        session={day.primarySession}
+                        isToday={day.isToday}
+                        companionSessions={day.companionSessions}
+                        hrBySessionId={hrBySessionId}
+                        appearance="row"
+                        dimmed={isDimmed}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            /* Real Multi-Month Calendar Grid */
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+                    {formatMonthYearId(monthCursor.year, monthCursor.month0)}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-muted">
+                    Ketuk tanggal untuk melihat rincian sesi pada hari tersebut.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-label="Bulan sebelumnya"
+                    onClick={() => shiftMonth(-1)}
+                    className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-foreground hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                  >
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Bulan berikutnya"
+                    onClick={() => shiftMonth(1)}
+                    className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-foreground hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                  >
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-2 border-y border-border py-4">
+                <div className="grid grid-cols-7 gap-1 text-center">
+                  {DAY_SHORT_MON_FIRST.map((day) => (
+                    <span
+                      key={day}
+                      className="text-[11px] font-bold text-muted uppercase"
+                    >
+                      {day}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-7 gap-1">
+                  {monthCells.map((cell) => {
+                    const isSelected = cell.date === selectedDate;
+                    const dayNum = cell.date.slice(8, 10).replace(/^0/, "");
+                    const nonRest = cell.sessions.filter(
+                      (s) => s.type !== "rest",
+                    );
+
+                    return (
+                      <button
+                        key={cell.date}
+                        type="button"
+                        onClick={() => setSelectedDate(cell.date)}
+                        aria-pressed={isSelected}
+                        aria-label={`${formatIsoDateShortId(cell.date)}${nonRest.length > 0 ? `, ${nonRest.length} sesi` : ""}`}
+                        className={`flex min-h-[52px] cursor-pointer flex-col items-center justify-between rounded-xl border p-1.5 transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
+                          isSelected
+                            ? "border-accent bg-surface-2 shadow-xs"
+                            : cell.isToday
+                              ? "border-accent/50 bg-accent/5"
+                              : "border-transparent hover:bg-surface-2"
+                        } ${!cell.inCurrentMonth ? "opacity-40" : ""}`}
+                      >
+                        <span
+                          className={`text-xs font-bold tabular-nums ${
+                            cell.isToday
+                              ? "rounded-full bg-accent px-2 py-0.5 text-on-accent"
+                              : "text-foreground"
+                          }`}
+                        >
+                          {dayNum}
+                        </span>
+
+                        <div className="flex items-center gap-0.5">
+                          {nonRest.slice(0, 3).map((s) => (
+                            <span
+                              key={s.id}
+                              aria-hidden="true"
+                              className={`h-1.5 w-1.5 rounded-full ${DOT_CLASS[SESSION_TYPE_ZONE_VARIANT[s.type]]}`}
+                            />
+                          ))}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-3 text-[11px] text-muted">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className={`h-2 w-2 rounded-full ${DOT_CLASS.easy}`}
+                    />
+                    Lari Santai
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className={`h-2 w-2 rounded-full ${DOT_CLASS.steady}`}
+                    />
+                    Lari Panjang
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className={`h-2 w-2 rounded-full ${DOT_CLASS.tempo}`}
+                    />
+                    Lari Tempo &amp; Cepat
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className={`h-2 w-2 rounded-full ${DOT_CLASS.strength}`}
+                    />
+                    Kekuatan
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className={`h-2 w-2 rounded-full ${DOT_CLASS.mobility}`}
+                    />
+                    Mobilitas
+                  </span>
+                </div>
+              </div>
+
+              <section aria-live="polite" className="space-y-3">
+                <h3 className="text-sm font-bold text-foreground">
+                  Jadwal {formatIsoDateShortId(selectedDate)}
+                </h3>
+                {selectedDaySessions.length > 0 ? (
+                  selectedDaySessions.map((session) => (
+                    <SessionCard
+                      key={session.id}
+                      session={session}
+                      isToday={session.date === todayIso}
+                      hrBySessionId={hrBySessionId}
+                      appearance="card"
+                    />
+                  ))
+                ) : (
+                  <p className="rounded-xl bg-surface-2 p-4 text-sm text-muted">
+                    {copy.emptyDay}
+                  </p>
+                )}
+              </section>
+            </div>
           )}
         </div>
-      ) : (
-        <div className="space-y-4">
-          <BentoCard className="p-3 sm:p-4">
-            <div className="mb-2 grid grid-cols-7 gap-1 text-center">
-              {DAY_SHORT_MON_FIRST.map((day) => (
-                <span
-                  key={day}
-                  className="text-[11px] font-bold text-muted uppercase"
+
+        {/* Right Side Panel (moves below agenda on mobile) */}
+        <aside className="space-y-6 lg:col-span-4">
+          {/* Focal Countdown Card */}
+          <BentoCard variant="accent" className="space-y-4 p-5">
+            {raceDate ? (
+              <>
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold text-accent">
+                    Lomba Utama
+                  </p>
+                  <p className="text-base font-bold text-foreground">
+                    {goalMeta?.eventName ||
+                      formatDistanceLabelKm(goalMeta?.distanceM)}{" "}
+                    · {formatIsoDateShortId(raceDate)}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-5xl font-extrabold tracking-tight text-foreground tabular-nums">
+                    {raceDaysRemaining !== null && raceDaysRemaining >= 0
+                      ? raceDaysRemaining
+                      : 0}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted">
+                    {raceDaysRemaining === 0
+                      ? "Hari lomba tiba!"
+                      : raceDaysRemaining && raceDaysRemaining > 0
+                        ? `hari lagi. Kamu ada di Minggu ${activeWeek?.weekIndex ?? 1} dari ${weeks.length}.`
+                        : `Hari lomba terlewati. Kamu ada di Minggu ${activeWeek?.weekIndex ?? 1} dari ${weeks.length}.`}
+                  </p>
+                </div>
+              </>
+            ) : (
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold text-accent">
+                  Blok Latihan Terstruktur
+                </p>
+                <p className="text-2xl font-extrabold tracking-tight text-foreground tabular-nums">
+                  {weeks.length} minggu
+                </p>
+                <p className="text-xs leading-relaxed text-muted">
+                  Aktif sampai{" "}
+                  {goalMeta
+                    ? formatIsoDateShortId(goalMeta.planEndDate)
+                    : "akhir blok"}
+                  . Kamu ada di Minggu {activeWeek?.weekIndex ?? 1} dari{" "}
+                  {weeks.length}.
+                </p>
+              </div>
+            )}
+
+            {/* Dynamic N-Week Progression Strip */}
+            {weeks.length > 0 ? (
+              <div className="space-y-2 pt-1">
+                <div
+                  className="flex items-center gap-1"
+                  aria-label={`Posisi minggu ${activeWeek?.weekIndex ?? 1} dari ${weeks.length}`}
                 >
-                  {day}
-                </span>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-7 gap-1">
-              {monthCells.map((cell) => {
-                const isSelected = cell.date === selectedDate;
-                const dayNum = cell.date.slice(8, 10).replace(/^0/, "");
-                const nonRest = cell.sessions.filter((s) => s.type !== "rest");
-
-                return (
-                  <button
-                    key={cell.date}
-                    type="button"
-                    onClick={() => setSelectedDate(cell.date)}
-                    aria-pressed={isSelected}
-                    aria-label={`${formatIsoDateShortId(cell.date)}${nonRest.length > 0 ? `, ${nonRest.length} sesi` : ""}`}
-                    className={`flex min-h-[48px] cursor-pointer flex-col items-center justify-between rounded-xl border p-1.5 transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
-                      isSelected
-                        ? "border-primary bg-surface-2 shadow-sm"
-                        : cell.isToday
-                          ? "border-volt bg-volt/15"
-                          : "border-transparent hover:bg-surface-2"
-                    } ${!cell.inCurrentMonth ? "opacity-40" : ""}`}
-                  >
-                    <span
-                      className={`text-xs font-bold tabular-nums ${
-                        cell.isToday
-                          ? "rounded-full bg-volt px-1.5 py-0.5 text-ink"
-                          : "text-foreground"
-                      }`}
-                    >
-                      {dayNum}
-                    </span>
-
-                    <div className="flex items-center gap-0.5">
-                      {nonRest.slice(0, 3).map((s) => (
-                        <span
-                          key={s.id}
-                          aria-hidden="true"
-                          className={`h-1.5 w-1.5 rounded-full ${DOT_CLASS[SESSION_TYPE_ZONE_VARIANT[s.type]]}`}
-                        />
-                      ))}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+                  {weeks.map((wk) => {
+                    const isCurrent = wk.weekIndex === activeWeek?.weekIndex;
+                    const isPast =
+                      activeWeek !== null &&
+                      wk.weekIndex < activeWeek.weekIndex;
+                    return (
+                      <button
+                        key={wk.id}
+                        type="button"
+                        onClick={() => {
+                          setViewMode("week");
+                          setSelectedWeekIndex(wk.weekIndex);
+                        }}
+                        title={`Minggu ${wk.weekIndex} · ${PHASE_LABELS[wk.phase]}`}
+                        aria-label={`Minggu ${wk.weekIndex}`}
+                        className={`h-2.5 flex-1 cursor-pointer rounded-full transition-colors ${
+                          isCurrent
+                            ? "bg-accent"
+                            : isPast
+                              ? "bg-foreground/30 hover:bg-foreground/50"
+                              : "bg-surface-3 hover:bg-border-strong/50"
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+                <p className="text-xs leading-relaxed text-muted">
+                  {roadmapText}
+                </p>
+              </div>
+            ) : null}
           </BentoCard>
 
-          <section aria-live="polite" className="space-y-2.5">
-            <h2 className="text-xs font-bold tracking-wider text-muted uppercase">
-              Jadwal {formatIsoDateShortId(selectedDate)}
-            </h2>
-            {selectedDaySessions.length > 0 ? (
-              selectedDaySessions.map((session) => (
-                <SessionCard
-                  key={session.id}
-                  session={session}
-                  isToday={session.date === todayIso}
-                  hrBySessionId={hrBySessionId}
-                />
-              ))
-            ) : (
-              <BentoCard variant="inset" className="text-sm text-muted">
-                {copy.emptyDay}
-              </BentoCard>
-            )}
-          </section>
-        </div>
-      )}
+          {/* Ringkasan Minggu Ini (hairline rows, zero nested cards) */}
+          {activeWeek ? (
+            <section className="space-y-3 border-t border-border pt-5">
+              <h3 className="text-sm font-bold text-foreground">
+                Ringkasan minggu ini
+              </h3>
+              <dl className="divide-y divide-border text-xs">
+                <div className="flex items-center justify-between py-2.5">
+                  <dt className="text-muted">Target jarak lari</dt>
+                  <dd className="font-bold text-foreground tabular-nums">
+                    {activeWeek.targetKm} km
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between py-2.5">
+                  <dt className="text-muted">Sesi lari</dt>
+                  <dd className="font-bold text-foreground tabular-nums">
+                    {weekRunSessions.length} sesi
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between py-2.5">
+                  <dt className="text-muted">Sesi pendukung</dt>
+                  <dd className="font-bold text-foreground tabular-nums">
+                    {weekSupportSummary.count} ({weekSupportSummary.labelText})
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between py-2.5">
+                  <dt className="text-muted">Hari istirahat</dt>
+                  <dd className="font-bold text-foreground tabular-nums">
+                    {filterCounts.rest}
+                  </dd>
+                </div>
+                {activeWeek.targetElevationM &&
+                activeWeek.targetElevationM > 0 ? (
+                  <div className="flex items-center justify-between py-2.5">
+                    <dt className="text-muted">Total Tanjakan</dt>
+                    <dd className="font-bold text-foreground tabular-nums">
+                      +{activeWeek.targetElevationM.toLocaleString("id-ID")} m
+                    </dd>
+                  </div>
+                ) : null}
+              </dl>
+            </section>
+          ) : null}
 
+          {/* Multi-Race Management Summary */}
+          {goalMeta ? (
+            <section className="space-y-3 border-t border-border pt-5">
+              <div>
+                <h3 className="text-sm font-bold text-foreground">
+                  Kelola Lomba Utama &amp; Multi-Race
+                </h3>
+                <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                  Lomba Utama menentukan seluruh jadwal latihanmu.
+                </p>
+              </div>
+
+              <div className="divide-y divide-border text-xs">
+                <div className="py-2.5">
+                  <p className="font-semibold text-foreground">
+                    {goalMeta.eventName ||
+                      formatDistanceLabelKm(goalMeta.distanceM)}
+                  </p>
+                  <p className="mt-0.5 text-muted tabular-nums">
+                    {raceDate
+                      ? `${formatIsoDateShortId(raceDate)} · Lomba Utama`
+                      : "Blok latihan tanpa tanggal lomba"}
+                  </p>
+                </div>
+                {goalMeta.secondaryRaces.map((r) => (
+                  <div key={r.id} className="py-2.5">
+                    <p className="font-semibold text-foreground">{r.name}</p>
+                    <p className="mt-0.5 text-muted tabular-nums">
+                      {formatIsoDateShortId(r.date)} ·{" "}
+                      {Math.round((r.distanceM / 1000) * 10) / 10} km ·{" "}
+                      {r.priority === "tune_up"
+                        ? "Lomba Uji Coba"
+                        : "Lomba Santai"}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setRaceSheetOpen(true)}
+                className="min-h-[44px] w-full"
+              >
+                Kelola &amp; Tambah Lomba
+              </Button>
+            </section>
+          ) : null}
+
+          {/* Cancel Plan Trigger */}
+          <section className="space-y-3 border-t border-border pt-5">
+            <div>
+              <h3 className="text-sm font-bold text-foreground">
+                Batalkan rencana latihan
+              </h3>
+              <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                Rencana dan target aktif akan diarsipkan. Semua catatan lari,
+                aktivitas jam tangan, dan progresmu tetap tersimpan.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              onClick={() => setCancelSheetOpen(true)}
+              className="min-h-[44px] w-full"
+            >
+              Batalkan Rencana Latihan
+            </Button>
+          </section>
+        </aside>
+      </div>
+
+      {/* Multi-Race Sheet */}
       {goalMeta ? (
         <Sheet
           open={raceSheetOpen}
@@ -980,8 +1377,8 @@ export function PlanCalendar({
         >
           <div className="space-y-5">
             <div>
-              <h2 className="flex items-center gap-2 font-display text-lg font-bold text-foreground">
-                <Trophy className="h-5 w-5 text-primary" aria-hidden="true" />
+              <h2 className="flex items-center gap-2 text-lg font-bold text-foreground">
+                <Trophy className="h-5 w-5 text-accent" aria-hidden="true" />
                 <span>Kelola Lomba Utama &amp; Multi-Race</span>
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-muted">
@@ -992,10 +1389,9 @@ export function PlanCalendar({
               </p>
             </div>
 
-            {/* Active Main Goal Summary */}
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface-2 px-3.5 py-3">
               <div className="min-w-0">
-                <p className="font-mono text-[10px] font-bold tracking-wider text-primary uppercase">
+                <p className="text-[11px] font-bold text-accent">
                   {raceDate ? "Lomba Utama Saat Ini" : "Blok Latihan Saat Ini"}
                 </p>
                 <p className="truncate text-sm font-semibold text-foreground">
@@ -1019,7 +1415,7 @@ export function PlanCalendar({
                   setEditGoalForceRaceMode(!raceDate);
                   setEditGoalSheetOpen(true);
                 }}
-                className="min-h-[40px] px-3 text-xs"
+                className="min-h-[44px] px-3 text-xs"
               >
                 <Pencil className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
                 <span>{raceDate ? "Edit Target" : "Ubah ke Versi Lomba"}</span>
@@ -1028,7 +1424,7 @@ export function PlanCalendar({
 
             {goalMeta.secondaryRaces.length > 0 ? (
               <div className="space-y-2">
-                <h3 className="font-mono text-[11px] font-bold tracking-wider text-muted uppercase">
+                <h3 className="text-xs font-bold text-muted">
                   Lomba Sisipan Terdaftar ({goalMeta.secondaryRaces.length}/3)
                 </h3>
                 <ul className="space-y-2">
@@ -1058,13 +1454,13 @@ export function PlanCalendar({
                           onClick={() =>
                             handlePromoteSecondaryRace(r.id, r.name)
                           }
-                          className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-foreground transition-colors hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none disabled:opacity-40"
+                          className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-foreground transition-colors hover:border-accent hover:text-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:opacity-40"
                         >
                           {secPromotingId === r.id ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
                           ) : (
                             <Crown
-                              className="h-3.5 w-3.5 text-primary"
+                              className="h-3.5 w-3.5 text-accent"
                               aria-hidden="true"
                             />
                           )}
@@ -1077,7 +1473,7 @@ export function PlanCalendar({
                           }
                           aria-label={`Hapus ${r.name}`}
                           onClick={() => handleDeleteSecondaryRace(r.id)}
-                          className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-muted hover:text-danger focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none disabled:opacity-40"
+                          className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-muted hover:text-danger focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:opacity-40"
                         >
                           {secDeletingId === r.id ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
@@ -1098,7 +1494,7 @@ export function PlanCalendar({
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-                  <Plus className="h-4 w-4 text-primary" aria-hidden="true" />
+                  <Plus className="h-4 w-4 text-accent" aria-hidden="true" />
                   <span>Tambah Lomba / Tiket Baru</span>
                 </div>
                 {goalMeta.secondaryRaces.length >= 3 ? (
@@ -1166,7 +1562,7 @@ export function PlanCalendar({
                     value={secName}
                     onChange={(e) => setSecName(e.target.value)}
                     placeholder="Mis. Maybank Marathon atau Jakarta 10K"
-                    className="min-h-[44px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                    className="min-h-[44px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                   />
                 </div>
                 <div>
@@ -1184,7 +1580,7 @@ export function PlanCalendar({
                     step={0.5}
                     value={secDistanceKm}
                     onChange={(e) => setSecDistanceKm(Number(e.target.value))}
-                    className="min-h-[44px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                    className="min-h-[44px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                   />
                 </div>
               </div>
@@ -1304,7 +1700,7 @@ export function PlanCalendar({
                       type="checkbox"
                       checked={secDemotePrevious}
                       onChange={(e) => setSecDemotePrevious(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-primary"
+                      className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-accent"
                     />
                     <span>
                       Simpan Lomba Utama sebelumnya sebagai Lomba Uji Coba (bila
@@ -1346,6 +1742,7 @@ export function PlanCalendar({
         </Sheet>
       ) : null}
 
+      {/* Edit Goal Sheet */}
       {goalMeta ? (
         <EditGoalSheet
           open={editGoalSheetOpen}
@@ -1367,6 +1764,7 @@ export function PlanCalendar({
         />
       ) : null}
 
+      {/* Cancel Plan Confirmation Sheet */}
       <Sheet
         open={cancelSheetOpen}
         onOpenChange={(open) => {
