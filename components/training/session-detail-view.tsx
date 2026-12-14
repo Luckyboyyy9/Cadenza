@@ -8,23 +8,29 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRightLeft,
+  Calendar,
   CalendarClock,
   CheckCircle2,
   ClipboardEdit,
   Download,
+  Flame,
+  Gauge,
+  HeartPulse,
   Loader2,
   Send,
   SkipForward,
+  SlidersHorizontal,
   Watch,
 } from "lucide-react";
 import {
   FEELING_OPTIONS,
   formatDurationMinutesId,
+  formatIsoDateLongId,
   formatIsoDateShortId,
   formatKmId,
   formatMetersAsKmId,
   formatPaceWindowId,
-  getShortDayLabelId,
+  getFullDayLabelId,
   PHASE_LABELS,
   SESSION_STATUS_LABELS,
   SESSION_TYPE_LABELS,
@@ -124,10 +130,19 @@ export function SessionDetailView({
   );
 
   const dow = getDayOfWeekIso(session.date);
-  const dateLabel = `${getShortDayLabelId(dow)}, ${formatIsoDateShortId(session.date)}`;
+  const dateLabel = `${getFullDayLabelId(dow)}, ${formatIsoDateLongId(session.date)}`;
   const isCompleted = optimisticStatus === "completed";
   const isRace = session.type === "race";
   const isRunSession = isRunningSessionType(session.type);
+
+  const effortTone =
+    !session.targetRpe || session.targetRpe <= 4
+      ? "Santai"
+      : session.targetRpe <= 6
+        ? "Menengah"
+        : session.targetRpe <= 8
+          ? "Kuat"
+          : "Maksimal";
 
   const handlePushToIntervals = async () => {
     if (pushingWatch) return;
@@ -345,32 +360,32 @@ export function SessionDetailView({
     <div className="space-y-4">
       <Toaster />
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <Link
           href="/plan"
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-sans text-xs font-semibold text-foreground hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 font-sans text-xs font-semibold text-foreground transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>{copy.backToPlan}</span>
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {week ? (
-            <span className="font-mono text-xs font-semibold text-muted">
+            <span className="inline-flex min-h-[28px] items-center rounded-full border border-border bg-surface px-3 py-0.5 font-mono text-xs font-semibold text-muted">
               {PHASE_LABELS[week.phase]} · Minggu {week.weekIndex}
             </span>
           ) : null}
-          <span
-            className={`rounded-lg px-2.5 py-1 font-mono text-xs font-bold ${
+          <StickerChip
+            variant={
               isCompleted
-                ? "bg-zone-easy text-ink"
+                ? "easy"
                 : optimisticStatus === "skipped"
-                  ? "bg-surface-3 text-muted"
-                  : "bg-surface-2 text-foreground"
-            }`}
+                  ? "rest"
+                  : "default"
+            }
           >
             {SESSION_STATUS_LABELS[optimisticStatus]}
-          </span>
+          </StickerChip>
         </div>
       </div>
 
@@ -387,7 +402,7 @@ export function SessionDetailView({
         </div>
       ) : null}
 
-      {/* 2-Column Executive Layout on Desktop */}
+      {/* 2-Column Balanced KORA Bento Layout */}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-7">
           {/* Main Session Hero Card */}
@@ -396,80 +411,120 @@ export function SessionDetailView({
               <StickerChip variant={SESSION_TYPE_ZONE_VARIANT[session.type]}>
                 {SESSION_TYPE_LABELS[session.type]}
               </StickerChip>
-              <span className="font-mono text-xs font-semibold text-muted tabular-nums">
-                {dateLabel}
-                {session.movedFrom
-                  ? ` (dari ${formatIsoDateShortId(session.movedFrom)})`
-                  : ""}
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 py-1 font-mono text-xs font-semibold text-muted tabular-nums">
+                <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {dateLabel}
+                  {session.movedFrom
+                    ? ` (dipindah dari ${formatIsoDateShortId(session.movedFrom)})`
+                    : ""}
+                </span>
               </span>
             </div>
 
             <div>
-              <h2 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              <h2 className="font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
                 {session.title}
               </h2>
-              <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 font-mono tabular-nums">
-                {session.plannedDistanceM && session.plannedDistanceM > 0 ? (
-                  <span className="font-display text-3xl font-bold text-foreground">
-                    {formatMetersAsKmId(session.plannedDistanceM)}
-                  </span>
-                ) : null}
-                {session.plannedDurationS && session.plannedDurationS > 0 ? (
-                  <span className="text-sm font-semibold text-muted">
-                    {formatDurationMinutesId(session.plannedDurationS)}
-                  </span>
-                ) : null}
-              </div>
+              {session.plannedDistanceM || session.plannedDurationS ? (
+                <div className="mt-2.5 flex flex-wrap items-center gap-2.5 font-mono tabular-nums">
+                  {session.plannedDistanceM && session.plannedDistanceM > 0 ? (
+                    <span className="font-display text-3xl font-extrabold text-foreground sm:text-4xl">
+                      {formatMetersAsKmId(session.plannedDistanceM)}
+                    </span>
+                  ) : null}
+                  {session.plannedDurationS && session.plannedDurationS > 0 ? (
+                    <span className="inline-flex items-center rounded-lg border border-border bg-surface-2 px-2.5 py-1 text-xs font-semibold text-muted">
+                      {formatDurationMinutesId(session.plannedDurationS)}
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
 
             <div
-              className={`grid gap-2.5 rounded-xl border border-border bg-surface-2 p-3 ${
+              className={`grid gap-2.5 ${
                 hrTarget && session.targetPaceLowS !== null
                   ? "grid-cols-1 sm:grid-cols-3"
                   : hrTarget || session.targetPaceLowS !== null
-                    ? "grid-cols-2"
+                    ? "grid-cols-1 sm:grid-cols-2"
                     : "grid-cols-1"
               }`}
             >
               {hrTarget ? (
-                <div>
-                  <span className="block font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
-                    Target Detak Jantung
+                <div className="flex flex-col justify-between gap-1.5 rounded-xl border border-border bg-surface-2 p-3.5">
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                    <HeartPulse
+                      className="h-3.5 w-3.5 text-primary"
+                      aria-hidden="true"
+                    />
+                    <span>Target Detak Jantung</span>
                   </span>
-                  <span className="mt-0.5 block font-mono text-sm font-bold text-foreground tabular-nums">
-                    Zona {hrTarget.zoneNumber}: {hrTarget.minBpm}–
-                    {hrTarget.maxBpm} denyut/menit
-                  </span>
+                  <div>
+                    <span className="block font-mono text-base font-extrabold text-foreground tabular-nums">
+                      {hrTarget.minBpm}–{hrTarget.maxBpm}
+                    </span>
+                    <span className="mt-0.5 block font-mono text-[11px] font-medium text-muted">
+                      Zona {hrTarget.zoneNumber} · denyut/menit
+                    </span>
+                  </div>
                 </div>
               ) : null}
               {session.targetPaceLowS !== null ? (
-                <div>
-                  <span className="block font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
-                    {copy.paceTargetLabel}
+                <div className="flex flex-col justify-between gap-1.5 rounded-xl border border-border bg-surface-2 p-3.5">
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                    <Gauge
+                      className="h-3.5 w-3.5 text-primary"
+                      aria-hidden="true"
+                    />
+                    <span>{copy.paceTargetLabel}</span>
                   </span>
-                  <span className="mt-0.5 block font-mono text-sm font-bold text-foreground tabular-nums">
-                    {formatPaceWindowId(
-                      session.targetPaceLowS,
-                      session.targetPaceHighS,
-                    )}
-                  </span>
+                  <div>
+                    <span className="block font-mono text-base font-extrabold text-foreground tabular-nums">
+                      {formatPaceWindowId(
+                        session.targetPaceLowS,
+                        session.targetPaceHighS,
+                      ).replace(" /km", "")}
+                    </span>
+                    <span className="mt-0.5 block font-mono text-[11px] font-medium text-muted">
+                      menit per kilometer
+                    </span>
+                  </div>
                 </div>
               ) : null}
-              <div>
-                <span className="block font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
-                  {copy.rpeTargetLabel}
+              <div className="flex flex-col justify-between gap-1.5 rounded-xl border border-border bg-surface-2 p-3.5">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                  <Flame
+                    className="h-3.5 w-3.5 text-primary"
+                    aria-hidden="true"
+                  />
+                  <span>{copy.rpeTargetLabel}</span>
                 </span>
-                <span className="mt-0.5 block font-mono text-sm font-bold text-foreground tabular-nums">
-                  {session.targetRpe ? `${session.targetRpe}/10` : "Fleksibel"}
-                </span>
+                <div>
+                  <span className="block font-mono text-base font-extrabold text-foreground tabular-nums">
+                    {session.targetRpe
+                      ? `${session.targetRpe} / 10`
+                      : "Fleksibel"}
+                  </span>
+                  <span className="mt-0.5 block font-mono text-[11px] font-medium text-muted">
+                    {session.targetRpe
+                      ? `Intensitas ${effortTone.toLowerCase()}`
+                      : "Ikuti rasa tubuh"}
+                  </span>
+                </div>
               </div>
             </div>
 
             {session.type !== "rest" ? (
-              <div className="space-y-1.5">
-                <span className="block font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
-                  {copy.intensityTitle}
-                </span>
+              <div className="space-y-2 rounded-xl border border-border bg-surface-2 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                    {copy.intensityTitle}
+                  </span>
+                  <span className="font-mono text-[10px] font-medium text-muted">
+                    Distribusi usaha per segmen
+                  </span>
+                </div>
                 <IntensityBar
                   sessionType={session.type}
                   structure={session.structure}
@@ -478,7 +533,7 @@ export function SessionDetailView({
             ) : null}
 
             {session.purpose ? (
-              <div className="rounded-xl border border-border bg-surface-2 p-3.5">
+              <div className="rounded-xl border border-l-2 border-border border-l-primary bg-surface-2 p-3.5">
                 <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
                   {copy.whyTitle}
                 </p>
@@ -492,90 +547,16 @@ export function SessionDetailView({
           {/* Structured workout steps */}
           {session.structure.length > 0 ? (
             <BentoCard className="space-y-3">
-              <h3 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
-                {copy.stepsTitle}
-              </h3>
-              <StepList steps={session.structure} />
-            </BentoCard>
-          ) : null}
-
-          {/* Export structured workout (.FIT / .ZWO) + Push to Garmin/COROS via Intervals.icu */}
-          {isRunSession ? (
-            <BentoCard className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Watch
-                    className="h-4 w-4 text-secondary"
-                    aria-hidden="true"
-                  />
-                  <h3 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
-                    Ekspor Workout ke Jam Tangan
-                  </h3>
-                </div>
-                <span className="font-mono text-[11px] text-muted">
-                  Garmin · COROS · Intervals
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+                  {copy.stepsTitle}
+                </h3>
+                <span className="font-mono text-[11px] text-muted tabular-nums">
+                  {session.structure.length} segmen
                 </span>
               </div>
-
-              <div className="flex flex-wrap gap-2">
-                <a
-                  href={`/api/sessions/${session.id}/workout?format=fit`}
-                  download
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3.5 py-2 font-sans text-xs font-semibold text-foreground hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-                >
-                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Unduh .FIT</span>
-                </a>
-                <a
-                  href={`/api/sessions/${session.id}/workout?format=zwo`}
-                  download
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3.5 py-2 font-sans text-xs font-semibold text-foreground hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-                >
-                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Unduh .ZWO</span>
-                </a>
-
-                {intervalsConnected ? (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={pushingWatch}
-                    onClick={handlePushToIntervals}
-                    className="min-h-[44px] gap-1.5"
-                  >
-                    {pushingWatch ? (
-                      <Loader2
-                        className="h-3.5 w-3.5 animate-spin"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                    <span>Kirim ke Jam (Intervals)</span>
-                  </Button>
-                ) : (
-                  <Link
-                    href="/profile"
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border px-3 py-2 font-sans text-xs font-semibold text-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-                  >
-                    <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Hubungkan Intervals.icu di Profil</span>
-                  </Link>
-                )}
-              </div>
+              <StepList steps={session.structure} />
             </BentoCard>
-          ) : null}
-
-          {/* Tropical Heat & Humidity Pace Calculator */}
-          {isRunSession &&
-          session.targetPaceLowS !== null &&
-          session.targetPaceHighS !== null ? (
-            <TropicalPaceCalculator
-              fastSecPerKm={session.targetPaceLowS}
-              slowSecPerKm={session.targetPaceHighS}
-              targetRpe={session.targetRpe}
-            />
           ) : null}
 
           {/* FR-51 & FR-52: Race Day Planner & Trail/Ultra Nutrition + Gear + Altitude Guide */}
@@ -629,15 +610,112 @@ export function SessionDetailView({
             initialTips={session.tips ?? []}
           />
 
-          {/* FR-47 Preset Coach Quick Questions */}
-          <QuickQuestionsCard sessionId={session.id} />
-
           {/* Phase 5.1 Runner Strength & Mobility Exercise Library */}
           <SessionExercisesSection bundle={bundle.exercisesBundle} />
         </div>
 
         <div className="space-y-4 lg:col-span-5">
-          {/* Matched Watch / Strava Activity OR Phase 4 Watch Sync notice */}
+          {/* Unified Action & Schedule Control Card */}
+          <BentoCard className="space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal
+                  className="h-4 w-4 text-primary"
+                  aria-hidden="true"
+                />
+                <h3 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+                  Aksi Sesi
+                </h3>
+              </div>
+              <span className="font-mono text-[11px] font-semibold text-muted">
+                {SESSION_STATUS_LABELS[optimisticStatus]}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <Button
+                type="button"
+                variant={isCompleted ? "secondary" : "primary"}
+                size="lg"
+                disabled={isBusy || isCompleted}
+                onClick={handleQuickComplete}
+                className="min-h-[44px] gap-2"
+              >
+                {isBusy ? (
+                  <Loader2
+                    className="h-4 w-4 animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>
+                  {isCompleted ? copy.alreadyCompleted : copy.markComplete}
+                </span>
+              </Button>
+
+              <Button
+                type="button"
+                variant="secondary"
+                size="lg"
+                disabled={isBusy}
+                onClick={() => setLogOpen(true)}
+                className="min-h-[44px] gap-2"
+              >
+                <ClipboardEdit className="h-4 w-4" aria-hidden="true" />
+                <span>{copy.manualLogBtn}</span>
+              </Button>
+            </div>
+
+            {!isRace ? (
+              <div className="grid grid-cols-3 gap-2 border-t border-border pt-3">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={isBusy}
+                  onClick={() => setMoveOpen(true)}
+                  className="min-h-[44px] gap-1.5 border border-border bg-surface-2 px-2 hover:bg-surface-3"
+                >
+                  <CalendarClock
+                    className="h-3.5 w-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">{copy.moveBtn}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={isBusy || swapCandidates.length === 0}
+                  onClick={() => setSwapOpen(true)}
+                  className="min-h-[44px] gap-1.5 border border-border bg-surface-2 px-2 hover:bg-surface-3"
+                >
+                  <ArrowRightLeft
+                    className="h-3.5 w-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">{copy.swapBtn}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={isBusy || optimisticStatus === "skipped"}
+                  onClick={() => setSkipOpen(true)}
+                  className="min-h-[44px] gap-1.5 border border-border bg-surface-2 px-2 hover:bg-surface-3"
+                >
+                  <SkipForward
+                    className="h-3.5 w-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">{copy.skipBtn}</span>
+                </Button>
+              </div>
+            ) : null}
+          </BentoCard>
+
+          {/* Matched Watch / Strava Activity OR Watch Import Card */}
           {matchedActivity ? (
             (() => {
               const autoReview = buildSessionAutoReview({
@@ -714,28 +792,30 @@ export function SessionDetailView({
               );
             })()
           ) : (
-            <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex min-w-0 items-start gap-2.5 sm:flex-1">
-                <Watch
-                  className="mt-0.5 h-4 w-4 shrink-0 text-secondary"
-                  aria-hidden="true"
-                />
-                <p className="leading-relaxed">{copy.watchSyncNote}</p>
+            <BentoCard className="space-y-3">
+              <div className="flex items-center gap-2">
+                <Watch className="h-4 w-4 text-secondary" aria-hidden="true" />
+                <h3 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+                  Sinkronisasi Jam Tangan
+                </h3>
               </div>
+              <p className="text-xs leading-relaxed text-muted">
+                {copy.watchSyncNote}
+              </p>
               <Button
                 type="button"
                 variant="secondary"
                 size="sm"
                 onClick={() => setImportOpen(true)}
-                className="w-full shrink-0 sm:w-auto"
+                className="min-h-[44px] w-full"
               >
-                Impor .FIT/.GPX/.TCX
+                Impor File .FIT / .GPX / .TCX
               </Button>
               <ActivityImportSheet
                 open={importOpen}
                 onOpenChange={setImportOpen}
               />
-            </div>
+            </BentoCard>
           )}
 
           {/* Recorded logs */}
@@ -780,77 +860,87 @@ export function SessionDetailView({
             </BentoCard>
           ) : null}
 
-          {/* Primary completion & manual log CTAs */}
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <Button
-              type="button"
-              variant={isCompleted ? "secondary" : "primary"}
-              size="lg"
-              disabled={isBusy || isCompleted}
-              onClick={handleQuickComplete}
-              className="gap-2"
-            >
-              {isBusy ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          {/* Export structured workout (.FIT / .ZWO) + Push to Garmin/COROS via Intervals.icu */}
+          {isRunSession ? (
+            <BentoCard className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Download
+                    className="h-4 w-4 text-primary"
+                    aria-hidden="true"
+                  />
+                  <h3 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+                    Ekspor Workout ke Jam
+                  </h3>
+                </div>
+                <span className="font-mono text-[11px] text-muted">
+                  Garmin · COROS · Intervals
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <a
+                  href={`/api/sessions/${session.id}/workout?format=fit`}
+                  download
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 py-2 font-sans text-xs font-semibold text-foreground transition-colors hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Unduh .FIT</span>
+                </a>
+                <a
+                  href={`/api/sessions/${session.id}/workout?format=zwo`}
+                  download
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 py-2 font-sans text-xs font-semibold text-foreground transition-colors hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Unduh .ZWO</span>
+                </a>
+              </div>
+
+              {intervalsConnected ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={pushingWatch}
+                  onClick={handlePushToIntervals}
+                  className="min-h-[44px] w-full gap-1.5"
+                >
+                  {pushingWatch ? (
+                    <Loader2
+                      className="h-3.5 w-3.5 animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>Kirim ke Jam (Intervals)</span>
+                </Button>
               ) : (
-                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                <Link
+                  href="/profile"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 py-2 font-sans text-xs font-semibold text-muted transition-colors hover:bg-surface-3 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                >
+                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Hubungkan Intervals.icu di Profil</span>
+                </Link>
               )}
-              <span>
-                {isCompleted ? copy.alreadyCompleted : copy.markComplete}
-              </span>
-            </Button>
-
-            <Button
-              type="button"
-              variant="secondary"
-              size="lg"
-              disabled={isBusy}
-              onClick={() => setLogOpen(true)}
-              className="gap-2"
-            >
-              <ClipboardEdit className="h-4 w-4" aria-hidden="true" />
-              <span>{copy.manualLogBtn}</span>
-            </Button>
-          </div>
-
-          {/* Reschedule / Swap / Skip controls */}
-          {!isRace ? (
-            <div className="grid grid-cols-3 gap-2">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={isBusy}
-                onClick={() => setMoveOpen(true)}
-                className="gap-1 border border-border bg-surface"
-              >
-                <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{copy.moveBtn}</span>
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={isBusy || swapCandidates.length === 0}
-                onClick={() => setSwapOpen(true)}
-                className="gap-1 border border-border bg-surface"
-              >
-                <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{copy.swapBtn}</span>
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={isBusy || optimisticStatus === "skipped"}
-                onClick={() => setSkipOpen(true)}
-                className="gap-1 border border-border bg-surface"
-              >
-                <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{copy.skipBtn}</span>
-              </Button>
-            </div>
+            </BentoCard>
           ) : null}
+
+          {/* Tropical Heat & Humidity Pace Calculator */}
+          {isRunSession &&
+          session.targetPaceLowS !== null &&
+          session.targetPaceHighS !== null ? (
+            <TropicalPaceCalculator
+              fastSecPerKm={session.targetPaceLowS}
+              slowSecPerKm={session.targetPaceHighS}
+              targetRpe={session.targetRpe}
+            />
+          ) : null}
+
+          {/* FR-47 Preset Coach Quick Questions */}
+          <QuickQuestionsCard sessionId={session.id} />
         </div>
       </div>
 
@@ -881,7 +971,7 @@ export function SessionDetailView({
                 max={120}
                 value={actualDistanceKm}
                 onChange={(e) => setActualDistanceKm(Number(e.target.value))}
-                className="min-h-[44px] w-full rounded-xl border border-border bg-surface-2 px-3 py-2 font-mono text-base font-bold text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                className="min-h-[44px] w-full [appearance:textfield] rounded-xl border border-border bg-surface-2 px-3 py-2 font-mono text-base font-bold text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               />
             </div>
 
@@ -899,7 +989,7 @@ export function SessionDetailView({
                 max={720}
                 value={actualDurationMin}
                 onChange={(e) => setActualDurationMin(Number(e.target.value))}
-                className="min-h-[44px] w-full rounded-xl border border-border bg-surface-2 px-3 py-2 font-mono text-base font-bold text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                className="min-h-[44px] w-full [appearance:textfield] rounded-xl border border-border bg-surface-2 px-3 py-2 font-mono text-base font-bold text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               />
             </div>
           </div>
@@ -1076,7 +1166,7 @@ export function SessionDetailView({
                         {cand.title}
                       </p>
                       <p className="font-mono text-xs text-muted">
-                        {getShortDayLabelId(candDow)},{" "}
+                        {getFullDayLabelId(candDow)},{" "}
                         {formatIsoDateShortId(cand.date)}
                       </p>
                     </div>

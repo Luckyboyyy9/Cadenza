@@ -133,7 +133,7 @@ export const TRAINING_UI_COPY = {
     intensityTitle: "Profil Intensitas",
     stepsTitle: "Struktur Sesi",
     paceTargetLabel: "Target Pace",
-    rpeTargetLabel: "Target RPE",
+    rpeTargetLabel: "Skala Usaha",
     watchSyncNote:
       "Beres lari dengan Garmin, COROS, atau Apple Watch? Impor file .fit/.gpx/.tcx atau sambungkan Strava di Profil agar data otomatis cocok ke sesi ini.",
     markComplete: "Tandai selesai",
@@ -185,6 +185,16 @@ const DAY_SHORT_SUN_FIRST = [
   "Sab",
 ] as const;
 
+const DAY_FULL_SUN_FIRST = [
+  "Minggu",
+  "Senin",
+  "Selasa",
+  "Rabu",
+  "Kamis",
+  "Jumat",
+  "Sabtu",
+] as const;
+
 const MONTH_NAMES_ID = [
   "Januari",
   "Februari",
@@ -204,12 +214,24 @@ export function getShortDayLabelId(dayOfWeek: number): string {
   return DAY_SHORT_SUN_FIRST[((dayOfWeek % 7) + 7) % 7];
 }
 
+export function getFullDayLabelId(dayOfWeek: number): string {
+  return DAY_FULL_SUN_FIRST[((dayOfWeek % 7) + 7) % 7];
+}
+
 export function formatIsoDateShortId(isoDate: string): string {
   const parts = isoDate.split("-").map(Number);
   if (parts.length !== 3) return isoDate;
   const [, month, day] = parts;
   const monthName = MONTH_NAMES_ID[(month - 1) % 12] ?? "";
   return `${day} ${monthName.slice(0, 3)}`;
+}
+
+export function formatIsoDateLongId(isoDate: string): string {
+  const parts = isoDate.split("-").map(Number);
+  if (parts.length !== 3) return isoDate;
+  const [, month, day] = parts;
+  const monthName = MONTH_NAMES_ID[(month - 1) % 12] ?? "";
+  return `${day} ${monthName}`;
 }
 
 export function formatMonthYearId(year: number, monthIndex0: number): string {

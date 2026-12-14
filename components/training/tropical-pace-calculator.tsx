@@ -131,10 +131,10 @@ export function TropicalPaceCalculator({
               className="inline-flex items-center gap-1.5 font-semibold text-foreground"
             >
               <Droplets className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
-              <span>Kelembapan (RH)</span>
+              <span>Kelembapan Udara</span>
             </label>
             <span className="font-mono font-bold text-foreground tabular-nums">
-              {humidityPct}% (Titik Embun {dewPointC.toFixed(0)}°C)
+              {humidityPct}% · Embun {dewPointC.toFixed(0)}°C
             </span>
           </div>
           <input
