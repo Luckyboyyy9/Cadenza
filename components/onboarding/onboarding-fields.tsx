@@ -1,3 +1,5 @@
+"use client";
+
 import * as React from "react";
 import { Check } from "lucide-react";
 
@@ -165,6 +167,12 @@ interface DurationInputsProps {
   labels: { hours: string; minutes: string; seconds: string };
 }
 
+type DurationField = "h" | "m" | "s";
+
+function padTwo(value: number): string {
+  return String(Math.max(0, Math.floor(value))).padStart(2, "0");
+}
+
 export function DurationInputs({
   idPrefix,
   totalSeconds,
@@ -174,94 +182,161 @@ export function DurationInputs({
 }: DurationInputsProps) {
   const safeSeconds = Math.max(0, Math.round(totalSeconds));
   const hours = showHours ? Math.floor(safeSeconds / 3600) : 0;
-  const minutes = Math.floor((safeSeconds % 3600) / 60);
+  const minutes = showHours
+    ? Math.floor((safeSeconds % 3600) / 60)
+    : Math.floor(safeSeconds / 60);
   const seconds = safeSeconds % 60;
 
-  const updateParts = (h: number, m: number, s: number) => {
-    const cleanH = Math.max(0, Math.min(11, Number.isFinite(h) ? h : 0));
-    const cleanM = Math.max(0, Math.min(59, Number.isFinite(m) ? m : 0));
-    const cleanS = Math.max(0, Math.min(59, Number.isFinite(s) ? s : 0));
+  const [editingField, setEditingField] = React.useState<DurationField | null>(
+    null,
+  );
+  const [draft, setDraft] = React.useState("");
+
+  const commitParts = (h: number, m: number, s: number) => {
+    const cleanH = showHours
+      ? Math.max(0, Math.min(11, Number.isFinite(h) ? Math.floor(h) : 0))
+      : 0;
+    const cleanM = showHours
+      ? Math.max(0, Math.min(59, Number.isFinite(m) ? Math.floor(m) : 0))
+      : Math.max(0, Math.min(480, Number.isFinite(m) ? Math.floor(m) : 0));
+    const cleanS = Math.max(
+      0,
+      Math.min(59, Number.isFinite(s) ? Math.floor(s) : 0),
+    );
     onChange(cleanH * 3600 + cleanM * 60 + cleanS);
   };
 
-  return (
-    <div
-      className={`grid gap-2.5 ${showHours ? "grid-cols-3" : "grid-cols-2"}`}
-    >
-      {showHours ? (
-        <div>
-          <label
-            htmlFor={`${idPrefix}-h`}
-            className="mb-1 block font-mono text-[11px] font-semibold tracking-wider text-muted uppercase"
-          >
-            {labels.hours}
-          </label>
-          <input
-            id={`${idPrefix}-h`}
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={11}
-            value={hours}
-            onChange={(e) =>
-              updateParts(Number(e.target.value), minutes, seconds)
-            }
-            className="min-h-[44px] w-full rounded-xl border border-border bg-surface-2 px-3 py-2 font-mono text-base font-bold text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-          />
-        </div>
-      ) : null}
+  const stepField = (field: DurationField, delta: number) => {
+    if (field === "h") {
+      const nextH = Math.max(0, Math.min(11, hours + delta));
+      commitParts(nextH, minutes, seconds);
+      if (editingField === "h") setDraft(String(nextH));
+      return;
+    }
+    if (field === "m") {
+      const maxM = showHours ? 59 : 480;
+      const nextM = Math.max(0, Math.min(maxM, minutes + delta));
+      commitParts(hours, nextM, seconds);
+      if (editingField === "m") setDraft(String(nextM));
+      return;
+    }
+    const nextS = Math.max(0, Math.min(59, seconds + delta));
+    commitParts(hours, minutes, nextS);
+    if (editingField === "s") setDraft(String(nextS));
+  };
 
-      <div>
-        <label
-          htmlFor={`${idPrefix}-m`}
-          className="mb-1 block font-mono text-[11px] font-semibold tracking-wider text-muted uppercase"
-        >
-          {labels.minutes}
-        </label>
+  const renderSegment = (params: {
+    field: DurationField;
+    id: string;
+    label: string;
+    value: number;
+    max: number;
+    maxDigits: number;
+  }) => {
+    const isEditing = editingField === params.field;
+    const displayValue = isEditing ? draft : padTwo(params.value);
+
+    return (
+      <div className="flex min-w-0 flex-1 flex-col items-center justify-center rounded-xl border border-border bg-surface px-2 py-2.5 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/25 hover:border-border-strong/35">
         <input
-          id={`${idPrefix}-m`}
-          type="number"
+          id={params.id}
+          type="text"
           inputMode="numeric"
-          min={0}
-          max={showHours ? 59 : 480}
-          value={showHours ? minutes : Math.floor(safeSeconds / 60)}
+          pattern="[0-9]*"
+          aria-label={params.label}
+          value={displayValue}
+          onFocus={(e) => {
+            setEditingField(params.field);
+            setDraft(String(params.value));
+            e.currentTarget.select();
+          }}
           onChange={(e) => {
-            const val = Number(e.target.value);
-            if (showHours) {
-              updateParts(hours, val, seconds);
-            } else {
-              const clampedM = Math.max(0, Math.min(480, val || 0));
-              onChange(clampedM * 60 + seconds);
+            const digits = e.target.value
+              .replace(/\D/g, "")
+              .slice(0, params.maxDigits);
+            setDraft(digits);
+            if (digits.length > 0) {
+              const num = Math.min(params.max, Number(digits));
+              if (params.field === "h") commitParts(num, minutes, seconds);
+              else if (params.field === "m") commitParts(hours, num, seconds);
+              else commitParts(hours, minutes, num);
             }
           }}
-          className="min-h-[44px] w-full rounded-xl border border-border bg-surface-2 px-3 py-2 font-mono text-base font-bold text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+          onBlur={() => {
+            if (isEditing && draft === "") {
+              if (params.field === "h") commitParts(0, minutes, seconds);
+              else if (params.field === "m") commitParts(hours, 0, seconds);
+              else commitParts(hours, minutes, 0);
+            }
+            setEditingField(null);
+            setDraft("");
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowUp") {
+              e.preventDefault();
+              stepField(params.field, 1);
+            } else if (e.key === "ArrowDown") {
+              e.preventDefault();
+              stepField(params.field, -1);
+            }
+          }}
+          className="w-full bg-transparent text-center font-mono text-2xl font-extrabold tracking-tight text-foreground tabular-nums focus:outline-none sm:text-[28px]"
         />
-      </div>
-
-      <div>
         <label
-          htmlFor={`${idPrefix}-s`}
-          className="mb-1 block font-mono text-[11px] font-semibold tracking-wider text-muted uppercase"
+          htmlFor={params.id}
+          className="mt-0.5 cursor-pointer font-sans text-[10px] font-bold tracking-[0.14em] text-muted uppercase select-none"
         >
-          {labels.seconds}
+          {params.label}
         </label>
-        <input
-          id={`${idPrefix}-s`}
-          type="number"
-          inputMode="numeric"
-          min={0}
-          max={59}
-          value={seconds}
-          onChange={(e) =>
-            updateParts(
-              hours,
-              showHours ? minutes : Math.floor(safeSeconds / 60),
-              Number(e.target.value),
-            )
-          }
-          className="min-h-[44px] w-full rounded-xl border border-border bg-surface-2 px-3 py-2 font-mono text-base font-bold text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-        />
       </div>
+    );
+  };
+
+  return (
+    <div className="flex items-center gap-1.5 rounded-2xl border border-border bg-surface-2 p-2 sm:gap-2 sm:p-2.5">
+      {showHours ? (
+        <>
+          {renderSegment({
+            field: "h",
+            id: `${idPrefix}-h`,
+            label: labels.hours,
+            value: hours,
+            max: 11,
+            maxDigits: 2,
+          })}
+          <span
+            aria-hidden="true"
+            className="font-mono text-xl font-bold text-muted/70 select-none"
+          >
+            :
+          </span>
+        </>
+      ) : null}
+
+      {renderSegment({
+        field: "m",
+        id: `${idPrefix}-m`,
+        label: labels.minutes,
+        value: minutes,
+        max: showHours ? 59 : 480,
+        maxDigits: showHours ? 2 : 3,
+      })}
+
+      <span
+        aria-hidden="true"
+        className="font-mono text-xl font-bold text-muted/70 select-none"
+      >
+        :
+      </span>
+
+      {renderSegment({
+        field: "s",
+        id: `${idPrefix}-s`,
+        label: labels.seconds,
+        value: seconds,
+        max: 59,
+        maxDigits: 2,
+      })}
     </div>
   );
 }

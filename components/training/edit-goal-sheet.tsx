@@ -15,10 +15,13 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import {
-  DurationInputs,
   RangeSliderField,
   SelectableCard,
 } from "@/components/onboarding/onboarding-fields";
+import {
+  TargetFinishTimeCard,
+  getSuggestedTargetSeconds,
+} from "@/components/training/target-finish-time-card";
 import { Button } from "@/components/ui/button";
 import {
   CustomDropdown,
@@ -680,42 +683,20 @@ function EditGoalSheetForm({
 
       {/* 5. Target Time (Road <= 42.2 km only) */}
       {supportsTargetTime ? (
-        <div className="rounded-xl border border-border bg-surface-2 p-3.5">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <label
-                htmlFor="edit-goal-target-time-toggle"
-                className="text-xs font-semibold text-foreground"
-              >
-                Punya target waktu finis? (opsional)
-              </label>
-              <p className="mt-0.5 text-[11px] text-muted">
-                Membantu kalibrasi zona pace & Prediksi Lomba jalan raya.
-              </p>
-            </div>
-            <input
-              id="edit-goal-target-time-toggle"
-              type="checkbox"
-              checked={hasTargetTime}
-              onChange={(e) => setHasTargetTime(e.target.checked)}
-              className="h-5 w-5 shrink-0 cursor-pointer accent-primary"
-            />
-          </div>
-          {hasTargetTime ? (
-            <div className="mt-3 border-t border-border pt-3">
-              <DurationInputs
-                idPrefix="edit-goal-target"
-                totalSeconds={targetTimeS}
-                onChange={(secs) => setTargetTimeS(Math.max(180, secs))}
-                labels={{
-                  hours: "Jam",
-                  minutes: "Menit",
-                  seconds: "Detik",
-                }}
-              />
-            </div>
-          ) : null}
-        </div>
+        <TargetFinishTimeCard
+          idPrefix="edit-goal-target"
+          enabled={hasTargetTime}
+          onToggle={(nextEnabled) => {
+            setHasTargetTime(nextEnabled);
+            if (nextEnabled && !goalMeta.targetTimeS && targetTimeS === 3_600) {
+              setTargetTimeS(getSuggestedTargetSeconds(effectiveDistanceM));
+            }
+          }}
+          totalSeconds={targetTimeS}
+          onChangeSeconds={(secs) => setTargetTimeS(Math.max(180, secs))}
+          distanceM={effectiveDistanceM}
+          description="Membantu kalibrasi zona pace & Prediksi Lomba jalan raya."
+        />
       ) : null}
 
       {errorMsg ? (

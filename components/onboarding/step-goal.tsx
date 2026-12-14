@@ -38,10 +38,10 @@ import {
 } from "@/components/ui/custom-dropdown";
 import { DatePicker } from "@/components/ui/date-picker";
 import {
-  DurationInputs,
-  RangeSliderField,
-  SelectableCard,
-} from "./onboarding-fields";
+  TargetFinishTimeCard,
+  getSuggestedTargetSeconds,
+} from "@/components/training/target-finish-time-card";
+import { RangeSliderField, SelectableCard } from "./onboarding-fields";
 
 interface StepGoalProps {
   data: OnboardingPayload;
@@ -1137,50 +1137,31 @@ export function StepGoal({
 
       {/* 5. Target Waktu Finis (hanya untuk Road <= 42,2 km sesuai FR-49b) */}
       {supportsTargetTime ? (
-        <section className="rounded-2xl border border-border bg-surface p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <label
-                htmlFor="has-target-time"
-                className="font-sans text-sm font-semibold text-foreground"
-              >
-                {copy.targetTimeToggle}
-              </label>
-              <p className="mt-1 text-xs text-muted">{copy.targetTimeHint}</p>
-            </div>
-            <input
-              id="has-target-time"
-              type="checkbox"
-              checked={data.hasTargetTime}
-              onChange={(e) =>
-                onChange({
-                  hasTargetTime: e.target.checked,
-                  targetTimeS: e.target.checked
-                    ? (data.targetTimeS ?? 3_600)
-                    : undefined,
-                })
-              }
-              className="mt-1 h-6 w-6 shrink-0 cursor-pointer accent-primary"
-            />
-          </div>
-
-          {data.hasTargetTime ? (
-            <div className="mt-4 border-t border-border pt-4">
-              <DurationInputs
-                idPrefix="target-time"
-                totalSeconds={data.targetTimeS ?? 3_600}
-                onChange={(secs) =>
-                  onChange({ targetTimeS: Math.max(180, secs) })
-                }
-                labels={{
-                  hours: copy.hoursLabel,
-                  minutes: copy.minutesLabel,
-                  seconds: copy.secondsLabel,
-                }}
-              />
-            </div>
-          ) : null}
-        </section>
+        <TargetFinishTimeCard
+          idPrefix="target-time"
+          enabled={data.hasTargetTime}
+          onToggle={(nextEnabled) =>
+            onChange({
+              hasTargetTime: nextEnabled,
+              targetTimeS: nextEnabled
+                ? (data.targetTimeS ??
+                  getSuggestedTargetSeconds(currentDistanceM))
+                : undefined,
+            })
+          }
+          totalSeconds={
+            data.targetTimeS ?? getSuggestedTargetSeconds(currentDistanceM)
+          }
+          onChangeSeconds={(secs) =>
+            onChange({ targetTimeS: Math.max(180, secs) })
+          }
+          distanceM={currentDistanceM}
+          title={copy.targetTimeToggle}
+          description={copy.targetTimeHint}
+          hoursLabel={copy.hoursLabel}
+          minutesLabel={copy.minutesLabel}
+          secondsLabel={copy.secondsLabel}
+        />
       ) : (
         <div className="rounded-2xl border border-border bg-surface-2 p-3.5 text-xs leading-relaxed text-muted">
           Untuk medan Trail atau jarak Ultra (&gt; 42,2 km), Cadenza memakai
