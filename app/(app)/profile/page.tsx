@@ -101,9 +101,9 @@ export default async function ProfilePage(props: {
             <SignOutButton />
           </BentoCard>
 
-          <PasswordSetupCard
-            highlightSetup={searchParams.setupPassword === "1"}
-          />
+          {searchParams.setupPassword === "1" ? (
+            <PasswordSetupCard highlightSetup />
+          ) : null}
 
           <TimezoneSelectorCard
             initialTimezone={profileRow?.timezone ?? "Asia/Jakarta"}
