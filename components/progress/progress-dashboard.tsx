@@ -301,7 +301,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
           size="sm"
           align="right"
           ariaLabel="Pilih rentang minggu analisis"
-          className="max-w-[200px]"
+          className="w-full max-w-[260px]"
           value={windowWeeks}
           onChange={(val) => setWindowWeeks(val as "all" | "4" | "8")}
           options={[

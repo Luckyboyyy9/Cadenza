@@ -44,7 +44,6 @@ import {
 } from "@/components/ui/custom-dropdown";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Sheet } from "@/components/ui/sheet";
-import { StatBlock } from "@/components/ui/stat-block";
 import { StickerChip } from "@/components/ui/sticker-chip";
 import { Toaster, toast } from "@/components/ui/toast";
 
@@ -356,38 +355,47 @@ export function RaceRecapView({
         </div>
 
         <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-          <div className="rounded-xl border border-border bg-surface-2 p-3">
-            <StatBlock
-              label="Total Lomba"
-              value={`${raceRecapStats.totalRaces}`}
-              unit="event"
-            />
-          </div>
-          <div className="rounded-xl border border-border bg-surface-2 p-3">
-            <StatBlock
-              label="Jarak Terjauh"
-              value={
+          {[
+            {
+              label: "Total Lomba",
+              value: `${raceRecapStats.totalRaces}`,
+              sub: "event tercatat",
+            },
+            {
+              label: "Jarak Terjauh",
+              value: `${
                 raceRecapStats.furthestKm > 0
                   ? raceRecapStats.furthestKm.toFixed(1).replace(".", ",")
                   : "0"
-              }
-              unit="km"
-            />
-          </div>
-          <div className="rounded-xl border border-border bg-surface-2 p-3">
-            <StatBlock
-              label="Rekor Pribadi 10K"
-              value={pr10k?.bestTimeLabel ?? "—"}
-              unit={pr10k?.paceLabel ?? ""}
-            />
-          </div>
-          <div className="rounded-xl border border-border bg-surface-2 p-3">
-            <StatBlock
-              label="Rekor Pribadi 21K"
-              value={pr21k?.bestTimeLabel ?? "—"}
-              unit={pr21k?.paceLabel ?? ""}
-            />
-          </div>
+              } km`,
+              sub: "dari daftar lomba",
+            },
+            {
+              label: "Rekor Pribadi 10K",
+              value: pr10k?.bestTimeLabel ?? "—",
+              sub: pr10k?.paceLabel ?? "Belum tercatat",
+            },
+            {
+              label: "Rekor Pribadi 21K",
+              value: pr21k?.bestTimeLabel ?? "—",
+              sub: pr21k?.paceLabel ?? "Belum tercatat",
+            },
+          ].map((kpi) => (
+            <div
+              key={kpi.label}
+              className="flex min-w-0 flex-col justify-between gap-1 rounded-xl border border-border bg-surface-2 p-3"
+            >
+              <span className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                {kpi.label}
+              </span>
+              <span className="font-display text-xl font-extrabold tracking-tight text-foreground tabular-nums sm:text-2xl">
+                {kpi.value}
+              </span>
+              <span className="font-mono text-[11px] font-medium text-muted tabular-nums">
+                {kpi.sub}
+              </span>
+            </div>
+          ))}
         </div>
       </BentoCard>
 
