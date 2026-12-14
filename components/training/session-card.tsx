@@ -21,8 +21,33 @@ import {
 } from "@/lib/i18n/training-ui";
 import { getDayOfWeekIso } from "@/lib/training/date";
 import type { DbSessionRow } from "@/lib/training/dashboard";
-import type { HeartRateRange } from "@/types/training";
+import type { HeartRateRange, SessionStep } from "@/types/training";
 import { StickerChip } from "@/components/ui/sticker-chip";
+
+function summarizeMainStructure(structure: SessionStep[]): string | null {
+  if (!structure || structure.length === 0) return null;
+  const mainSteps = structure.filter(
+    (s) =>
+      s.zone !== "easy" || (typeof s.repeats === "number" && s.repeats > 1),
+  );
+  if (mainSteps.length === 0) return null;
+  if (mainSteps.length === 1) return mainSteps[0]!.label;
+
+  const distancesKnown = mainSteps.every(
+    (s) => typeof s.distanceM === "number" && s.distanceM > 0,
+  );
+  if (distancesKnown && mainSteps.length <= 6) {
+    return mainSteps
+      .map((s) => {
+        const d = s.distanceM!;
+        const unit = d >= 1000 && d % 1000 === 0 ? `${d / 1000} km` : `${d}m`;
+        return s.repeats && s.repeats > 1 ? `${s.repeats}×${unit}` : unit;
+      })
+      .join(" → ");
+  }
+
+  return mainSteps.map((s) => s.label).join(" · ");
+}
 
 interface SessionCardProps {
   session: DbSessionRow;
@@ -55,6 +80,7 @@ export function SessionCard({
   const isCompleted = session.status === "completed";
   const isSkipped = session.status === "skipped";
   const resolvedHr = hrBySessionId?.[session.id] ?? hrTarget;
+  const mainSetSummary = summarizeMainStructure(session.structure);
 
   return (
     <div
@@ -118,6 +144,12 @@ export function SessionCard({
               >
                 {session.title}
               </h3>
+
+              {mainSetSummary ? (
+                <p className="mt-0.5 truncate text-xs text-muted">
+                  Set utama: {mainSetSummary}
+                </p>
+              ) : null}
 
               <div className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-muted tabular-nums">
                 {session.plannedDistanceM && session.plannedDistanceM > 0 ? (

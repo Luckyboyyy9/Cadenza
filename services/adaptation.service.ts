@@ -27,6 +27,9 @@ function isSessionConsideredHard(
   if (type === "race") {
     return (targetRpe ?? 8) >= 7;
   }
+  if (type === "hill_strides") {
+    return (targetRpe ?? 5) >= 7;
+  }
   return HARD_TYPES.has(type);
 }
 

@@ -128,9 +128,225 @@ function pickRunDays(
 type QualityWorkoutVariant =
   | "continuous_tempo"
   | "cruise_intervals"
+  | "progressive_tempo"
+  | "race_pace_reps"
   | "fartlek"
+  | "pyramid_intervals"
   | "vo2_interval"
+  | "hill_repeats"
   | "hills";
+
+interface QualityWorkoutSpec {
+  type: "tempo" | "interval" | "hill_strides";
+  variant: QualityWorkoutVariant;
+  isHard: boolean;
+  targetRpe: number;
+  title: string;
+  purpose: string;
+}
+
+function makeQualitySpec(
+  variant: QualityWorkoutVariant,
+  type: "tempo" | "interval" | "hill_strides",
+  isTrail: boolean,
+): QualityWorkoutSpec {
+  switch (variant) {
+    case "cruise_intervals":
+      return {
+        type,
+        variant,
+        isHard: true,
+        targetRpe: 7,
+        title: isTrail
+          ? "Ambang Laktat Medan Berbukit"
+          : "Interval Ambang (Cruise)",
+        purpose: isTrail
+          ? "Melatih kekuatan ambang laktat di jalur berbukit dengan jeda singkat agar usaha tetap terkendali."
+          : "Membangun ambang laktat dengan jeda singkat agar panas tubuh dan detak jantung tetap terkendali.",
+      };
+    case "continuous_tempo":
+      return {
+        type,
+        variant,
+        isHard: true,
+        targetRpe: 7,
+        title: "Lari Tempo",
+        purpose:
+          "Meningkatkan ambang laktat agar pace target terasa lebih terkontrol.",
+      };
+    case "progressive_tempo":
+      return {
+        type,
+        variant,
+        isHard: true,
+        targetRpe: 7,
+        title: "Tempo Progresif",
+        purpose:
+          "Memulai di ritme stabil lalu menutup paruh akhir di ambang laktat untuk melatih kendali tenaga saat lelah.",
+      };
+    case "race_pace_reps":
+      return {
+        type,
+        variant,
+        isHard: true,
+        targetRpe: 7,
+        title: "Repetisi Pace Lomba",
+        purpose:
+          "Membiasakan efisiensi langkah dan kontrol napas tepat pada ritme lomba target.",
+      };
+    case "fartlek":
+      return {
+        type,
+        variant,
+        isHard: true,
+        targetRpe: type === "tempo" ? 7 : 8,
+        title: isTrail
+          ? "Fartlek Trail Variasi Usaha"
+          : "Fartlek Variasi Kecepatan",
+        purpose: isTrail
+          ? "Melatih perubahan ritme usaha di jalur berbukit dan pemulihan aktif secara alami."
+          : "Melatih pergantian ritme kecepatan dan pemulihan aktif secara alami.",
+      };
+    case "pyramid_intervals":
+      return {
+        type,
+        variant,
+        isHard: true,
+        targetRpe: 8,
+        title: "Interval Piramida Kecepatan",
+        purpose:
+          "Melatih variasi kecepatan bertahap naik lalu turun agar kapasitas aerobik dan ketahanan kecepatan seimbang.",
+      };
+    case "vo2_interval":
+      return {
+        type,
+        variant,
+        isHard: true,
+        targetRpe: 8,
+        title: "Lari Cepat (Interval)",
+        purpose:
+          "Meningkatkan kapasitas aerobik puncak dan kecepatan spesifik lomba.",
+      };
+    case "hill_repeats":
+      return {
+        type,
+        variant,
+        isHard: true,
+        targetRpe: 7,
+        title: "Latihan Tanjakan Berulang",
+        purpose:
+          "Membangun tenaga dorong kaki, efisiensi langkah menanjak, dan kekuatan otot tanpa hentakan kecepatan datar.",
+      };
+    case "hills":
+    default:
+      return {
+        type: "hill_strides",
+        variant: "hills",
+        isHard: false,
+        targetRpe: 5,
+        title: isTrail
+          ? "Lari Santai + Latihan Tanjakan"
+          : "Lari Santai + Strides",
+        purpose: isTrail
+          ? "Melatih kekuatan otot dorong di tanjakan trail dengan napas dan detak jantung tetap terjaga."
+          : "Menjaga ketajaman neuromuskular tanpa menambah kelelahan.",
+      };
+  }
+}
+
+/**
+ * Deterministic multi-variety speed & threshold rotation across levels, phases, and terrain.
+ */
+function selectQualityWorkoutSpec(params: {
+  level: RunnerLevel;
+  phase: TrainingPhase;
+  phaseQualitySeq: number;
+  globalQualitySeq: number;
+  qOrder: number;
+  isTrail: boolean;
+  goalDistanceM: number;
+}): QualityWorkoutSpec {
+  const {
+    level,
+    phase,
+    phaseQualitySeq,
+    globalQualitySeq,
+    qOrder,
+    isTrail,
+    goalDistanceM,
+  } = params;
+
+  if (phase === "taper") {
+    return makeQualitySpec("hills", "hill_strides", isTrail);
+  }
+
+  if (level === "beginner") {
+    const slot = globalQualitySeq % 3;
+    if (slot === 0) return makeQualitySpec("hills", "hill_strides", isTrail);
+    if (slot === 1) return makeQualitySpec("fartlek", "tempo", isTrail);
+    return makeQualitySpec("cruise_intervals", "tempo", isTrail);
+  }
+
+  if (isTrail) {
+    if (qOrder === 1) {
+      return globalQualitySeq % 2 === 0
+        ? makeQualitySpec("fartlek", "interval", true)
+        : makeQualitySpec("hill_repeats", "tempo", true);
+    }
+    if (phase === "base") {
+      const slot = phaseQualitySeq % 3;
+      if (slot === 0) return makeQualitySpec("hills", "hill_strides", true);
+      if (slot === 1) return makeQualitySpec("fartlek", "interval", true);
+      return makeQualitySpec("cruise_intervals", "tempo", true);
+    }
+    const slot = phaseQualitySeq % 4;
+    if (slot === 0) return makeQualitySpec("hill_repeats", "tempo", true);
+    if (slot === 1) return makeQualitySpec("fartlek", "interval", true);
+    if (slot === 2) return makeQualitySpec("cruise_intervals", "tempo", true);
+    return makeQualitySpec("hills", "hill_strides", true);
+  }
+
+  // Road Intermediate & Advanced
+  if (qOrder === 1) {
+    const slot = globalQualitySeq % 4;
+    if (slot === 0) return makeQualitySpec("fartlek", "interval", false);
+    if (slot === 1)
+      return makeQualitySpec("pyramid_intervals", "interval", false);
+    if (slot === 2) return makeQualitySpec("vo2_interval", "interval", false);
+    return makeQualitySpec("hill_repeats", "tempo", false);
+  }
+
+  if (phase === "base") {
+    const slot = phaseQualitySeq % 3;
+    if (slot === 0) return makeQualitySpec("cruise_intervals", "tempo", false);
+    if (slot === 1) return makeQualitySpec("fartlek", "interval", false);
+    return makeQualitySpec("hills", "hill_strides", false);
+  }
+
+  if (phase === "build") {
+    const slot = phaseQualitySeq % 4;
+    if (slot === 0) return makeQualitySpec("cruise_intervals", "tempo", false);
+    if (slot === 1) return makeQualitySpec("fartlek", "interval", false);
+    if (slot === 2) return makeQualitySpec("progressive_tempo", "tempo", false);
+    return makeQualitySpec("pyramid_intervals", "interval", false);
+  }
+
+  // Peak Road
+  const isShortRace = goalDistanceM <= 12_000;
+  const slot = phaseQualitySeq % 4;
+  if (isShortRace) {
+    if (slot === 0) return makeQualitySpec("vo2_interval", "interval", false);
+    if (slot === 1)
+      return makeQualitySpec("pyramid_intervals", "interval", false);
+    if (slot === 2) return makeQualitySpec("cruise_intervals", "tempo", false);
+    return makeQualitySpec("fartlek", "interval", false);
+  }
+
+  if (slot === 0) return makeQualitySpec("race_pace_reps", "tempo", false);
+  if (slot === 1) return makeQualitySpec("cruise_intervals", "tempo", false);
+  if (slot === 2) return makeQualitySpec("progressive_tempo", "tempo", false);
+  return makeQualitySpec("vo2_interval", "interval", false);
+}
 
 function buildQualityStructure(
   type: "tempo" | "interval" | "hill_strides",
@@ -151,6 +367,12 @@ function buildQualityStructure(
         targetPaceLowS: zones.zones.easy.fastSecPerKm,
         targetPaceHighS: zones.zones.easy.slowSecPerKm,
       };
+  const marathonPaceFields = isTrail
+    ? {}
+    : {
+        targetPaceLowS: zones.zones.marathon.fastSecPerKm,
+        targetPaceHighS: zones.zones.marathon.slowSecPerKm,
+      };
   const thresholdPaceFields = isTrail
     ? {}
     : {
@@ -170,48 +392,252 @@ function buildQualityStructure(
         targetPaceHighS: zones.zones.repetition.slowSecPerKm,
       };
 
-  if (type === "tempo") {
-    if (variant === "cruise_intervals" && qualityWorkM >= 2_400) {
-      const repeats = qualityWorkM >= 4_500 ? 3 : 2;
-      const repDistM = Math.max(
-        800,
-        Math.floor(qualityWorkM / repeats / 100) * 100,
-      );
-      return [
-        {
-          label: "Pemanasan Easy",
-          distanceM: warmUpM,
-          zone: "easy",
-          ...easyPaceFields,
-          targetRpe: 3,
-        },
-        {
-          label: `Interval Ambang (Cruise) ${repeats}×${repDistM}m`,
-          distanceM: repDistM,
-          repeats,
-          recoverySec: 90,
-          zone: "threshold",
-          ...thresholdPaceFields,
-          targetRpe: 7,
-        },
-        {
-          label: "Pendinginan Easy",
-          distanceM: coolDownM,
-          zone: "easy",
-          ...easyPaceFields,
-          targetRpe: 3,
-        },
-      ];
-    }
+  const warmUpStep: SessionStep = {
+    label: "Pemanasan Easy",
+    distanceM: warmUpM,
+    zone: "easy",
+    ...easyPaceFields,
+    targetRpe: 3,
+  };
+  const coolDownStep: SessionStep = {
+    label: "Pendinginan Easy",
+    distanceM: coolDownM,
+    zone: "easy",
+    ...easyPaceFields,
+    targetRpe: 3,
+  };
 
+  if (variant === "hills" || type === "hill_strides") {
     return [
       {
-        label: "Pemanasan Easy",
-        distanceM: warmUpM,
+        label: isTrail ? "Lari Santai Medan Berbukit" : "Easy Run",
+        distanceM: Math.max(1_000, totalDistanceM - 600),
         zone: "easy",
         ...easyPaceFields,
         targetRpe: 3,
       },
+      {
+        label: isTrail
+          ? "4–6×20 detik Power Hike / Tanjakan Ringan"
+          : "4–6×20 detik Strides / Tanjakan Ringan",
+        distanceM: 600,
+        repeats: 1,
+        recoverySec: 60,
+        zone: "repetition",
+        ...repPaceFields,
+        targetRpe: 5,
+      },
+    ];
+  }
+
+  if (variant === "hill_repeats") {
+    const repDistM = 300;
+    const repeats = Math.min(
+      8,
+      Math.max(3, Math.floor(qualityWorkM / repDistM)),
+    );
+    return [
+      warmUpStep,
+      {
+        label: `Tanjakan Kuat ${repeats}×${repDistM}m (turun jog)`,
+        distanceM: repDistM,
+        repeats,
+        recoverySec: 90,
+        zone: "threshold",
+        ...thresholdPaceFields,
+        targetRpe: 7,
+      },
+      coolDownStep,
+    ];
+  }
+
+  if (variant === "progressive_tempo") {
+    const steadyM = Math.max(400, Math.floor((qualityWorkM * 0.5) / 100) * 100);
+    const thresholdM = Math.max(400, qualityWorkM - steadyM);
+    return [
+      warmUpStep,
+      {
+        label: "Blok Stabil (Awal Tempo)",
+        distanceM: steadyM,
+        zone: "marathon",
+        ...marathonPaceFields,
+        targetRpe: 6,
+      },
+      {
+        label: "Blok Akhir Ambang Laktat",
+        distanceM: thresholdM,
+        zone: "threshold",
+        ...thresholdPaceFields,
+        targetRpe: 7,
+      },
+      coolDownStep,
+    ];
+  }
+
+  if (variant === "race_pace_reps") {
+    const repeats = qualityWorkM >= 4_500 ? 3 : 2;
+    const repDistM = Math.max(
+      400,
+      Math.floor(qualityWorkM / repeats / 100) * 100,
+    );
+    const isMarathonPace = goalDistanceM >= 35_000;
+    return [
+      warmUpStep,
+      {
+        label: `Repetisi Pace Lomba ${repeats}×${repDistM}m`,
+        distanceM: repDistM,
+        repeats,
+        recoverySec: 60,
+        zone: isMarathonPace ? "marathon" : "threshold",
+        ...(isMarathonPace ? marathonPaceFields : thresholdPaceFields),
+        targetRpe: 7,
+      },
+      coolDownStep,
+    ];
+  }
+
+  if (variant === "cruise_intervals" && qualityWorkM >= 2_400) {
+    const repeats = qualityWorkM >= 4_500 ? 3 : 2;
+    const repDistM = Math.max(
+      800,
+      Math.floor(qualityWorkM / repeats / 100) * 100,
+    );
+    return [
+      warmUpStep,
+      {
+        label: `Interval Ambang (Cruise) ${repeats}×${repDistM}m`,
+        distanceM: repDistM,
+        repeats,
+        recoverySec: 90,
+        zone: "threshold",
+        ...thresholdPaceFields,
+        targetRpe: 7,
+      },
+      coolDownStep,
+    ];
+  }
+
+  if (variant === "fartlek") {
+    const targetZone = type === "tempo" ? "threshold" : "interval";
+    const paceFields =
+      type === "tempo" ? thresholdPaceFields : intervalPaceFields;
+    const targetRpe = type === "tempo" ? 7 : 8;
+
+    if (qualityWorkM >= 2_700) {
+      const ladder = [
+        { label: "Fartlek Cepat 300m", distanceM: 300 },
+        { label: "Fartlek Ritmis 600m", distanceM: 600 },
+        { label: "Fartlek Puncak 900m", distanceM: 900 },
+        { label: "Fartlek Ritmis 600m", distanceM: 600 },
+        { label: "Fartlek Penutup 300m", distanceM: 300 },
+      ];
+      return [
+        warmUpStep,
+        ...ladder.map((step) => ({
+          label: step.label,
+          distanceM: step.distanceM,
+          repeats: 1,
+          recoverySec: 90,
+          zone: targetZone as "threshold" | "interval",
+          ...paceFields,
+          targetRpe,
+        })),
+        coolDownStep,
+      ];
+    }
+
+    const repDistM = Math.max(
+      250,
+      Math.min(400, Math.floor(qualityWorkM / 3 / 50) * 50),
+    );
+    const repeats = Math.max(3, Math.floor(qualityWorkM / repDistM));
+    return [
+      warmUpStep,
+      {
+        label: `Fartlek Variasi ${repeats}×${repDistM}m`,
+        distanceM: repDistM,
+        repeats,
+        recoverySec: 90,
+        zone: targetZone,
+        ...paceFields,
+        targetRpe,
+      },
+      coolDownStep,
+    ];
+  }
+
+  if (variant === "pyramid_intervals") {
+    if (qualityWorkM >= 3_600) {
+      const rungs = [400, 800, 1_200, 800, 400];
+      return [
+        warmUpStep,
+        ...rungs.map((d) => ({
+          label: `Piramida Cepat ${d}m`,
+          distanceM: d,
+          repeats: 1,
+          recoverySec: d >= 800 ? 120 : 90,
+          zone: "interval" as const,
+          ...intervalPaceFields,
+          targetRpe: 8,
+        })),
+        coolDownStep,
+      ];
+    }
+    if (qualityWorkM >= 2_400) {
+      const rungs = [400, 800, 800, 400];
+      return [
+        warmUpStep,
+        ...rungs.map((d) => ({
+          label: `Piramida Cepat ${d}m`,
+          distanceM: d,
+          repeats: 1,
+          recoverySec: 90,
+          zone: "interval" as const,
+          ...intervalPaceFields,
+          targetRpe: 8,
+        })),
+        coolDownStep,
+      ];
+    }
+    if (qualityWorkM >= 1_800) {
+      const rungs = [300, 600, 600, 300];
+      return [
+        warmUpStep,
+        ...rungs.map((d) => ({
+          label: `Piramida Cepat ${d}m`,
+          distanceM: d,
+          repeats: 1,
+          recoverySec: 90,
+          zone: "interval" as const,
+          ...intervalPaceFields,
+          targetRpe: 8,
+        })),
+        coolDownStep,
+      ];
+    }
+    const repDistM = Math.max(
+      250,
+      Math.min(400, Math.floor(qualityWorkM / 3 / 50) * 50),
+    );
+    const repeats = Math.max(3, Math.floor(qualityWorkM / repDistM));
+    return [
+      warmUpStep,
+      {
+        label: `Piramida Pendek ${repeats}×${repDistM}m`,
+        distanceM: repDistM,
+        repeats,
+        recoverySec: 90,
+        zone: "interval",
+        ...intervalPaceFields,
+        targetRpe: 8,
+      },
+      coolDownStep,
+    ];
+  }
+
+  if (type === "tempo") {
+    return [
+      warmUpStep,
       {
         label: "Lari Tempo Kontinu (Ambang Laktat)",
         distanceM: qualityWorkM,
@@ -219,102 +645,31 @@ function buildQualityStructure(
         ...thresholdPaceFields,
         targetRpe: 7,
       },
-      {
-        label: "Pendinginan Easy",
-        distanceM: coolDownM,
-        zone: "easy",
-        ...easyPaceFields,
-        targetRpe: 3,
-      },
+      coolDownStep,
     ];
   }
 
-  if (type === "interval") {
-    if (variant === "fartlek" && qualityWorkM >= 2_000) {
-      const repDistM = 500;
-      const repeats = Math.max(4, Math.floor(qualityWorkM / repDistM));
-      return [
-        {
-          label: "Pemanasan Easy",
-          distanceM: warmUpM,
-          zone: "easy",
-          ...easyPaceFields,
-          targetRpe: 3,
-        },
-        {
-          label: `Fartlek Variasi ${repeats}×${repDistM}m`,
-          distanceM: repDistM,
-          repeats,
-          recoverySec: 90,
-          zone: "interval",
-          ...intervalPaceFields,
-          targetRpe: 8,
-        },
-        {
-          label: "Pendinginan Easy",
-          distanceM: coolDownM,
-          zone: "easy",
-          ...easyPaceFields,
-          targetRpe: 3,
-        },
-      ];
-    }
-
-    const repDistM =
-      goalDistanceM >= 21_000 && qualityWorkM >= 4_800
-        ? 1_600
-        : qualityWorkM >= 4_000
-          ? 1_000
-          : qualityWorkM >= 3_200
-            ? 800
-            : 400;
-    const repeats = Math.max(3, Math.floor(qualityWorkM / repDistM));
-    return [
-      {
-        label: "Pemanasan Easy",
-        distanceM: warmUpM,
-        zone: "easy",
-        ...easyPaceFields,
-        targetRpe: 3,
-      },
-      {
-        label: `Interval Kapasitas Aerobik ${repeats}×${repDistM}m`,
-        distanceM: repDistM,
-        repeats,
-        recoverySec: 120,
-        zone: "interval",
-        ...intervalPaceFields,
-        targetRpe: 8,
-      },
-      {
-        label: "Pendinginan Easy",
-        distanceM: coolDownM,
-        zone: "easy",
-        ...easyPaceFields,
-        targetRpe: 3,
-      },
-    ];
-  }
-
+  const repDistM =
+    goalDistanceM >= 21_000 && qualityWorkM >= 4_800
+      ? 1_600
+      : qualityWorkM >= 4_000
+        ? 1_000
+        : qualityWorkM >= 3_200
+          ? 800
+          : 400;
+  const repeats = Math.max(3, Math.floor(qualityWorkM / repDistM));
   return [
+    warmUpStep,
     {
-      label: isTrail ? "Lari Santai Medan Berbukit" : "Easy Run",
-      distanceM: Math.max(1_000, totalDistanceM - 600),
-      zone: "easy",
-      ...easyPaceFields,
-      targetRpe: 3,
+      label: `Interval Kapasitas Aerobik ${repeats}×${repDistM}m`,
+      distanceM: repDistM,
+      repeats,
+      recoverySec: 120,
+      zone: "interval",
+      ...intervalPaceFields,
+      targetRpe: 8,
     },
-    {
-      label: isTrail
-        ? "4–6×20 detik Power Hike / Tanjakan Ringan"
-        : "4–6×20 detik Strides / Tanjakan Ringan",
-      distanceM: 600,
-      repeats: 1,
-      recoverySec: 60,
-      zone: "repetition",
-      ...repPaceFields,
-      targetRpe: 7,
-    },
+    coolDownStep,
   ];
 }
 
@@ -888,6 +1243,13 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
   let lastTuneUpRaceDate: string | null = null;
   let lastActualNonCutbackKm: number | null =
     input.fitness.weeklyKm4w > 0 ? input.fitness.weeklyKm4w : null;
+  const phaseQualityCounts: Record<TrainingPhase, number> = {
+    base: 0,
+    build: 0,
+    peak: 0,
+    taper: 0,
+  };
+  let globalQualitySeq = 0;
 
   for (const meta of weeklyPlanMeta) {
     const weekEndIso = addDaysIso(meta.startDate, 6);
@@ -1157,6 +1519,16 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
           ? 2
           : 1;
 
+      const weekPhaseQualitySeq =
+        canDoQuality && qualityDayIndices.length > 0
+          ? phaseQualityCounts[meta.phase]
+          : 0;
+      const weekGlobalQualitySeq = globalQualitySeq;
+      if (canDoQuality && qualityDayIndices.length > 0) {
+        phaseQualityCounts[meta.phase] += 1;
+        globalQualitySeq += 1;
+      }
+
       for (let i = 0; i < nonAnchorDays.length; i++) {
         if (qualityDayIndices.length >= maxQualityDays) break;
         const candidateDate = nonAnchorDays[i].date;
@@ -1229,20 +1601,6 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
           )
         : 0;
 
-    // Determine TID workout style: Pyramidal in Base/Build -> Polarized in Peak for 5K/10K
-    // For Trail races, emphasize uphill power/hill_strides during Build/Peak!
-    const isShortRace = input.goal.distanceM <= 12_000;
-    const primaryQualityType: "tempo" | "interval" | "hill_strides" =
-      level === "beginner"
-        ? "tempo"
-        : meta.phase === "taper"
-          ? "hill_strides"
-          : isTrail && (meta.phase === "build" || meta.phase === "peak")
-            ? "hill_strides"
-            : meta.phase === "peak" && isShortRace
-              ? "interval"
-              : "tempo";
-
     const backToBackSlotIdx =
       isTrail &&
       input.goal.distanceM >= 45_000 &&
@@ -1296,6 +1654,16 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
           )
         : perDayExtraHundreds;
 
+    const weekPhaseQualitySeq =
+      canDoQuality && qualityDayIndices.length > 0
+        ? phaseQualityCounts[meta.phase]
+        : 0;
+    const weekGlobalQualitySeq = globalQualitySeq;
+    if (canDoQuality && qualityDayIndices.length > 0) {
+      phaseQualityCounts[meta.phase] += 1;
+      globalQualitySeq += 1;
+    }
+
     for (let i = 0; i < nonAnchorDays.length; i++) {
       const slot = nonAnchorDays[i];
       const isQualitySlot = qualityDayIndices.includes(i);
@@ -1334,20 +1702,18 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
       );
 
       if (isQualitySlot) {
-        const sessionQualityType: "tempo" | "interval" | "hill_strides" =
-          qOrder === 1 ? "interval" : primaryQualityType;
         const workM = Math.min(perQualityWorkM, Math.max(1_000, distM - 1_500));
-        const isHard = sessionQualityType !== "hill_strides";
-        const qualityVariant: QualityWorkoutVariant | undefined =
-          sessionQualityType === "tempo"
-            ? meta.weekIndex % 2 === 1
-              ? "cruise_intervals"
-              : "continuous_tempo"
-            : sessionQualityType === "interval"
-              ? meta.phase === "build" && meta.weekIndex % 2 === 1
-                ? "fartlek"
-                : "vo2_interval"
-              : "hills";
+        const spec = selectQualityWorkoutSpec({
+          level,
+          phase: meta.phase,
+          phaseQualitySeq: weekPhaseQualitySeq,
+          globalQualitySeq: weekGlobalQualitySeq,
+          qOrder,
+          isTrail,
+          goalDistanceM: input.goal.distanceM,
+        });
+        const sessionQualityType = spec.type;
+        const isHard = spec.isHard;
         const zoneTarget =
           sessionQualityType === "interval"
             ? zones.zones.interval
@@ -1363,30 +1729,8 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
           date: slot.date,
           dayOfWeek: slot.dow,
           type: sessionQualityType,
-          title:
-            sessionQualityType === "interval"
-              ? qualityVariant === "fartlek"
-                ? "Fartlek Variasi Kecepatan"
-                : "Lari Cepat (Interval)"
-              : sessionQualityType === "tempo"
-                ? qualityVariant === "cruise_intervals" && workM >= 2_400
-                  ? "Interval Ambang (Cruise)"
-                  : "Lari Tempo"
-                : isTrail
-                  ? "Lari Santai + Latihan Tanjakan"
-                  : "Lari Santai + Strides",
-          purpose:
-            sessionQualityType === "interval"
-              ? qualityVariant === "fartlek"
-                ? "Melatih pergantian ritme kecepatan dan pemulihan aktif secara alami."
-                : "Meningkatkan kapasitas aerobik puncak dan kecepatan spesifik lomba."
-              : sessionQualityType === "tempo"
-                ? qualityVariant === "cruise_intervals" && workM >= 2_400
-                  ? "Membangun ambang laktat dengan jeda singkat agar panas tubuh dan detak jantung tetap terkendali."
-                  : "Meningkatkan ambang laktat agar pace target terasa lebih terkontrol."
-                : isTrail
-                  ? "Melatih kekuatan otot dorong di tanjakan trail dengan napas dan detak jantung tetap terjaga."
-                  : "Menjaga ketajaman neuromuskular tanpa menambah kelelahan.",
+          title: spec.title,
+          purpose: spec.purpose,
           plannedDistanceM: distM,
           plannedDurationS: durationS,
           structure: buildQualityStructure(
@@ -1395,17 +1739,12 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
             distM,
             zones,
             isTrail,
-            qualityVariant,
+            spec.variant,
             input.goal.distanceM,
           ),
           targetPaceLowS: isTrail ? null : zoneTarget.fastSecPerKm,
           targetPaceHighS: isTrail ? null : zoneTarget.slowSecPerKm,
-          targetRpe:
-            sessionQualityType === "interval"
-              ? 8
-              : sessionQualityType === "tempo"
-                ? 7
-                : 5,
+          targetRpe: spec.targetRpe,
           isHard,
           status: "scheduled",
           movedFrom: null,

@@ -115,8 +115,9 @@ Pelari yang sudah teraklimatisasi panas (2–3 minggu) memakai batas bawah tabel
 ## 7. Template sesi (contoh)
 
 - **Easy run:** 10 mnt jalan/jog → easy 30–60 mnt → 4–6 strides opsional.
-- **Tempo & Cruise Intervals:** 15 mnt warm-up · 2–3×(800m–1.8km @ tempo dengan jeda 90 dtk — optimal saat panas lembap) atau tempo kontinu · 10 mnt cool-down.
-- **Interval & Fartlek:** 15 mnt warm-up · 500m _fartlek_ ritmis (jeda 90 dtk) di Build awal atau 400m/800m/1000m/1600m `@ interval` spesifik jarak lomba (jeda 2 mnt) di Build/Peak · 10 mnt cool-down.
+- **Tempo, Cruise Intervals & Tempo Progresif:** 15 mnt warm-up · pilihan rotasi: `2–3×(800m–1.8km)` _Cruise Intervals_ (jeda 90 dtk, optimal saat panas lembap), _Tempo Progresif_ (paruh stabil → ambang laktat), _Repetisi Pace Lomba_, atau tempo kontinu · 10 mnt cool-down.
+- **Interval, Fartlek & Interval Piramida:** 15 mnt warm-up · rotasi multi-minggu: _Fartlek_ ritmis bertingkat (`300m–900m`, jeda 90 dtk), _Interval Piramida_ (`400–800–1200–800–400m`), atau `400m/800m/1000m/1600m` `@ interval` spesifik jarak lomba (jeda 2 mnt) · 10 mnt cool-down.
+- **Tanjakan Berulang (Hill Repeats):** `3–8×300m` dorongan tanjakan kuat dengan jalan/jog turun pemulihan `90 dtk` untuk efisiensi tenaga dorong & kekuatan otot.
 - **Long run & Long Run Progresif:** santai (`easy`); untuk pelari menengah/lanjut di fase Build/Peak (`≥ 10 km`), paruh akhir 20–25% masuk ke blok stabil / pace lomba (`marathon` zone, tetap `isHard: false`).
 - **Back-to-Back Trail Long Run (Ultra ≥ 45 km):** Lari trail santai menengah (`isHard: false`, ≤ 72% Long Run) sehari sebelum Long Run Utama pada fase Build/Peak, sekaligus memperiodisasi target **Total Tanjakan Mingguan (`targetElevationM`)** dari Base hingga Taper.
 - **Run/walk (pemula):** mis. minggu 1: 8×(1 mnt lari / 2 mnt jalan), naik bertahap hingga lari kontinu 20–30 mnt.

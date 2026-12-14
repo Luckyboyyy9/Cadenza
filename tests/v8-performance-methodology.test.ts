@@ -271,4 +271,111 @@ describe("v0.8 Performance Methodology Upgrades", () => {
       sleepSecs: 18_500,
     });
   });
+
+  it("rotates diverse speed & threshold sessions (Cruise, Tempo Progresif, Fartlek, Piramida, Repetisi) across HM & 10K Road plans", () => {
+    const hmInput = createRoadHmInput({
+      goal: {
+        distanceM: 21_097,
+        raceDate: "2027-04-25",
+        targetTimeS: 6_300,
+        surface: "road",
+      },
+      fitness: {
+        weeklyKm4w: 48, // advanced -> tests both qOrder 0 and qOrder 1 slots
+        longestRunM: 18_000,
+        recentRace: { distanceM: 10_000, timeS: 2_700 },
+      },
+    });
+    const hmPlan = generatePlan(hmInput);
+    expect(validatePlan(hmPlan, hmInput).violations).toEqual([]);
+
+    const hmTitles = new Set(
+      hmPlan.weeks.flatMap((w) => w.sessions.map((s) => s.title)),
+    );
+    expect(hmTitles.has("Interval Ambang (Cruise)")).toBe(true);
+    expect(hmTitles.has("Fartlek Variasi Kecepatan")).toBe(true);
+    expect(hmTitles.has("Interval Piramida Kecepatan")).toBe(true);
+    expect(hmTitles.has("Tempo Progresif")).toBe(true);
+    expect(hmTitles.has("Repetisi Pace Lomba")).toBe(true);
+
+    const pyramidSession = hmPlan.weeks
+      .flatMap((w) => w.sessions)
+      .find((s) => s.title === "Interval Piramida Kecepatan");
+    expect(pyramidSession).toBeDefined();
+    const pyramidRungs =
+      pyramidSession?.structure.filter((st) => st.zone === "interval") ?? [];
+    expect(pyramidRungs.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("rotates speed sessions safely for Beginners from Week 5+ without triggering RULE_07", () => {
+    const beginnerInput = createRoadHmInput({
+      goal: {
+        distanceM: 10_000,
+        raceDate: "2027-03-28",
+        surface: "road",
+      },
+      fitness: {
+        weeklyKm4w: 10,
+        longestRunM: 4_000,
+      },
+      availability: {
+        daysAvailable: [1, 3, 0],
+        longRunDay: 0,
+        maxMinutesByDay: { 1: 60, 3: 60, 0: 120 },
+        runsPerWeek: 3,
+      },
+    });
+    const plan = generatePlan(beginnerInput);
+    expect(plan.level).toBe("beginner");
+    expect(validatePlan(plan, beginnerInput).violations).toEqual([]);
+
+    const preW5Quality = plan.weeks
+      .filter((w) => w.weekIndex < 5)
+      .flatMap((w) => w.sessions)
+      .filter(
+        (s) => s.type === "interval" || (s.isHard && (s.targetRpe ?? 0) >= 8),
+      );
+    expect(preW5Quality).toHaveLength(0);
+
+    const w5PlusTitles = new Set(
+      plan.weeks
+        .filter((w) => w.weekIndex >= 5)
+        .flatMap((w) => w.sessions.map((s) => s.title)),
+    );
+    expect(w5PlusTitles.size).toBeGreaterThanOrEqual(2);
+  });
+
+  it("rotates Trail hill repeats, Trail fartlek, and hilly threshold without exposing target pace", () => {
+    const trailInput = createRoadHmInput({
+      goal: {
+        distanceM: 35_000,
+        raceDate: "2027-04-25",
+        surface: "trail",
+        elevationGainM: 1_800,
+      },
+      fitness: {
+        weeklyKm4w: 36,
+        longestRunM: 15_000,
+        guidanceMode: "heart_rate",
+      },
+    });
+    const plan = generatePlan(trailInput);
+    expect(validatePlan(plan, trailInput).violations).toEqual([]);
+
+    const trailQuality = plan.weeks
+      .flatMap((w) => w.sessions)
+      .filter(
+        (s) =>
+          s.type === "tempo" ||
+          s.type === "interval" ||
+          s.type === "hill_strides",
+      );
+    const trailTitles = new Set(trailQuality.map((s) => s.title));
+    expect(trailTitles.has("Latihan Tanjakan Berulang")).toBe(true);
+    expect(trailTitles.has("Fartlek Trail Variasi Usaha")).toBe(true);
+    for (const s of trailQuality) {
+      expect(s.targetPaceLowS).toBeNull();
+      expect(s.targetPaceHighS).toBeNull();
+    }
+  });
 });
