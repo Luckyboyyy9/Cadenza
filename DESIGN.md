@@ -78,7 +78,7 @@ Untuk menjaga anggaran performa (JS awal `< 200 KB` & unduhan font minimal), **s
   - `BentoCard`: `1.25rem` (`20px`); sub-kartu: `1.125rem` (`18px`); `Sheet` bottom: `2rem`.
   - Seluruh tombol aksi, toolbar kontrol (`ToolbarButton`), tab bersegmen (`SegmentedTabs`), dan input memakai `--radius-btn` (`0.75rem` / `12px`, `rounded-xl`) dengan tinggi seragam **`44px`** agar target sentuh WCAG terpenuhi dan sejajar dalam satu baris.
   - Bentuk kapsul penuh (**`rounded-full`**, `9999px`) dicadangkan khusus untuk chip/badge status (`StickerChip`, minimal `28px` tinggi) dan indikator pil aktif navbar.
-- **R-13 · Disiplin Glow:** Pendaran cahaya (_glow_) dicadangkan hanya untuk tombol aksi pusat (`+` FAB di `BottomNav`) atau CTA fokus kritis; kartu dan tombol reguler memakai elevasi bayangan halus (`--shadow-card`, `--shadow-elevated`).
+- **R-13 · Disiplin Glow:** Pendaran cahaya (_glow_) dicadangkan hanya untuk CTA fokus kritis; kartu dan tombol reguler memakai elevasi bayangan halus (`--shadow-card`, `--shadow-elevated`).
 - **Gerak & `prefers-reduced-motion`:** Animasi transisi kapsul navbar memakai fisika _spring_ lembut (`NAV_INDICATOR_SPRING`) via `LazyMotion` (`domAnimation`) pada compositor; seluruh gerak spasial otomatis dinonaktifkan saat `prefers-reduced-motion: reduce` aktif, dan animasi gerakan latihan (`ExerciseIllustration`) menyediakan tombol Jeda/Putar manual. Tidak ada confetti atau animasi dekoratif berulang.
 
 ### 2.6 Ikon & Aset Gerakan Latihan
@@ -90,7 +90,7 @@ Untuk menjaga anggaran performa (JS awal `< 200 KB` & unduhan font minimal), **s
 
 ## 3. Komponen Dasar & Pola Layar Utama
 
-- **Komponen UI Inti (Reusable):** `TopNav` (sticky floating desktop nav ber-animasi kapsul geser `layoutId`), `BottomNav` (dock melayang ber-cradle SVG + FAB `+` membuka `QuickActionSheet`), `AppHeader` (tajuk halaman), `Button`, `ToolbarButton` (`h-[44px] rounded-xl`), `SegmentedTabs` (`h-[44px] rounded-xl` ber-animasi), `BentoCard`, `StickerChip` (`rounded-full`), `StatBlock`, `Sheet` (Vaul / Radix Dialog dengan Esc & focus trap), `Toast` (Sonner), `Skeleton`, `CustomDropdown`, `DatePicker`.
+- **Komponen UI Inti (Reusable):** `TopNav` (sticky floating desktop nav ber-animasi kapsul geser `layoutId`), `BottomNav` (dock kapsul melayang 4 tab sejajar), `AppHeader` (tajuk halaman), `Button`, `ToolbarButton` (`h-[44px] rounded-xl`), `SegmentedTabs` (`h-[44px] rounded-xl` ber-animasi), `BentoCard`, `StickerChip` (`rounded-full`), `StatBlock`, `Sheet` (Vaul / Radix Dialog dengan Esc & focus trap), `Toast` (Sonner), `Skeleton`, `CustomDropdown`, `DatePicker`.
 - **Layar Aplikasi:**
   - `/onboarding`: Wizard 5 langkah satu fokus per layar, ringkasan 12 aturan, pemilih zona HR jam tangan maupun mode Pace murni.
   - `/today`: SessionHero, kartu konsistensi mingguan, ringkasan Coach harian, Strip 7 Hari, ProgressRing mingguan, serta tombol cepat **Mode Sakit / Cedera** & banner **Pemulihan Pasca-Lomba**.

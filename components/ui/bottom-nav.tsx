@@ -4,14 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutGroup, m, useReducedMotion } from "framer-motion";
-import {
-  Activity,
-  Calendar,
-  Home,
-  type LucideIcon,
-  Plus,
-  User,
-} from "lucide-react";
+import { Activity, Calendar, Home, type LucideIcon, User } from "lucide-react";
 import {
   isCadenzaNavActive,
   NAV_ICON_SPRING,
@@ -19,22 +12,18 @@ import {
   REDUCED_MOTION_TRANSITION,
 } from "@/lib/ui/nav-motion";
 
-const LEFT_NAV_ITEMS = [
+const NAV_ITEMS = [
   { label: "Hari Ini", href: "/today", icon: Home },
   { label: "Rencana", href: "/plan", icon: Calendar },
-] as const;
-
-const RIGHT_NAV_ITEMS = [
   { label: "Progres", href: "/progress", icon: Activity },
   { label: "Profil", href: "/profile", icon: User },
 ] as const;
 
 interface BottomNavProps {
   activePath?: string;
-  onCenterAction?: () => void;
 }
 
-export function BottomNav({ activePath, onCenterAction }: BottomNavProps) {
+export function BottomNav({ activePath }: BottomNavProps) {
   const pathname = usePathname();
   const currentPath = pathname || activePath || "/today";
   const shouldReduceMotion = useReducedMotion();
@@ -107,56 +96,9 @@ export function BottomNav({ activePath, onCenterAction }: BottomNavProps) {
   return (
     <div className="cadenza-bottom-nav-wrapper">
       <div className="cadenza-bottom-nav-dock">
-        {/* Continuous curved floating pill silhouette with center cradle */}
-        <div className="cadenza-bottom-nav-surface" aria-hidden="true">
-          <div className="cadenza-bottom-nav-wing is-left" />
-          <svg
-            className="cadenza-bottom-nav-cradle-svg"
-            viewBox="0 0 116 64"
-            width="116"
-            height="64"
-            preserveAspectRatio="none"
-            focusable="false"
-          >
-            <path
-              className="cadenza-bottom-nav-cradle-fill"
-              d="M -1,0.5 L 0,0.5 C 22,0.5 25,40 58,40 C 91,40 94,0.5 116,0.5 L 117,0.5 L 117,63.5 L -1,63.5 Z"
-            />
-            <path
-              className="cadenza-bottom-nav-cradle-stroke"
-              d="M 0,0.5 C 22,0.5 25,40 58,40 C 91,40 94,0.5 116,0.5"
-              fill="none"
-            />
-            <line
-              className="cadenza-bottom-nav-cradle-stroke"
-              x1="0"
-              y1="63.5"
-              x2="116"
-              y2="63.5"
-            />
-          </svg>
-          <div className="cadenza-bottom-nav-wing is-right" />
-        </div>
-
-        {/* Elevated Center Action Button nestled inside the curved cradle */}
-        <button
-          type="button"
-          onClick={onCenterAction}
-          aria-label="Catat atau Impor Lari Cepat"
-          className="cadenza-bottom-nav-center-fab"
-        >
-          <Plus className="h-6 w-6" strokeWidth={2.5} aria-hidden="true" />
-        </button>
-
-        {/* 2 Left + Center Cradle Gap + 2 Right navigation slots */}
         <LayoutGroup id="cadenza-mobile-bottom-nav">
           <nav className="cadenza-bottom-nav" aria-label="Navigasi Ponsel">
-            {LEFT_NAV_ITEMS.map(renderNavItem)}
-            <div
-              className="cadenza-bottom-nav-center-spacer"
-              aria-hidden="true"
-            />
-            {RIGHT_NAV_ITEMS.map(renderNavItem)}
+            {NAV_ITEMS.map(renderNavItem)}
           </nav>
         </LayoutGroup>
       </div>
