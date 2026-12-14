@@ -8,6 +8,7 @@ interface IntensityBarProps {
   sessionType: SessionType;
   structure: SessionStep[];
   className?: string;
+  showLabels?: boolean;
 }
 
 const ZONE_BAR_CLASS: Record<ZoneStyleVariant, string> = {
@@ -34,6 +35,7 @@ export function IntensityBar({
   sessionType,
   structure,
   className = "",
+  showLabels = false,
 }: IntensityBarProps) {
   const segments: Array<{
     key: string;
@@ -66,21 +68,39 @@ export function IntensityBar({
   const totalWeight = segments.reduce((sum, seg) => sum + seg.weight, 0);
 
   return (
-    <div
-      role="img"
-      aria-label={`Profil intensitas sesi: ${segments.map((s) => s.label).join(", ")}`}
-      className={`flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full bg-surface-3 p-[1px] ${className}`}
-    >
-      {segments.map((seg) => {
-        const pct = Math.max(8, Math.round((seg.weight / totalWeight) * 100));
-        return (
-          <div
-            key={seg.key}
-            style={{ width: `${pct}%` }}
-            className={`h-full rounded-full ${ZONE_BAR_CLASS[seg.variant]}`}
-          />
-        );
-      })}
+    <div className={`space-y-2 ${className}`}>
+      <div
+        role="img"
+        aria-label={`Profil intensitas sesi: ${segments.map((s) => s.label).join(", ")}`}
+        className="flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full bg-surface-3 p-[1px]"
+      >
+        {segments.map((seg) => {
+          const pct = Math.max(8, Math.round((seg.weight / totalWeight) * 100));
+          return (
+            <div
+              key={seg.key}
+              style={{ width: `${pct}%` }}
+              className={`h-full rounded-full ${ZONE_BAR_CLASS[seg.variant]}`}
+            />
+          );
+        })}
+      </div>
+      {showLabels && segments.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
+          {segments.slice(0, 4).map((seg) => (
+            <span
+              key={`lbl-${seg.key}`}
+              className="inline-flex items-center gap-1.5"
+            >
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 rounded-full ${ZONE_BAR_CLASS[seg.variant]}`}
+              />
+              <span>{seg.label}</span>
+            </span>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -118,7 +118,7 @@ export const TRAINING_UI_COPY = {
       days === 0
         ? "Hari Lomba!"
         : days > 0
-          ? `H-${days} lomba`
+          ? `${days} hari lagi`
           : "Blok latihan aktif",
     weekLabel: (index: number) => `Minggu ${index}`,
     cutbackBadge: "Minggu Pemulihan",

@@ -1,5 +1,3 @@
-import * as React from "react";
-
 interface ProgressRingProps {
   valuePct: number;
   size?: number;
@@ -17,7 +15,6 @@ export function ProgressRing({
   centerTop,
   centerBottom,
 }: ProgressRingProps) {
-  const id = React.useId();
   const clamped = Math.min(100, Math.max(0, valuePct));
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -40,12 +37,6 @@ export function ProgressRing({
         className="-rotate-90"
         aria-hidden="true"
       >
-        <defs>
-          <linearGradient id={id} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="var(--accent)" />
-            <stop offset="100%" stopColor="var(--aqua-strong)" />
-          </linearGradient>
-        </defs>
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -59,7 +50,7 @@ export function ProgressRing({
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke={`url(#${id})`}
+          stroke="var(--accent)"
           strokeWidth={strokeWidth}
           strokeDasharray={circumference}
           strokeDashoffset={strokeDashoffset}

@@ -25,20 +25,22 @@ export function WeekStrip({ days }: WeekStripProps) {
           ? SESSION_TYPE_LABELS[day.sessionType]
           : "Rest Day";
         const statusText =
-          day.status === "rest"
-            ? "Istirahat"
-            : day.status === "completed"
-              ? SESSION_STATUS_LABELS.completed
-              : day.status === "missed"
-                ? SESSION_STATUS_LABELS.skipped
-                : day.status === "moved"
-                  ? SESSION_STATUS_LABELS.moved
-                  : SESSION_STATUS_LABELS.scheduled;
+          day.isToday && day.status !== "completed"
+            ? "Hari ini"
+            : day.status === "rest"
+              ? "Istirahat"
+              : day.status === "completed"
+                ? SESSION_STATUS_LABELS.completed
+                : day.status === "missed"
+                  ? SESSION_STATUS_LABELS.skipped
+                  : day.status === "moved"
+                    ? SESSION_STATUS_LABELS.moved
+                    : SESSION_STATUS_LABELS.scheduled;
 
         const ariaLabel = `${dayName} ${dateLabel}: ${sessionLabel} (${statusText})`;
 
         const circleClasses = day.isToday
-          ? "border-ink/25 bg-volt text-ink ring-2 ring-primary/40"
+          ? "border-accent bg-accent text-on-accent ring-2 ring-accent/25"
           : day.status === "completed"
             ? "border-zone-easy-strong/40 bg-zone-easy text-ink"
             : day.status === "missed"
@@ -48,16 +50,16 @@ export function WeekStrip({ days }: WeekStripProps) {
                 : "border-border-strong/30 bg-surface-2 text-foreground";
 
         const content = (
-          <div className="flex flex-col items-center gap-1.5 py-1">
+          <div className="flex w-full flex-col items-center gap-1 py-1">
             <span
-              className={`font-mono text-[10px] font-bold uppercase ${
-                day.isToday ? "text-foreground" : "text-muted"
+              className={`text-[10px] font-bold uppercase ${
+                day.isToday ? "text-accent" : "text-muted"
               }`}
             >
               {dayName}
             </span>
             <span
-              className={`flex h-9 w-9 items-center justify-center rounded-full border font-mono text-xs font-bold tabular-nums transition-transform ${circleClasses}`}
+              className={`flex h-9 w-9 items-center justify-center rounded-full border text-xs font-bold tabular-nums transition-transform ${circleClasses}`}
             >
               {day.status === "completed" ? (
                 <Check
@@ -74,15 +76,16 @@ export function WeekStrip({ days }: WeekStripProps) {
               )}
             </span>
             <span
-              aria-hidden="true"
-              className={`h-1.5 w-1.5 rounded-full ${
-                day.status === "missed"
-                  ? "bg-muted/50"
-                  : day.isToday
-                    ? "bg-primary"
-                    : "bg-transparent"
+              className={`max-w-full truncate px-0.5 text-[9px] font-semibold sm:text-[10px] ${
+                day.isToday
+                  ? "text-accent"
+                  : day.status === "completed"
+                    ? "text-zone-easy-strong dark:text-zone-easy"
+                    : "text-muted"
               }`}
-            />
+            >
+              {statusText}
+            </span>
           </div>
         );
 
@@ -92,7 +95,7 @@ export function WeekStrip({ days }: WeekStripProps) {
               <Link
                 href={`/plan/${day.sessionId}`}
                 aria-label={ariaLabel}
-                className="flex min-h-[44px] flex-col items-center justify-center rounded-xl hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                className="flex min-h-[44px] flex-col items-center justify-center rounded-xl hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
               >
                 {content}
               </Link>
