@@ -39,7 +39,7 @@ export function StepSchedule({ data, onChange }: StepScheduleProps) {
         <div>
           <h2
             id="days-available-heading"
-            className="font-mono text-xs font-bold tracking-wider text-muted uppercase"
+            className="text-sm font-bold text-foreground"
           >
             {copy.daysTitle}
           </h2>
@@ -56,7 +56,7 @@ export function StepSchedule({ data, onChange }: StepScheduleProps) {
                 aria-pressed={active}
                 aria-label={day.full}
                 onClick={() => toggleDay(day.dow)}
-                className={`flex min-h-[56px] cursor-pointer flex-col items-center justify-center rounded-2xl border px-2 py-2 transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
+                className={`flex min-h-[56px] cursor-pointer flex-col items-center justify-center rounded-2xl border px-2 py-2 transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
                   active
                     ? "border-primary bg-primary text-on-primary shadow-sm"
                     : "border-border bg-surface text-muted hover:bg-surface-2"
@@ -78,7 +78,7 @@ export function StepSchedule({ data, onChange }: StepScheduleProps) {
         <div>
           <h2
             id="long-run-day-heading"
-            className="font-mono text-xs font-bold tracking-wider text-muted uppercase"
+            className="text-sm font-bold text-foreground"
           >
             {copy.longRunTitle}
           </h2>
@@ -96,7 +96,7 @@ export function StepSchedule({ data, onChange }: StepScheduleProps) {
                   type="button"
                   aria-pressed={isLongRun}
                   onClick={() => onChange({ longRunDay: day.dow })}
-                  className={`min-h-[48px] cursor-pointer rounded-xl border px-3 py-2 font-sans text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
+                  className={`min-h-[48px] cursor-pointer rounded-xl border px-3 py-2 font-sans text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
                     isLongRun
                       ? "border-secondary bg-secondary text-on-secondary shadow-sm"
                       : "border-border bg-surface text-foreground hover:bg-surface-2"
@@ -112,7 +112,7 @@ export function StepSchedule({ data, onChange }: StepScheduleProps) {
       <section aria-labelledby="max-duration-heading" className="space-y-3">
         <h2
           id="max-duration-heading"
-          className="font-mono text-xs font-bold tracking-wider text-muted uppercase"
+          className="text-sm font-bold text-foreground"
         >
           {copy.maxDurationTitle}
         </h2>

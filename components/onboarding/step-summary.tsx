@@ -119,7 +119,7 @@ export function StepSummary({ summary }: StepSummaryProps) {
     <div className="relative space-y-5">
       {/* Subtle celebratory burst elements (respects prefers-reduced-motion in CSS) */}
       <div aria-hidden="true" className="pointer-events-none relative h-0">
-        <span className="cadenza-confetti-piece absolute -top-2 left-6 h-2 w-2 rounded-full bg-primary" />
+        <span className="cadenza-confetti-piece absolute -top-2 left-6 h-2 w-2 rounded-full bg-accent" />
         <span className="cadenza-confetti-piece absolute -top-3 left-1/3 h-2 w-3.5 rotate-12 rounded-sm bg-secondary" />
         <span className="cadenza-confetti-piece absolute -top-2 right-12 h-2 w-2 rounded-full bg-zone-easy" />
       </div>
@@ -127,7 +127,7 @@ export function StepSummary({ summary }: StepSummaryProps) {
       {/* Hero Summary Card */}
       <BentoCard variant="accent" className="space-y-5 p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <span className="inline-flex items-center gap-1.5 rounded-lg border border-primary/25 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+          <span className="inline-flex items-center gap-1.5 rounded-lg border border-accent/30 bg-accent/10 px-2.5 py-1 text-xs font-semibold text-accent">
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{copy.badge}</span>
           </span>
@@ -154,7 +154,7 @@ export function StepSummary({ summary }: StepSummaryProps) {
                   : "Road (Jalan Raya)"}
               </span>
               {summary.secondaryRacesCount > 0 ? (
-                <span className="rounded-md border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                <span className="rounded-md border border-accent/30 bg-accent/10 px-2 py-0.5 text-[11px] font-semibold text-accent">
                   +{summary.secondaryRacesCount} Lomba Sisipan
                 </span>
               ) : null}
@@ -175,7 +175,7 @@ export function StepSummary({ summary }: StepSummaryProps) {
               </>
             ) : (
               <>
-                <Timer className="h-4 w-4 text-primary" aria-hidden="true" />
+                <Timer className="h-4 w-4 text-accent" aria-hidden="true" />
                 <span>Panduan Kecepatan</span>
               </>
             )}
@@ -319,7 +319,7 @@ export function StepSummary({ summary }: StepSummaryProps) {
                 Sesuai Smartwatch
               </span>
             ) : summary.zones.hrZonesSource === "custom" ? (
-              <span className="rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">
+              <span className="rounded-lg border border-accent/30 bg-accent/10 px-2.5 py-1 text-[11px] font-semibold text-accent">
                 Zona Disesuaikan
               </span>
             ) : null}
@@ -441,7 +441,7 @@ export function StepSummary({ summary }: StepSummaryProps) {
             {summary.warnings.map((warning) => (
               <li key={warning} className="flex items-start gap-2">
                 <CheckCircle2
-                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary"
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent"
                   aria-hidden="true"
                 />
                 <span>{warning}</span>

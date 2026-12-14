@@ -10,7 +10,6 @@ import {
 } from "lucide-react";
 import type { CoachExplanation } from "@/lib/coach/explain-schema";
 import { COACH_UI_COPY } from "@/lib/i18n/coach-exercises";
-import { BentoCard } from "@/components/ui/bento-card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
@@ -76,11 +75,11 @@ export function CoachExplainCard({
   }
 
   return (
-    <BentoCard className="space-y-3.5">
+    <section className="space-y-3.5 border-t border-border pt-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-secondary" aria-hidden="true" />
-          <h3 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+          <Sparkles className="h-4 w-4 text-accent" aria-hidden="true" />
+          <h3 className="text-base font-bold tracking-tight text-foreground">
             {copy.title}
           </h3>
         </div>
@@ -107,34 +106,28 @@ export function CoachExplainCard({
           </div>
         </div>
       ) : explanation ? (
-        <div className="space-y-3">
-          <div className="rounded-xl border border-border bg-surface-2 p-3">
-            <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
-              {copy.whyLabel}
-            </p>
+        <div className="space-y-3.5">
+          <div className="border-l-2 border-border pl-3.5">
+            <p className="text-xs font-semibold text-muted">{copy.whyLabel}</p>
             <p className="mt-1 text-sm leading-relaxed text-foreground">
               {explanation.purpose}
             </p>
           </div>
 
-          <div className="rounded-xl border border-border bg-surface-2 p-3">
-            <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
-              {copy.noteLabel}
-            </p>
+          <div className="border-l-2 border-accent pl-3.5">
+            <p className="text-xs font-semibold text-muted">{copy.noteLabel}</p>
             <p className="mt-1 text-sm leading-relaxed text-foreground">
               {explanation.coachNote}
             </p>
           </div>
 
           <div className="space-y-1.5">
-            <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
-              {copy.tipsLabel}
-            </p>
-            <ul className="space-y-1.5">
+            <p className="text-xs font-semibold text-muted">{copy.tipsLabel}</p>
+            <ul className="divide-y divide-border border-y border-border">
               {explanation.tips.map((tip, idx) => (
                 <li
                   key={idx}
-                  className="flex items-start gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-xs leading-relaxed text-foreground"
+                  className="flex items-start gap-2 py-2.5 text-xs leading-relaxed text-foreground"
                 >
                   <CheckCircle2
                     className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zone-easy-strong dark:text-zone-easy"
@@ -181,6 +174,6 @@ export function CoachExplainCard({
           <span>{copy.firewallNote}</span>
         </span>
       </div>
-    </BentoCard>
+    </section>
   );
 }

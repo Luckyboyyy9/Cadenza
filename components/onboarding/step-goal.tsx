@@ -430,7 +430,7 @@ export function StepGoal({
       <section aria-labelledby="goal-surface-heading" className="space-y-3">
         <h2
           id="goal-surface-heading"
-          className="font-mono text-xs font-bold tracking-wider text-muted uppercase"
+          className="text-sm font-bold text-foreground"
         >
           {copy.surfaceTitle}
         </h2>
@@ -498,7 +498,7 @@ export function StepGoal({
                   href={selectedEvent.officialUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                  className="inline-flex items-center gap-1 font-semibold text-accent hover:underline"
                 >
                   <span>Situs Resmi</span>
                   <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -572,7 +572,7 @@ export function StepGoal({
                 value={data.eventName ?? ""}
                 onChange={(e) => onChange({ eventName: e.target.value })}
                 placeholder={copy.customEventNamePlaceholder}
-                className="min-h-[44px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                className="min-h-[44px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
               />
               <p className="text-[11px] leading-relaxed text-muted">
                 {copy.customEventHint}
@@ -614,7 +614,7 @@ export function StepGoal({
         <section aria-labelledby="goal-distance-heading" className="space-y-3">
           <h2
             id="goal-distance-heading"
-            className="font-mono text-xs font-bold tracking-wider text-muted uppercase"
+            className="text-sm font-bold text-foreground"
           >
             {copy.distanceTitle}
           </h2>
@@ -696,7 +696,7 @@ export function StepGoal({
             <button
               type="button"
               onClick={() => setAllowManualDateOverride(true)}
-              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-foreground hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-foreground hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
             >
               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Ubah tanggal manual</span>
@@ -708,7 +708,7 @@ export function StepGoal({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2
               id="goal-date-heading"
-              className="font-mono text-xs font-bold tracking-wider text-muted uppercase"
+              className="text-sm font-bold text-foreground"
             >
               {copy.dateSectionTitle}
             </h2>
@@ -724,7 +724,7 @@ export function StepGoal({
                     raceDate: resolvedEventDate.raceDate!,
                   });
                 }}
-                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-lg border border-border bg-surface-2 px-2.5 text-xs font-semibold text-foreground hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-lg border border-border bg-surface-2 px-2.5 text-xs font-semibold text-foreground hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
               >
                 <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                 <span>Pakai tanggal resmi</span>
@@ -797,7 +797,7 @@ export function StepGoal({
                       type="button"
                       aria-pressed={active}
                       onClick={() => onChange({ blockWeeks: weeks })}
-                      className={`flex min-h-[58px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border px-3 py-2 font-sans transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
+                      className={`flex min-h-[58px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border px-3 py-2 font-sans transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
                         active
                           ? "border-primary bg-primary text-on-primary"
                           : "border-border bg-surface-2 text-foreground hover:bg-surface-3"
@@ -838,7 +838,7 @@ export function StepGoal({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h2 className="flex items-center gap-1.5 font-sans text-sm font-semibold text-foreground">
-              <Trophy className="h-4 w-4 text-primary" aria-hidden="true" />
+              <Trophy className="h-4 w-4 text-accent" aria-hidden="true" />
               <span>{copy.secondaryRacesTitle}</span>
             </h2>
             <p className="mt-1 text-xs text-muted">
@@ -868,7 +868,7 @@ export function StepGoal({
         </div>
 
         {secNotice ? (
-          <p className="rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-medium text-foreground">
+          <p className="rounded-xl border border-accent/30 bg-accent/10 px-3 py-2 text-xs font-medium text-foreground">
             {secNotice}
           </p>
         ) : null}
@@ -896,10 +896,10 @@ export function StepGoal({
                   <button
                     type="button"
                     onClick={() => handlePromoteListedSecondary(race.id)}
-                    className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-border bg-surface px-2.5 text-[11px] font-semibold text-foreground hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                    className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-border bg-surface px-2.5 text-[11px] font-semibold text-foreground hover:border-accent hover:text-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                   >
                     <Crown
-                      className="h-3.5 w-3.5 text-primary"
+                      className="h-3.5 w-3.5 text-accent"
                       aria-hidden="true"
                     />
                     <span>Jadikan Utama</span>
@@ -914,7 +914,7 @@ export function StepGoal({
                         ),
                       })
                     }
-                    className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-muted hover:text-danger focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                    className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-muted hover:text-danger focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -972,7 +972,7 @@ export function StepGoal({
                   value={secName}
                   onChange={(e) => setSecName(e.target.value)}
                   placeholder="Mis. Semarang 10K"
-                  className="min-h-[44px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                 />
               </div>
               <div>
@@ -990,7 +990,7 @@ export function StepGoal({
                   step={0.5}
                   value={secDistanceKm}
                   onChange={(e) => setSecDistanceKm(Number(e.target.value))}
-                  className="min-h-[44px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                 />
               </div>
             </div>
@@ -1095,7 +1095,7 @@ export function StepGoal({
                     type="checkbox"
                     checked={secDemotePrevious}
                     onChange={(e) => setSecDemotePrevious(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-primary"
+                    className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-accent"
                   />
                   <span>
                     Simpan target lomba pertama sebagai Lomba Uji Coba (jika

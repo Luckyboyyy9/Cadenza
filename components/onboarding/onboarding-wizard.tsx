@@ -310,7 +310,7 @@ export function OnboardingWizard({
           {hasExistingPlan ? (
             <Link
               href="/today"
-              className="inline-flex min-h-[44px] items-center rounded-xl border border-border bg-surface px-3 font-sans text-xs font-semibold text-foreground hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              className="inline-flex min-h-[44px] items-center rounded-xl border border-border bg-surface px-3 font-sans text-xs font-semibold text-foreground hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
             >
               {ONBOARDING_COPY.header.backToToday}
             </Link>
@@ -335,9 +335,7 @@ export function OnboardingWizard({
               >
                 <div
                   className={`h-2 w-full rounded-full transition-colors ${
-                    isCurrent || isDone
-                      ? "bg-volt ring-1 ring-ink/15"
-                      : "bg-surface-3"
+                    isCurrent || isDone ? "bg-accent" : "bg-surface-3"
                   }`}
                 />
                 <span

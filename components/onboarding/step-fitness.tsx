@@ -82,7 +82,7 @@ function BpmNumberInput({
             setDraft(null);
           }
         }}
-        className="mt-1 min-h-[38px] w-full rounded-lg border border-border bg-surface-2 px-2.5 text-xs font-semibold text-foreground tabular-nums focus:border-primary focus:outline-none"
+        className="mt-1 min-h-[38px] w-full rounded-lg border border-border bg-surface-2 px-2.5 text-xs font-semibold text-foreground tabular-nums focus:border-accent focus:outline-none"
       />
     </label>
   );
@@ -194,7 +194,7 @@ export function StepFitness({
       <section aria-labelledby="fitness-preset-heading" className="space-y-2.5">
         <h2
           id="fitness-preset-heading"
-          className="text-xs font-semibold tracking-wide text-muted uppercase"
+          className="text-sm font-bold text-foreground"
         >
           {copy.presetTitle}
         </h2>
@@ -301,7 +301,7 @@ export function StepFitness({
         <div>
           <h2
             id="guidance-mode-heading"
-            className="text-xs font-semibold tracking-wide text-muted uppercase"
+            className="text-sm font-bold text-foreground"
           >
             Patokan latihan utama
           </h2>
@@ -337,7 +337,7 @@ export function StepFitness({
               >
                 Kecepatan lari santai nyaman saat ini
               </label>
-              <span className="text-base font-bold text-primary tabular-nums">
+              <span className="text-base font-bold text-accent tabular-nums">
                 {formatPaceSecPerKm(easyPaceSecPerKm)}
               </span>
             </div>
@@ -400,7 +400,7 @@ export function StepFitness({
               <button
                 type="button"
                 onClick={() => setShowCustomZones((prev) => !prev)}
-                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-[11px] font-semibold text-foreground hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-[11px] font-semibold text-foreground hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>
@@ -484,7 +484,7 @@ export function StepFitness({
         <div>
           <h2
             id="benchmark-heading"
-            className="text-xs font-semibold tracking-wide text-muted uppercase"
+            className="text-sm font-bold text-foreground"
           >
             {copy.benchmarkTitle}
           </h2>
@@ -526,10 +526,10 @@ export function StepFitness({
         {data.hasRecentRace ? (
           <div className="space-y-4 rounded-2xl border border-border bg-surface p-4">
             {detectedPersonalRecords.length > 0 ? (
-              <div className="space-y-2 rounded-xl border border-primary/25 bg-surface-2 p-3">
+              <div className="space-y-2 rounded-xl border border-accent/30 bg-surface-2 p-3">
                 <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                   <CheckCircle2
-                    className="h-4 w-4 shrink-0 text-primary"
+                    className="h-4 w-4 shrink-0 text-accent"
                     aria-hidden="true"
                   />
                   <span>Terdeteksi dari Rekor Pribadi jam tanganmu</span>
@@ -550,7 +550,7 @@ export function StepFitness({
                             recentRaceTimeS: pr.timeS,
                           })
                         }
-                        className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-1.5 font-mono text-xs font-bold tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
+                        className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-1.5 font-mono text-xs font-bold tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
                           active
                             ? "border-primary bg-primary text-on-primary"
                             : "border-border bg-surface text-foreground hover:bg-surface-3"
@@ -565,7 +565,7 @@ export function StepFitness({
             ) : null}
 
             <div>
-              <span className="block text-xs font-semibold tracking-wide text-muted uppercase">
+              <span className="block text-xs font-semibold text-muted">
                 {copy.benchmarkDistanceLabel}
               </span>
               <div className="mt-2 grid grid-cols-4 gap-2">
@@ -587,7 +587,7 @@ export function StepFitness({
                             : {}),
                         })
                       }
-                      className={`min-h-[44px] cursor-pointer rounded-xl border text-sm font-bold transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
+                      className={`min-h-[44px] cursor-pointer rounded-xl border text-sm font-bold transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
                         active
                           ? "border-primary bg-primary text-on-primary"
                           : "border-border bg-surface-2 text-foreground hover:bg-surface-3"
@@ -601,7 +601,7 @@ export function StepFitness({
             </div>
 
             <div>
-              <span className="mb-2 block text-xs font-semibold tracking-wide text-muted uppercase">
+              <span className="mb-2 block text-xs font-semibold text-muted">
                 {copy.benchmarkTimeLabel}
               </span>
               <DurationInputs

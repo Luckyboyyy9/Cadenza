@@ -1,22 +1,23 @@
-# DESIGN.md — Design System Cadenza (v0.5 · Penyelarasan KORA: Cyan × Violet & Anti-Slop)
+# DESIGN.md — Design System Cadenza (v0.6 · Fajar Telemetri Editorial)
 
-> Versi 0.5 (Sumber kebenaran tunggal UI & token desain). Selaras dengan [app/globals.css](./app/globals.css), [app/layout.tsx](./app/layout.tsx), dan [docs/design-notes.md](./docs/design-notes.md).
+> Versi 0.6 (Sumber kebenaran tunggal UI & token desain). Selaras dengan [app/globals.css](./app/globals.css), [app/layout.tsx](./app/layout.tsx), dan [docs/design-notes.md](./docs/design-notes.md).
 >
-> Agent: token CSS di bawah adalah satu-satunya sumber gaya. Dilarang menulis hex langsung di komponen TSX atau menambah keluarga font di luar dokumen ini. Gunakan komponen reusable (`StickerChip`, `ToolbarButton`, `SegmentedTabs`, `Button`, `BentoCard`) agar tidak ada inkonsistensi antar halaman.
+> Agent: token CSS di bawah adalah satu-satunya sumber gaya. Dilarang menulis hex langsung di komponen TSX, menambah keluarga font baru, atau memakai judul huruf kapital ber-spasi (`tracking-wider uppercase`) ala template generik. Gunakan komponen reusable (`StickerChip`, `ToolbarButton`, `SegmentedTabs`, `Button`, `CustomDropdown`, `DatePicker`, `ProgressRing`) agar konsistensi terjaga di seluruh layar.
 
 ---
 
 ## 1. Arah Visual
 
-**Nama konsep:** _KORA Athletic Telemetry_ (OLED Pitch-Black + Electric Cyan × Royal Violet pada mode gelap; Cool Ice-Slate + Deep Ocean pada mode terang).  
-**Kata kunci:** bersih, kontras AA+, bento terstruktur, sticker chip tegas, bebas emoticon/emoji (hanya ikon Lucide), dan bukan tampilan template generik.
+**Nama konsep:** _Fajar Telemetri Editorial_ (Cool Ice-Slate × Deep Ocean pada mode terang; OLED Pitch-Black `#000000` × Electric Cyan `#38c6f4` × Royal Violet `#9b8cff` pada mode gelap).  
+**Kata kunci:** satu kartu focal per layar, tanpa kotak-di-dalam-kotak, hirarki angka presisi, kalimat _sentence case_, bebas emoticon/emoji (hanya ikon Lucide), dan bukan tampilan template generik.
 
 Prinsip utama:
 
-1. **Permukaan bertingkat (L0–L3):** Kanvas (`--background`) → Kartu utama (`--surface`) → Sub-kartu & input (`--surface-2`) → Elemen aktif (`--surface-3`).
-2. **Angka presisi sebagai bintang:** Jarak, pace, detak jantung, dan metrik beban memakai `tabular-nums` yang rapi sejajar.
-3. **Bento adaptif tanpa tekanan berlebih:** Fokus pada _Konsistensi Mingguan_, kesiapan pemulihan, dan target sesi harian; tidak ada sistem XP/Level, confetti, atau streak harian yang memaksa lari saat lelah.
-4. **Satu aturan responsif:** Mobile-first (`360 px` dan `430 px`) dengan `BottomNav` aman dari _notch/home indicator_, serta header ringkas rapi di desktop (`≥ 1024 px`).
+1. **Permukaan bertingkat (L0–L3) & Aturan Satu Hero:** Kanvas (`--background`) → Permukaan Hero/Sheet (`--surface`) → Sub-permukaan/Input (`--surface-2`) → Elemen aktif (`--surface-3`). Setiap halaman utama cukup memiliki **satu kartu Hero utama** (`rounded-3xl border border-border bg-surface` dengan _radial accent wash_ halus 9%), sementara blok pendukung disusun sebagai `<section>` terbuka berpemisah garis tipis (`border-t border-border` / `divide-y divide-border`).
+2. **Pemisahan peran `--primary`, `--accent`, dan warna zona:** `--primary` dibuat netral tinta tinggi untuk tombol aksi utama agar tidak bentrok dengan data; `--accent` dicadangkan hemat untuk elemen interaktif aktif (tab navigasi, _focus ring_, cincin/bar progres, batas hari ini, indikator seleksi); `--secondary` dan `--zone-*` khusus untuk Prediksi Lomba dan zona intensitas latihan.
+3. **Angka presisi sebagai bintang:** Jarak hero, pace, detak jantung, rekor waktu, dan metrik beban memakai `tabular-nums` sejajar dan mudah dipindai dalam 3 detik.
+4. **Tanpa tekanan berlebih:** Fokus pada _Konsistensi Mingguan_, kesiapan pemulihan, dan target sesi harian; tanpa XP/Level, confetti paksa, atau streak harian yang memicu kelelahan.
+5. **Satu aturan responsif:** Mobile-first (`360 px` dan `430 px`) dengan `BottomNav` aman dari _notch/home indicator_, serta header/grid 2-kolom rapi di desktop (`≥ 1024 px`).
 
 ---
 
@@ -44,28 +45,34 @@ Prinsip utama:
 
 ### 2.2 Mode Gelap (`[data-theme="dark"]` — OLED Pitch-Black × Electric Cyan × Violet)
 
-| Token CSS                            | Hex                               | Peran                                                      |
-| :----------------------------------- | :-------------------------------- | :--------------------------------------------------------- |
-| `--background`                       | `#000000`                         | L0 · Kanvas OLED murni (selaras FR-29)                     |
-| `--surface`                          | `#0e1218`                         | L1 · Permukaan hero & sheet Fajar Telemetri                |
-| `--surface-2`                        | `#151a22`                         | L2 · Input & sub-permukaan                                 |
-| `--surface-3`                        | `#1c222c`                         | L3 · Elemen aktif / kontainer media                        |
-| `--border` / `--border-strong`       | `#222a36` / `#606e87`             | Garis tepi halus & tegas                                   |
-| `--foreground` / `--muted` / `--ink` | `#edf1f6` / `#98a5b6` / `#07090d` | Teks utama, muted, dan teks di atas fill terang            |
-| `--primary` / `--on-primary`         | `#edf1f6` / `#07090d`             | CTA utama netral terang (teks selalu `--on-primary`)       |
-| `--accent` / `--on-accent`           | `#38c6f4` / `#07090d`             | Aksen telemetri (nav aktif, cincin progres, fokus, grafik) |
-| `--secondary` / `--on-secondary`     | `#9b8cff` / `#07090d`             | Aksen violet lembut (Prediksi Lomba & seri sekunder)       |
-| `--volt`                             | `#38bdf8`                         | Badge aksen Sky Azure (teks selalu `--ink`)                |
+| Token CSS                              | Hex                               | Peran                                                       |
+| :------------------------------------- | :-------------------------------- | :---------------------------------------------------------- |
+| `--background`                         | `#000000`                         | L0 · Kanvas OLED murni (selaras FR-29)                      |
+| `--surface`                            | `#0e1218`                         | L1 · Permukaan hero & sheet Fajar Telemetri                 |
+| `--surface-2`                          | `#151a22`                         | L2 · Input & sub-permukaan                                  |
+| `--surface-3`                          | `#1c222c`                         | L3 · Elemen aktif / kontainer media                         |
+| `--border` / `--border-strong`         | `#222a36` / `#606e87`             | Garis tepi halus & tegas                                    |
+| `--foreground` / `--muted` / `--ink`   | `#edf1f6` / `#98a5b6` / `#07090d` | Teks utama, muted, dan teks di atas fill terang             |
+| `--primary` / `--on-primary`           | `#edf1f6` / `#07090d`             | CTA utama netral terang (teks selalu `--on-primary`)        |
+| `--accent` / `--on-accent`             | `#38c6f4` / `#07090d`             | Aksen telemetri (nav aktif, fokus ring, cincin, grafik)     |
+| `--secondary` / `--on-secondary`       | `#9b8cff` / `#07090d`             | Aksen violet lembut (Prediksi Lomba & seri sekunder)        |
+| `--volt`                               | `#38bdf8`                         | Badge aksen Sky Azure (teks selalu `--ink`)                 |
+| `--aqua` / `--aqua-strong`             | `#38c6f4` / `#38c6f4`             | Aksen informasi & garis pembanding                          |
+| `--tangerine`                          | `#ff8a3d`                         | Aksen tempo (selalu disertai label/ikon)                    |
+| `--success` / `--warning` / `--danger` | `#10b981` / `#f59e0b` / `#dc2626` | Status aman, perhatian, dan risiko tinggi/bahaya            |
+| `--zone-easy` / `--zone-steady`        | `#10b981` / `#fbbf24`             | Zona Santai & Zona Stabil / Marathon                        |
+| `--zone-tempo` / `--zone-hard`         | `#fb923c` / `#fb7185`             | Zona Ambang Tempo & Zona Cepat / Interval                   |
+| `--zone-strength` / `--zone-mobility`  | `#60a5fa` / `#2dd4bf`             | Kekuatan (biru terpisah dari `--accent`) & Mobilitas (teal) |
 
 ### 2.3 Tipografi (`app/layout.tsx` & `app/globals.css`)
 
 Untuk menjaga anggaran performa (JS awal `< 200 KB` & unduhan font minimal), **seluruh aplikasi hanya memuat 1 keluarga font (`Plus Jakarta Sans`)**:
 
-| Peran CSS        | Font (`next/font/google`)                 | Bobot Diizinkan                   | Pemakaian                                               |
-| :--------------- | :---------------------------------------- | :-------------------------------- | :------------------------------------------------------ |
-| `--font-display` | `Plus Jakarta Sans` (alias `--font-sans`) | `700`, `800`                      | Judul halaman, judul kartu, angka hero (`3,5rem–4rem`)  |
-| `--font-sans`    | `Plus Jakarta Sans`                       | `400`, `500`, `600`, `700`, `800` | Teks UI, paragraf Coach, tombol, label form             |
-| `--font-mono`    | `Plus Jakarta Sans` (`tabular-nums`)      | `500`, `600`, `700`               | Pace, jarak, durasi, denyut jantung, metrik CTL/ATL/TSB |
+| Peran CSS        | Font (`next/font/google`)                 | Bobot Diizinkan                   | Pemakaian                                                     |
+| :--------------- | :---------------------------------------- | :-------------------------------- | :------------------------------------------------------------ |
+| `--font-display` | `Plus Jakarta Sans` (alias `--font-sans`) | `700`, `800`                      | Judul halaman, judul kartu, angka hero (`3rem–4rem`)          |
+| `--font-sans`    | `Plus Jakarta Sans`                       | `400`, `500`, `600`, `700`, `800` | Teks UI, judul section _sentence case_, paragraf Coach, form  |
+| `--font-mono`    | `Plus Jakarta Sans` (`tabular-nums`)      | `500`, `600`, `700`               | Pace, jarak, durasi, denyut jantung, metrik kebugaran sejajar |
 
 ### 2.4 Aturan Kontras, Aksesibilitas Warna & Pembedaan Status
 
@@ -92,14 +99,16 @@ Untuk menjaga anggaran performa (JS awal `< 200 KB` & unduhan font minimal), **s
 
 ## 3. Komponen Dasar & Pola Layar Utama
 
-- **Komponen UI Inti (Reusable):** `TopNav` (sticky floating desktop nav ber-animasi kapsul geser `layoutId`), `BottomNav` (dock kapsul melayang 4 tab sejajar), `AppHeader` (tajuk halaman), `Button`, `ToolbarButton` (`h-[44px] rounded-xl`), `SegmentedTabs` (`h-[44px] rounded-xl` ber-animasi), `BentoCard`, `StickerChip` (`rounded-full`), `StatBlock`, `Sheet` (Vaul / Radix Dialog dengan Esc & focus trap), `Toast` (Sonner), `Skeleton`, `CustomDropdown`, `DatePicker`.
+- **Komponen UI Inti (Reusable):** `TopNav` (sticky floating desktop nav ber-animasi kapsul geser `layoutId` memakai `--accent`), `BottomNav` (dock kapsul melayang 4 tab sejajar), `AppHeader` (tajuk halaman), `Button` (`primary` netral tinta, `focus-visible:ring-accent`), `ToolbarButton` (`h-[44px] rounded-xl`), `SegmentedTabs` (`h-[44px] rounded-xl` aksen telemetri), `BentoCard` (hanya untuk hero/keadaan khusus atau media berbingkai), `StickerChip` (`rounded-full`), `ProgressRing` (`--accent`), `Sheet` (Vaul / Radix Dialog dengan Esc & focus trap), `Toast` (Sonner), `Skeleton`, `CustomDropdown` (pilihan aktif `--accent`), `DatePicker`.
 - **Layar Aplikasi:**
-  - `/onboarding`: Wizard 5 langkah satu fokus per layar, ringkasan 12 aturan, pemilih zona HR jam tangan maupun mode Pace murni.
-  - `/today`: SessionHero, kartu konsistensi mingguan, ringkasan Coach harian, Strip 7 Hari, ProgressRing mingguan, serta tombol cepat **Mode Sakit / Cedera** & banner **Pemulihan Pasca-Lomba**.
-  - `/plan`: Agenda 7-hari berurutan (termasuk hari istirahat & Kekuatan/Mobilitas yang dipasangkan ke hari Easy Run), filter kategori, dan kalender bulan.
-  - `/plan/[sessionId]`: Rincian langkah (`StepList`), `IntensityBar`, Target Detak Jantung + Pace + Skala Usaha, kalkulator cuaca tropis, ekspor workout, aksi log/pindah/lewati/tukar, dan pustaka latihan.
-  - `/progress`: Analitik tanpa mewajibkan rencana aktif (Daya Tahan/Beban/Kesiapan, Tren Pace vs HR, Konsistensi 12 Minggu, Distribusi Zona Detak Jantung 180 hari, Kapasitas Aerobik VO2max, Prediksi Lomba + alternatif tabel aksesibel).
-  - `/profile`: Akun privat RLS, kartu Zona Detak Jantung Jam Tangan, impor `.fit/.gpx/.tcx`, hub Intervals.icu & Strava (opsional), notifikasi Web Push (termasuk panduan instalasi iOS), dan install PWA.
+  - `/login`: Form autentikasi Email + Sandi / Tautan Ajaib + pratinjau ritme beban mingguan bebas singkatan.
+  - `/onboarding`: Wizard 5 langkah satu fokus per layar, kartu pilihan berbingkai `--accent` saat aktif, indikator 5 segmen `--accent`, pemilih zona HR jam tangan maupun mode Kecepatan murni, dan ringkasan 12 aturan.
+  - `/today`: Satu Hero Sesi focal ber-spotlight radial di kiri, daftar harian berpemisah garis (Coach, Konsistensi Mingguan, Jam Lari Terbaik, Pemulihan Pagi `<dl>`, Cek Ulang Zona) di kanan, serta Strip 7 Hari lebar penuh dengan `ProgressRing` inline di bawah.
+  - `/plan`: Kepala minggu menonjol (`Minggu N`), bar progres `--accent`, agenda 7-hari Senin–Minggu berpemisah garis dengan bingkai aksen hari ini, panel kanan hitung mundur Lomba Utama & Kelola Multi-Race, serta kalender bulan penuh.
+  - `/plan/[sessionId]`: Hero Sesi focal radial + angka jarak besar + target terbuka berpemisah garis, timeline langkah tanpa kotak (`StepList`), `IntensityBar`, Perencana Hari Lomba (`FR-51`/`FR-52`), Penjelasan Coach, Pertanyaan Cepat Coach, Kalkulator Cuaca Tropis, ekspor `.FIT`/`.ZWO` & push Intervals, serta pustaka latihan gerak atlet manusia.
+  - `/progress`: Satu Hero Verdict radial dengan `ProgressRing`, Total Lari/Jarak (`<dl>`), 4 sinyal evaluasi berpemisah garis, grafik batang ganda & tren Kecepatan vs Detak Jantung dengan alternatif tabel aksesibel, Peta Kalender 12 Minggu, dan gerbang Rekap Lomba.
+  - `/progress/races`: Hero perjalanan lomba radial dengan statistik terbuka `text-4xl`, daftar Rekor Pribadi (`5K · 10K · 21K`) berpemisah garis, filter kategori, grafik perkembangan waktu lomba SVG (`<title>` tunggal), dan lini masa tiap lomba tanpa kotak bertumpuk.
+  - `/profile`: Kolom kiri berpemisah garis berisi Zona Detak Jantung `<dl>` 4 baris, Domisili & Zona Waktu, Izin Notifikasi Web Push, Instal PWA, serta baris footer ringkas akun & keluar (tanpa kartu Sesi Aktif berlebih); kolom kanan berisi Impor `.fit/.gpx/.tcx` sebagai spotlight utama, hub Intervals.icu, pengaturan lanjutan terlipat (`<details>`) untuk sinkronisasi Apple Watch & Shortcuts, Strava opsional, dan daftar aktivitas terakhir berpemisah garis.
 
 ---
 
@@ -108,6 +117,7 @@ Untuk menjaga anggaran performa (JS awal `< 200 KB` & unduhan font minimal), **s
 - **PWA Visual:** `theme_color` = `#000000` dan `background_color` = `#000000` (`lib/pwa/constants.ts`, disamakan dengan kanvas `--background` mode gelap agar tidak terjadi kilatan warna saat splash), ikon maskable 80% safe-zone di `public/icons/`.
 - **Anti-Pola (Dilarang):**
   - Menulis nilai hex di komponen JSX/TSX di luar `app/globals.css`.
-  - Memakai teks terang/Volt di atas latar terang.
+  - Memakai teks terang/Volt di atas latar terang, atau memakai `--primary` sebagai warna fokus/aksen aktif menggantikan `--accent`.
+  - Membuat judul bagian bergaya huruf kapital ber-spasi (`tracking-wider uppercase`) atau menumpuk `BentoCard` di dalam `BentoCard`.
   - Mengandalkan warna saja tanpa ikon/teks untuk membedakan zona latihan dan peringatan.
   - Menggunakan emoji di UI, atau gamifikasi streak harian/XP yang mendorong pengguna memaksakan diri saat sakit/lelah.

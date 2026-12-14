@@ -75,12 +75,12 @@ export function PasswordSetupCard({
     <BentoCard
       id="password-setup"
       className={`space-y-4 ${
-        highlightSetup ? "ring-offset-bg ring-2 ring-primary ring-offset-2" : ""
+        highlightSetup ? "ring-offset-bg ring-2 ring-accent ring-offset-2" : ""
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-sm font-semibold">
-          <KeyRound className="h-4 w-4 text-primary" aria-hidden="true" />
+          <KeyRound className="h-4 w-4 text-accent" aria-hidden="true" />
           <span>Kata Sandi Akun PWA</span>
         </div>
         <StickerChip variant={highlightSetup ? "volt" : "outline"}>
@@ -138,7 +138,7 @@ export function PasswordSetupCard({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Minimal 8 karakter"
-              className="min-h-[44px] w-full rounded-xl border border-border bg-surface-2 pr-12 pl-3.5 text-sm text-foreground placeholder:text-muted/70 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              className="min-h-[44px] w-full rounded-xl border border-border bg-surface-2 pr-12 pl-3.5 text-sm text-foreground placeholder:text-muted/70 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
             />
             <button
               type="button"
@@ -148,7 +148,7 @@ export function PasswordSetupCard({
                   ? "Sembunyikan kata sandi baru"
                   : "Tampilkan kata sandi baru"
               }
-              className="absolute right-0.5 flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg text-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              className="absolute right-0.5 flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg text-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
             >
               {showPassword ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -176,7 +176,7 @@ export function PasswordSetupCard({
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Ketik ulang kata sandi"
-              className="min-h-[44px] w-full rounded-xl border border-border bg-surface-2 pr-12 pl-3.5 text-sm text-foreground placeholder:text-muted/70 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              className="min-h-[44px] w-full rounded-xl border border-border bg-surface-2 pr-12 pl-3.5 text-sm text-foreground placeholder:text-muted/70 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
             />
             <button
               type="button"
@@ -186,7 +186,7 @@ export function PasswordSetupCard({
                   ? "Sembunyikan konfirmasi kata sandi"
                   : "Tampilkan konfirmasi kata sandi"
               }
-              className="absolute right-0.5 flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg text-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              className="absolute right-0.5 flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg text-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
             >
               {showConfirm ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />

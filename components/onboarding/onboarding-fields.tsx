@@ -27,9 +27,9 @@ export function SelectableCard({
       type="button"
       onClick={onSelect}
       aria-pressed={selected}
-      className={`group flex min-h-[56px] w-full cursor-pointer items-start justify-between gap-3 rounded-2xl border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none ${
+      className={`group flex min-h-[56px] w-full cursor-pointer items-start justify-between gap-3 rounded-2xl border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none ${
         selected
-          ? "border-primary bg-surface-2 shadow-[var(--shadow-card)]"
+          ? "border-accent bg-accent/5 ring-1 ring-accent/20"
           : "border-border bg-surface hover:border-border-strong/30 hover:bg-surface-2"
       } ${className}`}
     >
@@ -38,7 +38,7 @@ export function SelectableCard({
           <div
             className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
               selected
-                ? "border-primary/40 bg-primary text-on-primary"
+                ? "border-accent/40 bg-accent text-on-accent"
                 : "border-border bg-surface-2 text-muted"
             }`}
           >
@@ -68,7 +68,7 @@ export function SelectableCard({
         aria-hidden="true"
         className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-colors ${
           selected
-            ? "border-primary bg-primary text-on-primary"
+            ? "border-accent bg-accent text-on-accent"
             : "border-border bg-surface-2 text-transparent"
         }`}
       >
@@ -237,7 +237,7 @@ export function DurationInputs({
     const displayValue = isEditing ? draft : padTwo(params.value);
 
     return (
-      <div className="flex min-w-0 flex-1 flex-col items-center justify-center rounded-xl border border-border bg-surface px-2 py-2.5 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/25 hover:border-border-strong/35">
+      <div className="flex min-w-0 flex-1 flex-col items-center justify-center rounded-xl border border-border bg-surface px-2 py-2.5 transition-colors focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25 hover:border-border-strong/35">
         <input
           id={params.id}
           type="text"

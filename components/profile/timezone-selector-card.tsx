@@ -7,7 +7,6 @@ import {
   findIndonesianCityByKey,
   INDONESIA_CITIES,
 } from "@/lib/training/indonesia-cities";
-import { BentoCard } from "@/components/ui/bento-card";
 import { Button } from "@/components/ui/button";
 import {
   CustomDropdown,
@@ -131,9 +130,9 @@ export function TimezoneSelectorCard({
   }
 
   return (
-    <BentoCard className="space-y-3.5">
-      <div className="flex items-center gap-2 text-sm font-semibold">
-        <MapPin className="h-4 w-4 text-primary" aria-hidden="true" />
+    <section className="space-y-3.5">
+      <div className="flex items-center gap-2 text-base font-bold tracking-tight text-foreground">
+        <MapPin className="h-4 w-4 text-accent" aria-hidden="true" />
         <span>Domisili & Zona Waktu Aktif</span>
       </div>
       <p className="text-xs leading-relaxed text-muted">
@@ -204,6 +203,6 @@ export function TimezoneSelectorCard({
           </Button>
         </div>
       </div>
-    </BentoCard>
+    </section>
   );
 }

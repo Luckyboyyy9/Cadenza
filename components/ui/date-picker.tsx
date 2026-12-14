@@ -216,7 +216,7 @@ export function DatePicker({
                 type="button"
                 aria-label="Bulan sebelumnya"
                 onClick={() => shiftMonth(-1)}
-                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface-2 text-foreground hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface-2 text-foreground hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -230,7 +230,7 @@ export function DatePicker({
                   type="button"
                   aria-label="Bulan berikutnya"
                   onClick={() => shiftMonth(1)}
-                  className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface-2 text-foreground hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                  className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface-2 text-foreground hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                 >
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -238,7 +238,7 @@ export function DatePicker({
                   type="button"
                   aria-label="Tutup kalender"
                   onClick={() => setIsOpen(false)}
-                  className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-muted hover:bg-surface-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                  className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-muted hover:bg-surface-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -299,11 +299,11 @@ export function DatePicker({
         aria-describedby={ariaDescribedBy}
         aria-expanded={isOpen}
         onClick={() => (isOpen ? setIsOpen(false) : openCalendar())}
-        className="flex min-h-[48px] w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border-strong/25 bg-surface-2 px-3.5 py-2.5 text-left font-mono text-sm font-semibold text-foreground shadow-xs hover:border-border-strong/50 hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+        className="flex min-h-[48px] w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border-strong/25 bg-surface-2 px-3.5 py-2.5 text-left font-mono text-sm font-semibold text-foreground shadow-xs hover:border-border-strong/50 hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
       >
         <span className="flex min-w-0 items-center gap-2.5">
           <Calendar
-            className="h-4 w-4 shrink-0 text-primary"
+            className="h-4 w-4 shrink-0 text-accent"
             aria-hidden="true"
           />
           <span className="truncate">

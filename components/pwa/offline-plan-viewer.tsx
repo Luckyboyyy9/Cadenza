@@ -101,8 +101,8 @@ export function OfflinePlanViewer() {
         </div>
       </BentoCard>
 
-      <section className="space-y-3">
-        <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+      <section className="space-y-3 border-t border-border pt-5">
+        <h2 className="text-base font-bold tracking-tight text-foreground">
           {copy.cachedPlanTitle}
         </h2>
 

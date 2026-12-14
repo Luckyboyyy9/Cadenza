@@ -68,7 +68,7 @@ export function AdaptationBanner({ adaptation }: AdaptationBannerProps) {
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-secondary text-on-secondary">
             <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
-          <span className="font-mono text-xs font-bold tracking-wider text-foreground uppercase">
+          <span className="text-sm font-bold tracking-tight text-foreground">
             {copy.title}
           </span>
         </div>

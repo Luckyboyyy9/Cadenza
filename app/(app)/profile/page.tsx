@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { HeartPulse, ShieldCheck } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { redirect } from "next/navigation";
 import { createClient, getAuthenticatedUser } from "@/lib/db/server";
 import { maskEmail } from "@/lib/auth/security";
@@ -19,8 +19,6 @@ import { AppShell } from "@/components/pwa/app-shell";
 import { InstallPromptCard } from "@/components/pwa/install-prompt-card";
 import { NotificationPermissionCard } from "@/components/pwa/notification-permission-card";
 import { AppHeader } from "@/components/ui/app-header";
-import { BentoCard } from "@/components/ui/bento-card";
-import { StickerChip } from "@/components/ui/sticker-chip";
 
 export const dynamic = "force-dynamic";
 
@@ -73,112 +71,102 @@ export default async function ProfilePage(props: {
       hrRest: latestFitness?.hr_rest ?? undefined,
     }).zones;
 
+  const zoneSourceLabel =
+    latestFitness?.hr_zones_source === "smartwatch_intervals"
+      ? "Intervals.icu"
+      : latestFitness?.hr_zones_source === "custom"
+        ? "Kustom Smartwatch"
+        : "Estimasi";
+  const zoneRows = [
+    { label: "Zona 2 · Santai", range: hrZones.easy },
+    { label: "Zona 3 · Stabil", range: hrZones.marathon },
+    { label: "Zona 4 · Tempo", range: hrZones.threshold },
+    { label: "Zona 5 · Cepat", range: hrZones.interval },
+  ];
+
   return (
     <AppShell>
       <AppHeader
         title="Profil & Integrasi"
-        subtitle="Kelola akun privat, notifikasi lari, dan koneksi smartwatch"
+        subtitle="Hubungkan jam tangan dan atur pengingat lari"
       />
 
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-        <div className="space-y-4 lg:col-span-5">
-          <BentoCard className="space-y-4">
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              <ShieldCheck
-                className="h-4 w-4 text-zone-easy-strong dark:text-zone-easy"
-                aria-hidden="true"
-              />
-              <span>Sesi Aktif</span>
-            </div>
-
-            <div className="space-y-1 text-sm">
-              <p className="text-muted">Email Terverifikasi</p>
-              <p className="font-mono text-foreground">
-                {user.email ? maskEmail(user.email) : "Tersembunyi"}
-              </p>
-            </div>
-
-            <SignOutButton />
-          </BentoCard>
-
+      <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12 lg:gap-12">
+        <div className="divide-y divide-border lg:col-span-5 [&>*]:py-6 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
           {searchParams.setupPassword === "1" ? (
-            <PasswordSetupCard highlightSetup />
+            <div>
+              <PasswordSetupCard highlightSetup />
+            </div>
           ) : null}
 
-          <TimezoneSelectorCard
-            initialTimezone={profileRow?.timezone ?? "Asia/Jakarta"}
-            initialCityKey={profileRow?.city_key ?? null}
-          />
-
-          <BentoCard className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-sm font-semibold">
-                <HeartPulse
-                  className="h-4 w-4 text-zone-hard-strong dark:text-zone-hard"
-                  aria-hidden="true"
-                />
-                <span>Zona Detak Jantung Jam Tangan</span>
-              </div>
-              <StickerChip variant="outline">
-                {latestFitness?.hr_zones_source === "smartwatch_intervals"
-                  ? "Intervals.icu"
-                  : latestFitness?.hr_zones_source === "custom"
-                    ? "Kustom Smartwatch"
-                    : "Estimasi"}
-              </StickerChip>
+          <section aria-label="Zona detak jantung">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="text-base font-bold tracking-tight text-foreground">
+                Zona Detak Jantung
+              </h2>
+              <span className="text-xs text-muted">
+                Sumber: {zoneSourceLabel}
+              </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="rounded-xl border border-border bg-surface-2 px-3 py-2">
-                <p className="text-[11px] text-muted">Zona 2 · Santai</p>
-                <p className="mt-0.5 font-mono font-bold text-foreground tabular-nums">
-                  {hrZones.easy.minBpm}–{hrZones.easy.maxBpm} denyut/menit
-                </p>
-              </div>
-              <div className="rounded-xl border border-border bg-surface-2 px-3 py-2">
-                <p className="text-[11px] text-muted">Zona 3 · Stabil</p>
-                <p className="mt-0.5 font-mono font-bold text-foreground tabular-nums">
-                  {hrZones.marathon.minBpm}–{hrZones.marathon.maxBpm}{" "}
-                  denyut/menit
-                </p>
-              </div>
-              <div className="rounded-xl border border-border bg-surface-2 px-3 py-2">
-                <p className="text-[11px] text-muted">Zona 4 · Tempo</p>
-                <p className="mt-0.5 font-mono font-bold text-foreground tabular-nums">
-                  {hrZones.threshold.minBpm}–{hrZones.threshold.maxBpm}{" "}
-                  denyut/menit
-                </p>
-              </div>
-              <div className="rounded-xl border border-border bg-surface-2 px-3 py-2">
-                <p className="text-[11px] text-muted">Zona 5 · Cepat</p>
-                <p className="mt-0.5 font-mono font-bold text-foreground tabular-nums">
-                  {hrZones.interval.minBpm}–{hrZones.interval.maxBpm}{" "}
-                  denyut/menit
-                </p>
-              </div>
-            </div>
+            <dl className="mt-3">
+              {zoneRows.map((row) => (
+                <div
+                  key={row.label}
+                  className="flex items-baseline justify-between gap-3 border-t border-border py-2.5 text-sm"
+                >
+                  <dt className="text-muted">{row.label}</dt>
+                  <dd className="font-bold text-foreground tabular-nums">
+                    {row.range.minBpm}–{row.range.maxBpm} denyut/menit
+                  </dd>
+                </div>
+              ))}
+            </dl>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="text-muted tabular-nums">
                 Detak Maksimal {latestFitness?.hr_max ?? "—"} · Istirahat{" "}
                 {latestFitness?.hr_rest ?? "—"}
               </span>
               <Link
                 href="/onboarding"
-                className="font-semibold text-primary hover:underline"
+                className="inline-flex min-h-[44px] items-center gap-1 font-semibold text-accent hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
               >
-                Sesuaikan Zona →
+                <span>Sesuaikan Zona</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>
             {zoneRecheck.shouldRecheck ? (
-              <p className="rounded-xl border border-secondary/30 bg-surface-2 px-3 py-2 text-[11px] leading-relaxed text-foreground">
+              <p className="mt-1 border-l-2 border-accent pl-3 text-xs leading-relaxed text-foreground">
                 {zoneRecheck.message}
               </p>
             ) : null}
-          </BentoCard>
+          </section>
 
-          <NotificationPermissionCard />
-          <InstallPromptCard compact />
+          <div>
+            <TimezoneSelectorCard
+              initialTimezone={profileRow?.timezone ?? "Asia/Jakarta"}
+              initialCityKey={profileRow?.city_key ?? null}
+            />
+          </div>
+
+          <div>
+            <NotificationPermissionCard />
+          </div>
+
+          <div>
+            <InstallPromptCard compact />
+          </div>
+
+          <footer className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted">
+            <span>
+              Masuk sebagai{" "}
+              <span className="font-semibold text-foreground">
+                {user.email ? maskEmail(user.email) : "Tersembunyi"}
+              </span>
+            </span>
+            <SignOutButton />
+          </footer>
         </div>
 
         <div className="lg:col-span-7">

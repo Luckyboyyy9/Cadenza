@@ -322,10 +322,10 @@ export function NotificationPermissionCard({
   }
 
   return (
-    <BentoCard className="space-y-3.5">
+    <section className="space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Bell className="h-4 w-4 text-secondary" aria-hidden="true" />
+          <Bell className="h-4 w-4 text-accent" aria-hidden="true" />
           <h2 className="font-display text-base font-bold text-foreground">
             {copy.title}
           </h2>
@@ -440,6 +440,6 @@ export function NotificationPermissionCard({
           ) : null}
         </div>
       )}
-    </BentoCard>
+    </section>
   );
 }

@@ -77,8 +77,8 @@ export default function StyleguidePage() {
         </header>
 
         <section className="space-y-3">
-          <h2 className="border-b border-border pb-2 font-sans text-sm font-bold tracking-wider text-muted uppercase">
-            Hirarki Permukaan (KORA L0–L3)
+          <h2 className="border-b border-border pb-2 font-sans text-sm font-bold text-foreground">
+            Hirarki Permukaan (Fajar Telemetri L0–L3)
           </h2>
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-2xl border border-border bg-background p-4">
@@ -101,7 +101,7 @@ export default function StyleguidePage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="border-b border-border pb-2 font-sans text-sm font-bold tracking-wider text-muted uppercase">
+          <h2 className="border-b border-border pb-2 font-sans text-sm font-bold text-foreground">
             Tipografi (Uji 360px)
           </h2>
           <BentoCard className="max-w-[360px] space-y-3">
@@ -120,13 +120,13 @@ export default function StyleguidePage() {
               layar ponsel pada cahaya pagi maupun malam.
             </p>
             <p className="font-mono text-sm text-muted tabular-nums">
-              5:05–5:15 /km · 48:00 · RPE 7/10
+              5:05–5:15 /km · 48:00 · Skala Usaha 7/10
             </p>
           </BentoCard>
         </section>
 
         <section className="space-y-4">
-          <h2 className="border-b border-border pb-2 font-sans text-sm font-bold tracking-wider text-muted uppercase">
+          <h2 className="border-b border-border pb-2 font-sans text-sm font-bold text-foreground">
             Zona Latihan &amp; Chip
           </h2>
           <div className="flex flex-wrap gap-2">
@@ -142,7 +142,7 @@ export default function StyleguidePage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="border-b border-border pb-2 font-sans text-sm font-bold tracking-wider text-muted uppercase">
+          <h2 className="border-b border-border pb-2 font-sans text-sm font-bold text-foreground">
             Tombol &amp; Interaksi (Radius 12px)
           </h2>
           <div className="flex flex-wrap gap-3">
@@ -159,7 +159,7 @@ export default function StyleguidePage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="border-b border-border pb-2 font-sans text-sm font-bold tracking-wider text-muted uppercase">
+          <h2 className="border-b border-border pb-2 font-sans text-sm font-bold text-foreground">
             Komponen Info
           </h2>
           <BentoCard
@@ -172,7 +172,7 @@ export default function StyleguidePage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="border-b border-border pb-2 font-sans text-sm font-bold tracking-wider text-muted uppercase">
+          <h2 className="border-b border-border pb-2 font-sans text-sm font-bold text-foreground">
             Sheet (Bottom Sheet)
           </h2>
           <Button variant="secondary" onClick={() => setSheetOpen(true)}>
@@ -201,8 +201,8 @@ export default function StyleguidePage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="border-b border-border pb-2 font-sans text-sm font-bold tracking-wider text-muted uppercase">
-            Skeleton Loading (Gaya Shimmer KORA)
+          <h2 className="border-b border-border pb-2 font-sans text-sm font-bold text-foreground">
+            Skeleton Loading (Gaya Shimmer)
           </h2>
           <div className="space-y-3">
             <Skeleton className="h-5 w-48" />

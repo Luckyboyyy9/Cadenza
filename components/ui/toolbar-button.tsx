@@ -42,7 +42,7 @@ function getVariantClasses(variant: ToolbarButtonVariant): string {
 }
 
 const BASE_CLASSES =
-  "inline-flex h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 font-sans text-xs font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 font-sans text-xs font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50";
 
 /**
  * Reusable 44px-tall toolbar action control enforcing R-11 (12px radius) across all Cadenza toolbars.

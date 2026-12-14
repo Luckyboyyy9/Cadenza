@@ -52,12 +52,9 @@ export function StepPreferencesParq({
         />
         <div
           aria-live="polite"
-          className="inline-flex items-center gap-2 rounded-xl border border-primary/40 bg-surface-2 px-3.5 py-2 text-xs font-semibold text-foreground"
+          className="inline-flex items-center gap-2 rounded-xl border border-accent/40 bg-surface-2 px-3.5 py-2 text-xs font-semibold text-foreground"
         >
-          <span
-            aria-hidden="true"
-            className="h-2 w-2 rounded-full bg-primary"
-          />
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent" />
           {copy.runsPerWeekPreview(Math.min(data.runsPerWeek, maxRuns))}
         </div>
       </div>
@@ -68,7 +65,7 @@ export function StepPreferencesParq({
       >
         <h2
           id="support-sessions-heading"
-          className="font-mono text-xs font-bold tracking-wider text-muted uppercase"
+          className="text-sm font-bold text-foreground"
         >
           {copy.supportTitle}
         </h2>
@@ -97,7 +94,7 @@ export function StepPreferencesParq({
       <section aria-labelledby="risk-tolerance-heading" className="space-y-2.5">
         <h2
           id="risk-tolerance-heading"
-          className="font-mono text-xs font-bold tracking-wider text-muted uppercase"
+          className="text-sm font-bold text-foreground"
         >
           {copy.riskTitle}
         </h2>

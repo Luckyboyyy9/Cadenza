@@ -250,7 +250,7 @@ export function CustomDropdown({
                     setHighlightedIndex(0);
                   }}
                   placeholder={searchPlaceholder}
-                  className="min-h-[40px] w-full rounded-xl border border-border bg-surface-2 py-2 pr-8 pl-8 text-xs text-foreground placeholder:text-muted focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                  className="min-h-[40px] w-full rounded-xl border border-border bg-surface-2 py-2 pr-8 pl-8 text-xs text-foreground placeholder:text-muted focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                 />
                 {searchQuery ? (
                   <button
@@ -284,7 +284,7 @@ export function CustomDropdown({
                       onClick={() => handleSelect(option.value)}
                       className={`flex min-h-[40px] w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs ${
                         isSelected
-                          ? "bg-primary/15 font-semibold text-primary"
+                          ? "bg-accent/12 font-semibold text-accent"
                           : isHighlighted
                             ? "bg-surface-2 text-foreground"
                             : "text-foreground hover:bg-surface-2"
@@ -308,7 +308,7 @@ export function CustomDropdown({
 
                       {isSelected ? (
                         <Check
-                          className="h-3.5 w-3.5 shrink-0 text-primary"
+                          className="h-3.5 w-3.5 shrink-0 text-accent"
                           aria-hidden="true"
                         />
                       ) : null}
@@ -333,7 +333,7 @@ export function CustomDropdown({
         aria-label={ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
-        className={`flex w-full cursor-pointer items-center justify-between gap-2 border border-border-strong/25 bg-surface-2 font-sans font-medium text-foreground shadow-xs hover:border-border-strong/50 hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${sizeClass}`}
+        className={`flex w-full cursor-pointer items-center justify-between gap-2 border border-border-strong/25 bg-surface-2 font-sans font-medium text-foreground shadow-xs hover:border-border-strong/50 hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${sizeClass}`}
       >
         <span className="flex min-w-0 flex-1 items-center gap-2">
           {icon ? (
@@ -362,7 +362,7 @@ export function CustomDropdown({
 
         <ChevronDown
           className={`h-4 w-4 shrink-0 text-muted transition-transform duration-150 ${
-            isOpen ? "rotate-180 text-primary" : ""
+            isOpen ? "rotate-180 text-accent" : ""
           }`}
           aria-hidden="true"
         />

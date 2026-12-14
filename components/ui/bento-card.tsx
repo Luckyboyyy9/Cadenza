@@ -18,7 +18,7 @@ export function BentoCard({
       "border border-border-strong/30 bg-surface text-foreground shadow-[var(--shadow-elevated)]";
   } else if (variant === "accent") {
     variantStyles =
-      "border border-primary/35 bg-surface text-foreground shadow-[var(--shadow-card)]";
+      "border border-accent/40 bg-surface text-foreground shadow-[var(--shadow-card)]";
   } else if (variant === "inset") {
     variantStyles = "border border-border bg-surface-2 text-foreground";
   }

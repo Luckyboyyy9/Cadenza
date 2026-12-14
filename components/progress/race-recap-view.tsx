@@ -466,19 +466,19 @@ export function RaceRecapView({
 
       <ProgressSubnav active="races" raceCount={raceReports.length} />
 
-      {/* Hero Bento Grid: Summary & Actions (left) + Personal Records Strip (right) */}
-      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
-        <BentoCard
-          variant="accent"
-          className="flex flex-col justify-between gap-4 lg:col-span-7"
+      {/* Editorial Hero Summary & Personal Records */}
+      <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
+        <section
+          aria-label="Ringkasan perjalanan lomba"
+          className="flex flex-col justify-between gap-5 rounded-3xl border border-border bg-surface bg-[radial-gradient(at_0_0,color-mix(in_srgb,var(--accent)_9%,transparent),transparent_62%)] p-6 sm:p-7 lg:col-span-7"
         >
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-on-primary">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent text-on-accent">
                   <Flag className="h-4 w-4" aria-hidden="true" />
                 </span>
-                <span className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+                <span className="text-base font-bold tracking-tight text-foreground">
                   Ringkasan Perjalanan Lomba
                 </span>
               </div>
@@ -490,36 +490,34 @@ export function RaceRecapView({
               ) : null}
             </div>
 
-            <p className="font-display text-base leading-snug font-bold text-foreground sm:text-lg">
+            <p className="font-display text-lg leading-snug font-bold text-foreground sm:text-xl">
               {raceRecapStats.pbTrendSummary}
             </p>
           </div>
 
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-              <div className="rounded-xl border border-border bg-surface-2 px-3.5 py-2.5">
-                <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
-                  Total Lomba
-                </p>
-                <p className="mt-0.5 font-display text-2xl font-extrabold text-foreground tabular-nums">
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-x-8 gap-y-4 border-t border-border pt-5 sm:grid-cols-3">
+              <div>
+                <p className="text-xs font-semibold text-muted">Total Lomba</p>
+                <p className="mt-0.5 font-display text-4xl font-extrabold tracking-tight text-foreground tabular-nums">
                   {raceRecapStats.totalRaces}
                 </p>
               </div>
-              <div className="rounded-xl border border-border bg-surface-2 px-3.5 py-2.5">
-                <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+              <div>
+                <p className="text-xs font-semibold text-muted">
                   Jarak Terjauh
                 </p>
-                <p className="mt-0.5 font-display text-2xl font-extrabold text-foreground tabular-nums">
+                <p className="mt-0.5 font-display text-4xl font-extrabold tracking-tight text-foreground tabular-nums">
                   {raceRecapStats.furthestKm > 0
                     ? `${raceRecapStats.furthestKm.toFixed(1).replace(".", ",")} km`
                     : "0 km"}
                 </p>
               </div>
-              <div className="col-span-2 rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 sm:col-span-1">
-                <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+              <div className="col-span-2 sm:col-span-1">
+                <p className="text-xs font-semibold text-muted">
                   Dari Jam Tangan
                 </p>
-                <p className="mt-0.5 font-display text-2xl font-extrabold text-foreground tabular-nums">
+                <p className="mt-0.5 font-display text-4xl font-extrabold tracking-tight text-foreground tabular-nums">
                   {raceReports.filter((r) => r.provider !== "manual").length}
                 </p>
               </div>
@@ -552,30 +550,30 @@ export function RaceRecapView({
               ) : null}
             </div>
           </div>
-        </BentoCard>
+        </section>
 
         {/* Personal Records Column (5K / 10K / 21K - Single Consolidated Source) */}
-        <BentoCard className="flex flex-col justify-between gap-3 lg:col-span-5">
+        <section className="flex flex-col justify-between gap-3 border-t border-border pt-6 lg:col-span-5 lg:border-t-0 lg:pt-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Trophy
                 className="h-4 w-4 text-zone-steady-strong dark:text-zone-steady"
                 aria-hidden="true"
               />
-              <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+              <h2 className="text-base font-bold tracking-tight text-foreground">
                 Rekor Pribadi Riwayat Lari
               </h2>
             </div>
-            <span className="font-mono text-[10px] text-muted">
+            <span className="font-mono text-[11px] text-muted">
               5K · 10K · 21K
             </span>
           </div>
 
-          <div className="space-y-2">
+          <div className="divide-y divide-border border-y border-border">
             {personalRecords.map((pr) => (
               <div
                 key={pr.distanceKey}
-                className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-2 px-3.5 py-2.5"
+                className="flex items-center justify-between gap-3 py-3"
               >
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex items-center gap-2">
@@ -592,13 +590,13 @@ export function RaceRecapView({
                       : "Belum ada catatan memenuhi syarat"}
                   </p>
                 </div>
-                <p className="shrink-0 font-display text-xl font-extrabold text-foreground tabular-nums">
+                <p className="shrink-0 font-display text-2xl font-extrabold text-foreground tabular-nums">
                   {pr.bestTimeLabel}
                 </p>
               </div>
             ))}
           </div>
-        </BentoCard>
+        </section>
       </div>
 
       {/* Category Filter Toolbar */}
@@ -615,7 +613,7 @@ export function RaceRecapView({
                   setCategoryFilter(chip.id);
                   setSelectedChartIdx(null);
                 }}
-                className={`min-h-[44px] cursor-pointer rounded-xl border px-3.5 py-2 font-sans text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
+                className={`min-h-[44px] cursor-pointer rounded-xl border px-3.5 py-2 font-sans text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
                   active
                     ? "border-primary bg-primary text-on-primary"
                     : "border-border bg-surface text-foreground hover:bg-surface-2"
@@ -630,11 +628,11 @@ export function RaceRecapView({
 
       {/* Progression Chart (only shown when >= 2 same-distance races exist) */}
       {chartSeries.points.length >= 2 ? (
-        <BentoCard className="space-y-3">
+        <section className="space-y-3 border-t border-border pt-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Award className="h-4 w-4 text-primary" aria-hidden="true" />
-              <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+              <Award className="h-4 w-4 text-accent" aria-hidden="true" />
+              <h2 className="text-base font-bold tracking-tight text-foreground">
                 Perkembangan Waktu Lomba ({chartSeries.label})
               </h2>
             </div>
@@ -755,12 +753,12 @@ export function RaceRecapView({
               </div>
             );
           })()}
-        </BentoCard>
+        </section>
       ) : null}
 
       {/* Race Timeline Cards */}
       {filteredReports.length > 0 ? (
-        <div className="space-y-4">
+        <div className="space-y-6">
           {filteredReports.map((report) => {
             const deltaImproved =
               report.deltaVsPreviousSec !== null &&
@@ -778,10 +776,9 @@ export function RaceRecapView({
               Boolean(report.firstHalfPaceLabel && report.secondHalfPaceLabel);
 
             return (
-              <BentoCard
+              <section
                 key={report.activityId}
-                variant="raised"
-                className="space-y-4"
+                className="space-y-4 border-t border-border pt-6"
               >
                 {/* Card Header + Edit & Remove Actions */}
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -914,11 +911,11 @@ export function RaceRecapView({
                 ) : null}
 
                 {/* Unified 4-Metric Telemetry Strip */}
-                <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-4">
-                  <div className="bg-surface-2 p-3">
-                    <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+                  <div>
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted">
                       <Timer
-                        className="h-3 w-3 text-primary"
+                        className="h-3 w-3 text-accent"
                         aria-hidden="true"
                       />
                       <span>Waktu Resmi</span>
@@ -927,22 +924,22 @@ export function RaceRecapView({
                       {report.officialTimeLabel}
                     </p>
                   </div>
-                  <div className="bg-surface-2 p-3">
-                    <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                  <div>
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted">
                       <Gauge
-                        className="h-3 w-3 text-primary"
+                        className="h-3 w-3 text-accent"
                         aria-hidden="true"
                       />
-                      <span>Pace Rata-rata</span>
+                      <span>Kecepatan Rata-rata</span>
                     </span>
                     <p className="mt-1 font-display text-lg font-extrabold text-foreground tabular-nums">
                       {report.paceLabel}
                     </p>
                   </div>
-                  <div className="bg-surface-2 p-3">
-                    <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                  <div>
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted">
                       <HeartPulse
-                        className="h-3 w-3 text-secondary"
+                        className="h-3 w-3 text-muted"
                         aria-hidden="true"
                       />
                       <span>Detak Jantung</span>
@@ -951,8 +948,8 @@ export function RaceRecapView({
                       {report.avgHr ? `${report.avgHr} denyut/menit` : "—"}
                     </p>
                   </div>
-                  <div className="bg-surface-2 p-3">
-                    <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                  <div>
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted">
                       <Mountain
                         className="h-3 w-3 text-muted"
                         aria-hidden="true"
@@ -970,15 +967,15 @@ export function RaceRecapView({
                 {/* Prediction & Split Comparison (only when data exists) */}
                 {hasSplitOrPredDetails ? (
                   <div
-                    className={`grid grid-cols-1 gap-2.5 ${
+                    className={`grid grid-cols-1 gap-3 ${
                       report.predictedRangeLabel && report.firstHalfPaceLabel
                         ? "sm:grid-cols-2"
                         : ""
                     }`}
                   >
                     {report.predictedRangeLabel ? (
-                      <div className="rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 text-xs">
-                        <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                      <div className="border-l-2 border-border pl-3 text-xs">
+                        <p className="text-xs font-semibold text-muted">
                           Waktu Resmi vs Prediksi Pra-Lomba
                         </p>
                         <p className="mt-1 font-mono text-sm font-bold text-foreground tabular-nums">
@@ -989,8 +986,8 @@ export function RaceRecapView({
                     ) : null}
 
                     {report.firstHalfPaceLabel && report.secondHalfPaceLabel ? (
-                      <div className="rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 text-xs">
-                        <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                      <div className="border-l-2 border-border pl-3 text-xs">
+                        <p className="text-xs font-semibold text-muted">
                           Paruh Pertama vs Paruh Kedua
                         </p>
                         <p className="mt-1 font-mono text-sm font-bold text-foreground tabular-nums">
@@ -1007,7 +1004,7 @@ export function RaceRecapView({
 
                 {report.fiveKmSplits.length > 0 ? (
                   <div className="space-y-1.5">
-                    <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                    <p className="text-xs font-semibold text-muted">
                       Pace per 5 km
                     </p>
                     <div className="flex flex-wrap gap-1.5">
@@ -1024,16 +1021,16 @@ export function RaceRecapView({
                 ) : null}
 
                 {report.notes ? (
-                  <div className="rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 text-xs leading-relaxed text-foreground">
+                  <div className="border-l-2 border-border pl-3 text-xs leading-relaxed text-foreground">
                     <span className="font-semibold">Catatan: </span>
                     <span>{report.notes}</span>
                   </div>
                 ) : null}
 
-                <p className="border-l-2 border-primary/50 pl-3 text-xs leading-relaxed text-muted">
+                <p className="border-l-2 border-accent/50 pl-3 text-xs leading-relaxed text-muted">
                   {report.nextBlockNote}
                 </p>
-              </BentoCard>
+              </section>
             );
           })}
         </div>
@@ -1184,7 +1181,7 @@ export function RaceRecapView({
               value={raceName}
               onChange={(e) => setRaceName(e.target.value)}
               placeholder="Mis. Maybank Marathon 2026 atau Uji Coba 10K"
-              className="min-h-[44px] w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              className="min-h-[44px] w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
             />
           </div>
 
@@ -1240,7 +1237,7 @@ export function RaceRecapView({
                       step={0.1}
                       value={customKm}
                       onChange={(e) => setCustomKm(Number(e.target.value))}
-                      className="min-h-[44px] w-full [appearance:textfield] rounded-xl border border-border bg-surface-2 px-3 py-2 font-mono text-sm font-bold text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                      className="min-h-[44px] w-full [appearance:textfield] rounded-xl border border-border bg-surface-2 px-3 py-2 font-mono text-sm font-bold text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                     />
                   </div>
                 ) : null}
@@ -1282,7 +1279,7 @@ export function RaceRecapView({
                     step={50}
                     value={elevationGainM}
                     onChange={(e) => setElevationGainM(Number(e.target.value))}
-                    className="min-h-[44px] w-full [appearance:textfield] rounded-xl border border-border bg-surface-2 px-3 py-2 font-mono text-sm font-bold text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    className="min-h-[44px] w-full [appearance:textfield] rounded-xl border border-border bg-surface-2 px-3 py-2 font-mono text-sm font-bold text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                   />
                 </div>
               ) : null}
@@ -1303,7 +1300,7 @@ export function RaceRecapView({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Contoh: cuaca cerah, pace terkontrol sampai km 15"
-              className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
             />
           </div>
 
@@ -1369,7 +1366,7 @@ export function RaceRecapView({
                 value={tagCustomName}
                 onChange={(e) => setTagCustomName(e.target.value)}
                 placeholder="Mis. Jogja Half Marathon"
-                className="min-h-[44px] w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                className="min-h-[44px] w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
               />
             </div>
 
@@ -1413,7 +1410,7 @@ export function RaceRecapView({
               onChange={(e) => setTagSearch(e.target.value)}
               placeholder="Cari tanggal (mis. 2026-06) atau jarak (mis. 21,1)..."
               aria-label="Cari riwayat aktivitas jam tangan"
-              className="min-h-[44px] w-full rounded-xl border border-border bg-surface-2 py-2 pr-3 pl-9 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              className="min-h-[44px] w-full rounded-xl border border-border bg-surface-2 py-2 pr-3 pl-9 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
             />
           </div>
 

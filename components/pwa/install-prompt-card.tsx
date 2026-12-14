@@ -3,7 +3,6 @@
 import { CheckCircle2, Download, Share, Smartphone } from "lucide-react";
 import { PWA_UI_COPY } from "@/lib/i18n/pwa";
 import { usePwa } from "@/components/pwa/pwa-provider";
-import { BentoCard } from "@/components/ui/bento-card";
 import { Button } from "@/components/ui/button";
 import { StickerChip } from "@/components/ui/sticker-chip";
 
@@ -18,7 +17,7 @@ export function InstallPromptCard({ compact = false }: { compact?: boolean }) {
   }
 
   return (
-    <BentoCard variant="inset" className="space-y-3">
+    <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-volt text-ink ring-1 ring-ink/15">
@@ -88,6 +87,6 @@ export function InstallPromptCard({ compact = false }: { compact?: boolean }) {
           </div>
         )
       ) : null}
-    </BentoCard>
+    </section>
   );
 }

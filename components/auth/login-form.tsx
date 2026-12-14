@@ -344,7 +344,7 @@ export function LoginForm({
 
           <BentoCard variant="raised" className="max-w-md space-y-4">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-xs font-semibold tracking-wider text-muted uppercase">
+              <span className="text-xs font-bold text-muted">
                 Ritme Beban · Minggu 4
               </span>
               <StickerChip variant="volt">Build</StickerChip>
@@ -368,23 +368,19 @@ export function LoginForm({
 
             <div className="grid grid-cols-3 gap-2 rounded-xl bg-surface-2 p-3">
               <div>
-                <p className="font-mono text-[10px] text-muted uppercase">
-                  Sesi Kunci
-                </p>
+                <p className="text-[11px] font-medium text-muted">Sesi Kunci</p>
                 <p className="mt-0.5 font-mono text-sm font-bold tabular-nums">
                   8,0 km
                 </p>
               </div>
               <div>
-                <p className="font-mono text-[10px] text-muted uppercase">
-                  Pace
-                </p>
+                <p className="text-[11px] font-medium text-muted">Pace</p>
                 <p className="mt-0.5 font-mono text-sm font-bold tabular-nums">
                   5:05–5:15
                 </p>
               </div>
               <div>
-                <p className="font-mono text-[10px] text-muted uppercase">
+                <p className="text-[11px] font-medium text-muted">
                   Skala Usaha
                 </p>
                 <p className="mt-0.5 font-mono text-sm font-bold tabular-nums">
@@ -437,7 +433,7 @@ export function LoginForm({
               <button
                 type="button"
                 onClick={() => switchMode("signin")}
-                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl px-1 text-xs font-semibold text-primary hover:underline focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl px-1 text-xs font-semibold text-accent hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Kembali ke Email &amp; Kata Sandi</span>
@@ -508,7 +504,7 @@ export function LoginForm({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="pelari@contoh.id"
-                    className="min-h-[48px] w-full rounded-xl border border-border bg-surface-2 pr-4 pl-10 font-sans text-base text-foreground placeholder:text-muted/70 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none"
+                    className="min-h-[48px] w-full rounded-xl border border-border bg-surface-2 pr-4 pl-10 font-sans text-base text-foreground placeholder:text-muted/70 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none"
                   />
                 </div>
               </div>
@@ -526,7 +522,7 @@ export function LoginForm({
                       <button
                         type="button"
                         onClick={() => switchMode("forgot")}
-                        className="inline-flex min-h-[44px] cursor-pointer items-center px-1 text-xs font-semibold text-primary hover:underline focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                        className="inline-flex min-h-[44px] cursor-pointer items-center px-1 text-xs font-semibold text-accent hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                       >
                         Lupa kata sandi?
                       </button>
@@ -552,7 +548,7 @@ export function LoginForm({
                           ? "Minimal 8 karakter"
                           : "Masukkan kata sandi"
                       }
-                      className="min-h-[48px] w-full rounded-xl border border-border bg-surface-2 pr-12 pl-10 font-sans text-base text-foreground placeholder:text-muted/70 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none"
+                      className="min-h-[48px] w-full rounded-xl border border-border bg-surface-2 pr-12 pl-10 font-sans text-base text-foreground placeholder:text-muted/70 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none"
                     />
                     <button
                       type="button"
@@ -562,7 +558,7 @@ export function LoginForm({
                           ? "Sembunyikan kata sandi"
                           : "Tampilkan kata sandi"
                       }
-                      className="absolute right-0.5 flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg text-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                      className="absolute right-0.5 flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg text-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                     >
                       {showPassword ? (
                         <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -596,7 +592,7 @@ export function LoginForm({
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Ketik ulang kata sandi"
-                      className="min-h-[48px] w-full rounded-xl border border-border bg-surface-2 pr-12 pl-10 font-sans text-base text-foreground placeholder:text-muted/70 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none"
+                      className="min-h-[48px] w-full rounded-xl border border-border bg-surface-2 pr-12 pl-10 font-sans text-base text-foreground placeholder:text-muted/70 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none"
                     />
                     <button
                       type="button"
@@ -606,7 +602,7 @@ export function LoginForm({
                           ? "Sembunyikan konfirmasi kata sandi"
                           : "Tampilkan konfirmasi kata sandi"
                       }
-                      className="absolute right-0.5 flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg text-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                      className="absolute right-0.5 flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg text-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                     >
                       {showConfirmPassword ? (
                         <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -629,7 +625,7 @@ export function LoginForm({
                     type="checkbox"
                     checked={acceptedPrivacy}
                     onChange={(e) => setAcceptedPrivacy(e.target.checked)}
-                    className="mt-0.5 h-5 w-5 shrink-0 accent-primary"
+                    className="mt-0.5 h-5 w-5 shrink-0 accent-accent"
                   />
                   <span>
                     Saya setuju data latihan disimpan pribadi hanya untuk akun
@@ -661,7 +657,7 @@ export function LoginForm({
                 <button
                   type="button"
                   onClick={() => switchMode("magic")}
-                  className="flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-xl border border-border bg-surface-2 px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                  className="flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-xl border border-border bg-surface-2 px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                 >
                   Masuk tanpa sandi pakai Tautan Email
                 </button>

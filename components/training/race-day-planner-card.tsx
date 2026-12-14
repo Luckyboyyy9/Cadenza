@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 import { buildRaceDayPlan } from "@/lib/training/race-planner";
 import type { HeartRateRange, RaceSurface } from "@/types/training";
-import { BentoCard } from "@/components/ui/bento-card";
 import { StickerChip } from "@/components/ui/sticker-chip";
 
 interface RaceDayPlannerCardProps {
@@ -66,12 +65,12 @@ export function RaceDayPlannerCard({
   );
 
   return (
-    <BentoCard className="space-y-4">
+    <section className="space-y-4 border-t border-border pt-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Compass className="h-4 w-4 text-primary" aria-hidden="true" />
-          <h3 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
-            Perencana Hari Lomba & Persiapan
+          <Compass className="h-4 w-4 text-accent" aria-hidden="true" />
+          <h3 className="text-base font-bold tracking-tight text-foreground">
+            Perencana Hari Lomba &amp; Persiapan
           </h3>
         </div>
         <StickerChip variant="volt" className="px-2 py-0.5 text-[10px]">
@@ -85,7 +84,7 @@ export function RaceDayPlannerCard({
       {/* Segment Pacing / Effort Strategy (FR-51) */}
       <div className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-1">
-          <p className="font-mono text-[11px] font-bold tracking-wider text-muted uppercase">
+          <p className="text-xs font-semibold text-muted">
             Strategi Segmen ({plan.estimatedDurationLabel})
           </p>
           {plan.paceSourceLabel ? (
@@ -122,9 +121,9 @@ export function RaceDayPlannerCard({
       {/* Hydration & Nutrition Conservative Ranges (FR-52) */}
       <div className="space-y-2.5 rounded-xl border border-border bg-surface-2 p-3.5 text-xs">
         <div className="flex items-center gap-2">
-          <Droplets className="h-4 w-4 text-primary" aria-hidden="true" />
-          <span className="font-mono text-[11px] font-bold tracking-wider text-foreground uppercase">
-            Rentang Hidrasi & Energi (Non-Medis)
+          <Droplets className="h-4 w-4 text-accent" aria-hidden="true" />
+          <span className="text-xs font-bold text-foreground">
+            Rentang Hidrasi &amp; Energi (Non-Medis)
           </span>
         </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -172,19 +171,16 @@ export function RaceDayPlannerCard({
       {/* H-7 to H-1 Countdown Checklist (FR-51) */}
       <div className="space-y-2 rounded-xl border border-border bg-surface-2 p-3.5 text-xs">
         <div className="flex items-center gap-2">
-          <ClipboardCheck
-            className="h-4 w-4 text-secondary"
-            aria-hidden="true"
-          />
-          <span className="font-mono text-[11px] font-bold tracking-wider text-foreground uppercase">
-            Daftar Persiapan H-7 sampai Hari H
+          <ClipboardCheck className="h-4 w-4 text-accent" aria-hidden="true" />
+          <span className="text-xs font-bold text-foreground">
+            Daftar Persiapan 7 Hari Menuju Hari H
           </span>
         </div>
         <ul className="space-y-2">
           {plan.prepChecklist.map((item) => (
             <li key={item.window} className="flex items-start gap-2">
               <CheckCircle2
-                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary"
+                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent"
                 aria-hidden="true"
               />
               <div>
@@ -204,9 +200,9 @@ export function RaceDayPlannerCard({
           {plan.trailGear.length > 0 ? (
             <div className="space-y-2">
               <div className="flex items-center gap-2">
-                <Backpack className="h-4 w-4 text-primary" aria-hidden="true" />
-                <span className="font-mono text-[11px] font-bold tracking-wider text-foreground uppercase">
-                  Perlengkapan Wajib / Disarankan Trail & Ultra
+                <Backpack className="h-4 w-4 text-accent" aria-hidden="true" />
+                <span className="text-xs font-bold text-foreground">
+                  Perlengkapan Wajib / Disarankan Trail &amp; Ultra
                 </span>
               </div>
               <ul className="space-y-1.5 text-muted">
@@ -230,7 +226,7 @@ export function RaceDayPlannerCard({
                   className="h-4 w-4 text-warning-strong dark:text-warning"
                   aria-hidden="true"
                 />
-                <span className="font-mono text-[11px] font-bold tracking-wider text-foreground uppercase">
+                <span className="text-xs font-bold text-foreground">
                   Panduan Adaptasi Ketinggian (≥ 2.000 mdpl)
                 </span>
               </div>
@@ -260,6 +256,6 @@ export function RaceDayPlannerCard({
         />
         <span>{plan.disclaimer}</span>
       </div>
-    </BentoCard>
+    </section>
   );
 }

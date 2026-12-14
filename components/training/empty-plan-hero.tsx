@@ -149,10 +149,10 @@ export function EmptyPlanHero({
       <BentoCard className="flex flex-col justify-between gap-4 p-6 lg:col-span-5">
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[11px] font-bold tracking-wider text-muted uppercase">
+            <span className="text-xs font-bold text-muted">
               Pratinjau Struktur Minggu
             </span>
-            <Sparkles className="h-4 w-4 text-secondary" aria-hidden="true" />
+            <Sparkles className="h-4 w-4 text-accent" aria-hidden="true" />
           </div>
           <p className="font-sans text-sm font-semibold text-foreground">
             Contoh minggu fase Build (38 km/minggu)

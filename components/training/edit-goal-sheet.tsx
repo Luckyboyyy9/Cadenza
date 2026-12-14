@@ -386,9 +386,7 @@ function EditGoalSheetForm({
 
       {/* 1. Surface */}
       <div className="space-y-2">
-        <p className="font-mono text-[11px] font-bold tracking-wider text-muted uppercase">
-          Medan Lomba Utama
-        </p>
+        <p className="text-xs font-bold text-foreground">Medan Lomba Utama</p>
         <div className="grid grid-cols-2 gap-2.5">
           <SelectableCard
             selected={surface === "road"}
@@ -432,7 +430,7 @@ function EditGoalSheetForm({
                   href={selectedEvent.officialUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:underline"
                 >
                   <span>Situs resmi</span>
                   <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -489,7 +487,7 @@ function EditGoalSheetForm({
               value={eventName}
               onChange={(e) => setEventName(e.target.value)}
               placeholder="Mis. Lomba 10K Kota atau Target Pribadi"
-              className="min-h-[44px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              className="min-h-[44px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
             />
           </div>
         )}
@@ -525,7 +523,7 @@ function EditGoalSheetForm({
       {/* 3. Distance Preset (shown when custom or user wants same distance with race mode) */}
       {!selectedEvent ? (
         <div className="space-y-2">
-          <p className="font-mono text-[11px] font-bold tracking-wider text-muted uppercase">
+          <p className="text-xs font-bold text-foreground">
             Jarak Target (Tetap atau Ubah)
           </p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -568,9 +566,7 @@ function EditGoalSheetForm({
 
       {/* 4. Mode: Race Version vs Training Block */}
       <div className="space-y-2.5">
-        <p className="font-mono text-[11px] font-bold tracking-wider text-muted uppercase">
-          Mode Rencana
-        </p>
+        <p className="text-xs font-bold text-foreground">Mode Rencana</p>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <SelectableCard
             selected={hasRaceDate}
