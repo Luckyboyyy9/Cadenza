@@ -3,6 +3,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search, X } from "lucide-react";
+import { useSheetPortalContainer } from "@/components/ui/sheet";
 
 export interface DropdownOption {
   value: string;
@@ -56,11 +57,13 @@ export function CustomDropdown({
     top: number;
     left: number;
     width: number;
+    isAbsolute: boolean;
   } | null>(null);
 
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const menuRef = React.useRef<HTMLDivElement>(null);
   const searchInputRef = React.useRef<HTMLInputElement>(null);
+  const sheetPortalHost = useSheetPortalContainer();
 
   const selectedOption = options.find((opt) => opt.value === value);
   const isSearchActive =
@@ -81,7 +84,7 @@ export function CustomDropdown({
     const rect = triggerRef.current.getBoundingClientRect();
     const width = Math.min(Math.max(rect.width, 208), window.innerWidth - 24);
     const rawLeft = align === "right" ? rect.right - width : rect.left;
-    const left = Math.max(
+    const viewportLeft = Math.max(
       12,
       Math.min(rawLeft, window.innerWidth - width - 12),
     );
@@ -89,11 +92,27 @@ export function CustomDropdown({
     const openUp =
       rect.bottom + estHeight + 12 > window.innerHeight &&
       rect.top > estHeight + 12;
-    const top = openUp
+    const viewportTop = openUp
       ? Math.max(12, rect.top - estHeight - 6)
       : Math.min(rect.bottom + 6, window.innerHeight - estHeight - 12);
-    setMenuPos({ top, left, width });
-  }, [align, options.length]);
+
+    if (sheetPortalHost) {
+      const hostRect = sheetPortalHost.getBoundingClientRect();
+      setMenuPos({
+        top: viewportTop - hostRect.top,
+        left: viewportLeft - hostRect.left,
+        width,
+        isAbsolute: true,
+      });
+    } else {
+      setMenuPos({
+        top: viewportTop,
+        left: viewportLeft,
+        width,
+        isAbsolute: false,
+      });
+    }
+  }, [align, options.length, sheetPortalHost]);
 
   React.useEffect(() => {
     if (!isOpen) return;
@@ -152,6 +171,7 @@ export function CustomDropdown({
 
     if (e.key === "Escape") {
       e.preventDefault();
+      e.stopPropagation();
       setIsOpen(false);
       triggerRef.current?.focus();
     } else if (e.key === "ArrowDown") {
@@ -189,45 +209,55 @@ export function CustomDropdown({
       ? "min-h-[44px] px-3 py-2 text-xs rounded-xl"
       : "min-h-[48px] px-3.5 py-2.5 text-sm rounded-xl";
 
+  const portalTarget =
+    sheetPortalHost ?? (typeof document !== "undefined" ? document.body : null);
+
   const portalMenu =
-    isOpen && menuPos && typeof document !== "undefined"
+    isOpen && menuPos && portalTarget
       ? createPortal(
           <div
             ref={menuRef}
             role="listbox"
             aria-label={ariaLabel || placeholder}
+            data-vaul-no-drag=""
+            onPointerDown={(e) => e.stopPropagation()}
             style={{
-              position: "fixed",
+              position: menuPos.isAbsolute ? "absolute" : "fixed",
               top: menuPos.top,
               left: menuPos.left,
               width: menuPos.width,
               zIndex: 1200,
             }}
-            className="rounded-2xl border border-border-strong/30 bg-surface p-1.5 shadow-[var(--shadow-elevated)] backdrop-blur-xl"
+            className="pointer-events-auto rounded-2xl border border-border-strong/30 bg-surface p-1.5 shadow-[var(--shadow-elevated)] backdrop-blur-xl"
           >
             {isSearchActive ? (
               <div className="relative mb-1.5 border-b border-border pb-1.5">
                 <Search
-                  className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-muted"
+                  className="pointer-events-none absolute top-3 left-2.5 h-3.5 w-3.5 text-muted"
                   aria-hidden="true"
                 />
                 <input
                   ref={searchInputRef}
                   type="text"
                   value={searchQuery}
+                  onKeyDown={(e) => {
+                    if (e.key === "Home" || e.key === "End") {
+                      e.stopPropagation();
+                    }
+                  }}
                   onChange={(e) => {
                     setSearchQuery(e.target.value);
                     setHighlightedIndex(0);
                   }}
                   placeholder={searchPlaceholder}
-                  className="w-full rounded-xl border border-border bg-surface-2 py-1.5 pr-7 pl-8 text-xs text-foreground placeholder:text-muted focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                  className="min-h-[40px] w-full rounded-xl border border-border bg-surface-2 py-2 pr-8 pl-8 text-xs text-foreground placeholder:text-muted focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
                 />
                 {searchQuery ? (
                   <button
                     type="button"
                     aria-label="Hapus pencarian"
                     onClick={() => setSearchQuery("")}
-                    className="absolute top-2 right-2 rounded p-0.5 text-muted hover:text-foreground"
+                    className="absolute top-1 right-1 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-muted hover:text-foreground"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -288,7 +318,7 @@ export function CustomDropdown({
               )}
             </div>
           </div>,
-          document.body,
+          portalTarget,
         )
       : null;
 

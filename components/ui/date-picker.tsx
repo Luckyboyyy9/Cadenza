@@ -3,6 +3,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { Calendar, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { useSheetPortalContainer } from "@/components/ui/sheet";
 
 export interface DatePickerProps {
   id?: string;
@@ -86,25 +87,43 @@ export function DatePicker({
     top: number;
     left: number;
     width: number;
+    isAbsolute: boolean;
   } | null>(null);
 
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const popoverRef = React.useRef<HTMLDivElement>(null);
+  const sheetPortalHost = useSheetPortalContainer();
 
   const updatePosition = React.useCallback(() => {
     if (!triggerRef.current) return;
     const rect = triggerRef.current.getBoundingClientRect();
     const width = Math.min(Math.max(rect.width, 288), window.innerWidth - 24);
-    const left = Math.max(
+    const viewportLeft = Math.max(
       12,
       Math.min(rect.left, window.innerWidth - width - 12),
     );
-    const openUp = rect.bottom + 340 > window.innerHeight && rect.top > 340;
-    const top = openUp
-      ? Math.max(12, rect.top - 332)
-      : Math.min(rect.bottom + 6, window.innerHeight - 330);
-    setPopoverCoords({ top, left, width });
-  }, []);
+    const openUp = rect.bottom + 360 > window.innerHeight && rect.top > 360;
+    const viewportTop = openUp
+      ? Math.max(12, rect.top - 352)
+      : Math.min(rect.bottom + 6, window.innerHeight - 350);
+
+    if (sheetPortalHost) {
+      const hostRect = sheetPortalHost.getBoundingClientRect();
+      setPopoverCoords({
+        top: viewportTop - hostRect.top,
+        left: viewportLeft - hostRect.left,
+        width,
+        isAbsolute: true,
+      });
+    } else {
+      setPopoverCoords({
+        top: viewportTop,
+        left: viewportLeft,
+        width,
+        isAbsolute: false,
+      });
+    }
+  }, [sheetPortalHost]);
 
   React.useEffect(() => {
     if (!isOpen) return;
@@ -112,6 +131,7 @@ export function DatePicker({
     const onResize = () => updatePosition();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        e.stopPropagation();
         setIsOpen(false);
         triggerRef.current?.focus();
       }
@@ -170,28 +190,33 @@ export function DatePicker({
     cells.push({ day: d, iso, disabled });
   }
 
+  const portalTarget =
+    sheetPortalHost ?? (typeof document !== "undefined" ? document.body : null);
+
   const popoverNode =
-    isOpen && popoverCoords && typeof document !== "undefined"
+    isOpen && popoverCoords && portalTarget
       ? createPortal(
           <div
             ref={popoverRef}
             role="dialog"
             aria-label="Pilih tanggal"
+            data-vaul-no-drag=""
+            onPointerDown={(e) => e.stopPropagation()}
             style={{
-              position: "fixed",
+              position: popoverCoords.isAbsolute ? "absolute" : "fixed",
               top: popoverCoords.top,
               left: popoverCoords.left,
               width: popoverCoords.width,
               zIndex: 1200,
             }}
-            className="rounded-2xl border border-border-strong/30 bg-surface p-3.5 shadow-[var(--shadow-elevated)] backdrop-blur-xl"
+            className="pointer-events-auto rounded-2xl border border-border-strong/30 bg-surface p-3.5 shadow-[var(--shadow-elevated)] backdrop-blur-xl"
           >
             <div className="mb-3 flex items-center justify-between gap-2">
               <button
                 type="button"
                 aria-label="Bulan sebelumnya"
                 onClick={() => shiftMonth(-1)}
-                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface-2 text-foreground hover:bg-surface-3"
+                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface-2 text-foreground hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -205,7 +230,7 @@ export function DatePicker({
                   type="button"
                   aria-label="Bulan berikutnya"
                   onClick={() => shiftMonth(1)}
-                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface-2 text-foreground hover:bg-surface-3"
+                  className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface-2 text-foreground hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
                 >
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -213,7 +238,7 @@ export function DatePicker({
                   type="button"
                   aria-label="Tutup kalender"
                   onClick={() => setIsOpen(false)}
-                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-muted hover:bg-surface-2 hover:text-foreground"
+                  className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-muted hover:bg-surface-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -252,7 +277,7 @@ export function DatePicker({
               )}
             </div>
           </div>,
-          document.body,
+          portalTarget,
         )
       : null;
 
