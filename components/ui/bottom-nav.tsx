@@ -55,7 +55,7 @@ export function BottomNav({ activePath }: BottomNavProps) {
             });
           }
         }}
-        className={`cadenza-bottom-nav-item focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
+        className={`cadenza-bottom-nav-item focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
           active ? "is-active" : ""
         }`}
       >

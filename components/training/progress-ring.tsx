@@ -42,7 +42,7 @@ export function ProgressRing({
       >
         <defs>
           <linearGradient id={id} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="var(--volt)" />
+            <stop offset="0%" stopColor="var(--accent)" />
             <stop offset="100%" stopColor="var(--aqua-strong)" />
           </linearGradient>
         </defs>

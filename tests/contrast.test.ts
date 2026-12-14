@@ -96,6 +96,15 @@ describe("Design System Contrast (1B Volt x Azure KORA — WCAG 2.1 AA)", () => 
         contrast(tokens.light["on-primary"], tokens.light.primary),
       ).toBeGreaterThanOrEqual(4.5);
       expect(
+        contrast(tokens.light["on-accent"], tokens.light.accent),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrast(tokens.light.accent, tokens.light.surface),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrast(tokens.light["border-strong"], tokens.light.surface),
+      ).toBeGreaterThanOrEqual(3.0);
+      expect(
         contrast(tokens.light["on-secondary"], tokens.light.secondary),
       ).toBeGreaterThanOrEqual(4.5);
       expect(
@@ -177,6 +186,15 @@ describe("Design System Contrast (1B Volt x Azure KORA — WCAG 2.1 AA)", () => 
       expect(
         contrast(tokens.dark["on-primary"], tokens.dark.primary),
       ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrast(tokens.dark["on-accent"], tokens.dark.accent),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrast(tokens.dark.accent, tokens.dark.surface),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrast(tokens.dark["border-strong"], tokens.dark.surface),
+      ).toBeGreaterThanOrEqual(3.0);
       expect(
         contrast(tokens.dark["on-secondary"], tokens.dark.secondary),
       ).toBeGreaterThanOrEqual(4.5);

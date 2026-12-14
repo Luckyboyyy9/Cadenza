@@ -26,16 +26,17 @@ Prinsip utama:
 
 | Token CSS                            | Hex                               | Peran                                                                                |
 | :----------------------------------- | :-------------------------------- | :----------------------------------------------------------------------------------- |
-| `--background`                       | `#f8fafc`                         | L0 · Kanvas utama                                                                    |
-| `--surface`                          | `#ffffff`                         | L1 · Kartu & sheet                                                                   |
-| `--surface-2`                        | `#f1f5f9`                         | L2 · Input & kartu dalam                                                             |
-| `--surface-3`                        | `#e2e8f0`                         | L3 · Latar hover / placeholder foto                                                  |
-| `--border` / `--border-strong`       | `#e2e8f0` / `#0f172a`             | Garis tepi bertingkat                                                                |
-| `--foreground` / `--muted` / `--ink` | `#0f172a` / `#475569` / `#0f172a` | Teks utama, sekunder, dan teks di atas badge terang                                  |
-| `--primary` / `--on-primary`         | `#0369a1` / `#ffffff`             | CTA utama Deep Ocean                                                                 |
-| `--secondary` / `--on-secondary`     | `#7c3aed` / `#ffffff`             | Aksen sekunder Royal Violet                                                          |
+| `--background`                       | `#f4f6f9`                         | L0 · Kanvas utama Fajar Telemetri                                                    |
+| `--surface`                          | `#ffffff`                         | L1 · Kartu hero & sheet                                                              |
+| `--surface-2`                        | `#ebeef3`                         | L2 · Input & kontainer netral                                                        |
+| `--surface-3`                        | `#dde2ea`                         | L3 · Latar hover / placeholder media                                                 |
+| `--border` / `--border-strong`       | `#d9dfe7` / `#7b879a`             | Garis tepi bertingkat (`--border-strong` >= 3:1 untuk komponen non-teks)             |
+| `--foreground` / `--muted` / `--ink` | `#0e1726` / `#4b586a` / `#0e1726` | Teks utama, sekunder, dan teks di atas badge terang                                  |
+| `--primary` / `--on-primary`         | `#0e1726` / `#ffffff`             | CTA utama netral tinta (tidak bentrok dengan warna zona/telemetri)                   |
+| `--accent` / `--on-accent`           | `#0b63a8` / `#ffffff`             | Aksen aktif terarah (tab nav aktif, cincin progres, fokus, garis utama telemetri)    |
+| `--secondary` / `--on-secondary`     | `#6d4fd8` / `#ffffff`             | Aksen sekunder violet (Prediksi Lomba, garis detak jantung / daya tahan)             |
 | `--volt`                             | `#38bdf8`                         | Aksen Sky Azure (hanya isi badge/chip dengan teks `--ink`)                           |
-| `--aqua` / `--aqua-strong`           | `#00b8c4` / `#007a82`             | Aksen informasi/mobilitas (`-strong` untuk teks/ikon non-fill)                       |
+| `--aqua` / `--aqua-strong`           | `#22d3ee` / `#0b63a8`             | Aksen informasi/mobilitas (`-strong` untuk teks/ikon non-fill)                       |
 | `--tangerine`                        | `#f06a1a`                         | Aksen tempo (selalu disertai label/ikon, tidak dipakai sendirian sebagai peringatan) |
 | `--success` / `--success-strong`     | `#10b981` / `#059669`             | Status selesai/aman                                                                  |
 | `--warning` / `--warning-strong`     | `#f59e0b` / `#b45309`             | Status perhatian/kelelahan ringan                                                    |
@@ -43,17 +44,18 @@ Prinsip utama:
 
 ### 2.2 Mode Gelap (`[data-theme="dark"]` — OLED Pitch-Black × Electric Cyan × Violet)
 
-| Token CSS                            | Hex                               | Peran                                           |
-| :----------------------------------- | :-------------------------------- | :---------------------------------------------- |
-| `--background`                       | `#000000`                         | L0 · Kanvas OLED                                |
-| `--surface`                          | `#0d0d11`                         | L1 · Kartu utama                                |
-| `--surface-2`                        | `#141419`                         | L2 · Input & sub-kartu                          |
-| `--surface-3`                        | `#1c1c24`                         | L3 · Elemen aktif / kontainer media             |
-| `--border` / `--border-strong`       | `#232530` / `#3b3e52`             | Garis tepi halus & tegas                        |
-| `--foreground` / `--muted` / `--ink` | `#ededed` / `#94a3b8` / `#060804` | Teks utama, muted, dan teks di atas fill terang |
-| `--primary` / `--on-primary`         | `#00d1ff` / `#060804`             | CTA utama Electric Cyan (teks selalu `--ink`)   |
-| `--secondary` / `--on-secondary`     | `#7c3aed` / `#ffffff`             | Aksen Royal Violet                              |
-| `--volt`                             | `#38bdf8`                         | Badge aksen Sky Azure (teks selalu `--ink`)     |
+| Token CSS                            | Hex                               | Peran                                                      |
+| :----------------------------------- | :-------------------------------- | :--------------------------------------------------------- |
+| `--background`                       | `#000000`                         | L0 · Kanvas OLED murni (selaras FR-29)                     |
+| `--surface`                          | `#0e1218`                         | L1 · Permukaan hero & sheet Fajar Telemetri                |
+| `--surface-2`                        | `#151a22`                         | L2 · Input & sub-permukaan                                 |
+| `--surface-3`                        | `#1c222c`                         | L3 · Elemen aktif / kontainer media                        |
+| `--border` / `--border-strong`       | `#222a36` / `#606e87`             | Garis tepi halus & tegas                                   |
+| `--foreground` / `--muted` / `--ink` | `#edf1f6` / `#98a5b6` / `#07090d` | Teks utama, muted, dan teks di atas fill terang            |
+| `--primary` / `--on-primary`         | `#edf1f6` / `#07090d`             | CTA utama netral terang (teks selalu `--on-primary`)       |
+| `--accent` / `--on-accent`           | `#38c6f4` / `#07090d`             | Aksen telemetri (nav aktif, cincin progres, fokus, grafik) |
+| `--secondary` / `--on-secondary`     | `#9b8cff` / `#07090d`             | Aksen violet lembut (Prediksi Lomba & seri sekunder)       |
+| `--volt`                             | `#38bdf8`                         | Badge aksen Sky Azure (teks selalu `--ink`)                |
 
 ### 2.3 Tipografi (`app/layout.tsx` & `app/globals.css`)
 

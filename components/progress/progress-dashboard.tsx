@@ -6,21 +6,14 @@ import * as React from "react";
 import {
   Activity,
   ArrowRight,
-  Award,
-  BarChart3,
-  CalendarCheck2,
   CheckCircle2,
   Clock,
   Coffee,
-  Flag,
-  Flame,
-  HeartPulse,
   Minus,
   MinusCircle,
   PauseCircle,
   PlusCircle,
   Table2,
-  Timer,
   TrendingDown,
   TrendingUp,
   Trophy,
@@ -30,11 +23,11 @@ import { formatPaceSecPerKmId, formatTimeHmsId } from "@/lib/training/progress";
 import type { FullProgressBundle } from "@/services/progress.service";
 import { DurationInputs } from "@/components/onboarding/onboarding-fields";
 import { ProgressSubnav } from "@/components/progress/progress-subnav";
+import { ProgressRing } from "@/components/training/progress-ring";
 import { BentoCard } from "@/components/ui/bento-card";
 import { Button } from "@/components/ui/button";
 import { CustomDropdown } from "@/components/ui/custom-dropdown";
 import { Sheet } from "@/components/ui/sheet";
-import { StatBlock } from "@/components/ui/stat-block";
 import { StickerChip } from "@/components/ui/sticker-chip";
 import { Toaster, toast } from "@/components/ui/toast";
 
@@ -42,6 +35,11 @@ interface ProgressDashboardProps {
   progress: FullProgressBundle;
 }
 
+/**
+ * Progress analytics overview (/progress) structured around the
+ * Fajar Telemetri editorial hierarchy: one Hero Verdict card above calm,
+ * hairline-divided telemetry sections.
+ */
 export function ProgressDashboard({ progress }: ProgressDashboardProps) {
   const router = useRouter();
   const [windowWeeks, setWindowWeeks] = React.useState<"all" | "4" | "8">(
@@ -114,7 +112,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
       ? visibleVolume[selectedVolumeIdx]
       : (visibleVolume[visibleVolume.length - 1] ?? null);
 
-  // Compute SVG polyline coordinates for easy pace trend
+  // SVG polyline coordinates for easy pace & heart rate trend
   const trendPoints = progress.easyTrend;
   const paces = trendPoints.map((p) => p.paceSecPerKm);
   const minPace = paces.length > 0 ? Math.min(...paces) - 10 : 300;
@@ -150,8 +148,13 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
           ? "volt"
           : "default";
 
+  const totalHrZonePct = progress.hrZoneDistribution.reduce(
+    (sum, z) => sum + z.pct,
+    0,
+  );
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-8">
       <Toaster />
 
       {/* Sub-navigation: Ringkasan Latihan <-> Rekap Lomba */}
@@ -160,40 +163,87 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
         raceCount={progress.raceReports.length}
       />
 
-      {/* Hero Verdict Card: Answers "Am I improving?" in 3 seconds */}
-      <BentoCard variant="accent" className="space-y-3.5">
-        <div className="flex flex-wrap items-start justify-between gap-2.5">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
+      {/* Hero Verdict: single elevated surface establishing visual hierarchy */}
+      <BentoCard variant="accent" className="space-y-6 p-6 sm:p-7">
+        <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-start">
+          <div className="max-w-2xl space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <StickerChip variant={verdictChipVariant}>
                 {progress.overallVerdict.badgeLabel}
               </StickerChip>
-              <span className="font-mono text-[11px] font-semibold text-muted">
-                Evaluasi 4 Minggu Terakhir
+              <span className="text-xs font-medium text-muted">
+                Evaluasi 4 minggu terakhir
               </span>
             </div>
-            <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
+
+            <h2 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
               {progress.overallVerdict.headline}
             </h2>
-            <p className="text-xs leading-relaxed text-muted sm:text-sm">
+
+            <p className="text-sm leading-relaxed text-muted">
               {progress.overallVerdict.explanation}
             </p>
           </div>
-          <Link href="/progress/races" className="shrink-0">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="min-h-[44px] gap-1.5"
-            >
-              <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Rekap Lomba</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Button>
-          </Link>
+
+          <div className="flex shrink-0 items-center justify-between gap-5 sm:flex-col sm:items-end sm:gap-3">
+            <div className="flex items-center gap-3.5">
+              <div className="text-right">
+                <p className="text-xs font-medium text-muted">
+                  {progress.hasActivePlan ? "Kepatuhan jadwal" : "Minggu aktif"}
+                </p>
+                <p className="text-sm font-semibold text-foreground tabular-nums">
+                  {progress.consistencyPctOverall}% tercapai
+                </p>
+              </div>
+              <ProgressRing
+                size={84}
+                strokeWidth={7}
+                valuePct={progress.consistencyPctOverall}
+                label={
+                  progress.hasActivePlan
+                    ? "Kepatuhan jadwal"
+                    : "Konsistensi mingguan"
+                }
+                centerTop={`${progress.consistencyPctOverall}%`}
+                centerBottom={progress.hasActivePlan ? "Patuh" : "Aktif"}
+              />
+            </div>
+
+            <Link href="/progress/races" className="shrink-0">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="min-h-[44px] gap-1.5"
+              >
+                <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Rekap Lomba</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            </Link>
+          </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        {/* Headline totals + 4 verdict signals without box-inside-box clutter */}
+        <div className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border pt-5 sm:grid-cols-6">
+          <div>
+            <p className="text-xs font-medium text-muted">Total Lari</p>
+            <p className="mt-1 text-2xl font-extrabold tracking-tight text-foreground tabular-nums sm:text-3xl">
+              {progress.totalActivitiesSynced}
+              <span className="ml-1 text-sm font-semibold text-muted">
+                kali
+              </span>
+            </p>
+          </div>
+
+          <div>
+            <p className="text-xs font-medium text-muted">Total Jarak</p>
+            <p className="mt-1 text-2xl font-extrabold tracking-tight text-foreground tabular-nums sm:text-3xl">
+              {progress.totalRunKm.toFixed(1).replace(".", ",")}
+              <span className="ml-1 text-sm font-semibold text-muted">km</span>
+            </p>
+          </div>
+
           {progress.overallVerdict.signals.map((sig) => {
             const IconComp =
               sig.direction === "up"
@@ -208,12 +258,9 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                   ? "text-warning-strong dark:text-warning"
                   : "text-muted";
             return (
-              <div
-                key={sig.id}
-                className="flex flex-col justify-between gap-1 rounded-xl border border-border bg-surface-2 p-3"
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+              <div key={sig.id} className="space-y-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-medium text-muted">
                     {sig.label}
                   </span>
                   <IconComp
@@ -221,7 +268,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                     aria-hidden="true"
                   />
                 </div>
-                <p className="font-display text-lg font-extrabold text-foreground tabular-nums sm:text-xl">
+                <p className="text-lg font-bold text-foreground tabular-nums">
                   {sig.value}
                 </p>
                 <p className="text-[11px] leading-snug text-muted tabular-nums">
@@ -232,25 +279,24 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
           })}
         </div>
       </BentoCard>
+
+      {/* FR-17b Planless Watch Analytics CTA */}
       {!progress.hasActivePlan ? (
-        <BentoCard
-          variant="accent"
-          className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center"
-        >
-          <div className="flex items-start gap-2.5">
+        <div className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-surface-2/60 p-4 sm:flex-row sm:items-center sm:px-5">
+          <div className="flex items-start gap-3">
             <CheckCircle2
               className="mt-0.5 h-5 w-5 shrink-0 text-zone-easy-strong dark:text-zone-easy"
               aria-hidden="true"
             />
             <div>
-              <p className="font-sans text-sm font-bold text-foreground">
-                {progress.totalActivitiesSynced} Catatan Lari dari Jam Tangan
-                Sudah Masuk
+              <p className="text-sm font-bold text-foreground">
+                {progress.totalActivitiesSynced} catatan lari dari jam tangan
+                sudah dirangkum
               </p>
-              <p className="mt-0.5 font-sans text-xs text-muted">
-                Semua lari dari jam tanganmu sudah dirangkum di bawah. Jika
-                ingin jadwal latihan otomatis sesuai target jarak atau lomba,
-                buat rencana lari kapan saja.
+              <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                Semua aktivitasmu sudah dianalisis di bawah ini. Jika ingin
+                jadwal latihan terstruktur menuju target jarak atau lomba, buat
+                rencana kapan saja.
               </p>
             </div>
           </div>
@@ -259,44 +305,25 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
               type="button"
               variant="primary"
               size="sm"
-              className="gap-1.5"
+              className="min-h-[44px] gap-1.5"
             >
               <span>Buat Rencana Lari</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           </Link>
-        </BentoCard>
+        </div>
       ) : null}
 
-      {/* KPI Summary Strip */}
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-        <BentoCard variant="inset" className="p-4">
-          <StatBlock
-            label={progress.hasActivePlan ? "Kepatuhan Jadwal" : "Minggu Aktif"}
-            value={`${progress.consistencyPctOverall}`}
-            unit="%"
-          />
-        </BentoCard>
-        <BentoCard variant="inset" className="p-4">
-          <StatBlock
-            label="Total Lari"
-            value={`${progress.totalActivitiesSynced}`}
-            unit="kali"
-          />
-        </BentoCard>
-        <BentoCard variant="inset" className="p-4">
-          <StatBlock
-            label="Total Jarak"
-            value={progress.totalRunKm.toFixed(1).replace(".", ",")}
-            unit="km"
-          />
-        </BentoCard>
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-mono text-xs font-semibold text-muted uppercase">
-          Rentang Analisis
-        </span>
+      {/* Time window toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-6">
+        <div>
+          <p className="text-sm font-semibold text-foreground">
+            Rentang waktu analisis
+          </p>
+          <p className="text-xs text-muted">
+            Saring grafik jarak mingguan dan tabel kepatuhan.
+          </p>
+        </div>
         <CustomDropdown
           size="sm"
           align="right"
@@ -312,17 +339,22 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* Chart 1: Weekly Volume (Planned vs Actual) */}
-        <BentoCard className="space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <BarChart3 className="h-4 w-4 text-primary" aria-hidden="true" />
-              <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+      {/* Primary Telemetry Grid: Volume & Efficiency */}
+      <div className="grid grid-cols-1 gap-8 border-t border-border pt-7 lg:grid-cols-2 lg:gap-10">
+        {/* Section 1: Weekly Volume (Dual-bar editorial layout) */}
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold tracking-tight text-foreground">
                 {progress.hasActivePlan
-                  ? "Jarak Lari Mingguan (Target vs Terpenuhi)"
-                  : "Jarak Lari 8 Minggu Terakhir"}
+                  ? "Jarak lari mingguan"
+                  : "Jarak lari 8 minggu terakhir"}
               </h2>
+              <p className="mt-0.5 text-xs text-muted">
+                {progress.hasActivePlan
+                  ? "Batang tipis menandai target jadwal, batang penuh menandai jarak tercatat."
+                  : "Akumulasi kilometer setiap minggu dari Senin hingga Minggu."}
+              </p>
             </div>
 
             <Button
@@ -330,17 +362,17 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
               variant="ghost"
               size="sm"
               onClick={() => setShowVolumeTable((prev) => !prev)}
-              className="gap-1.5 border border-border"
+              className="min-h-[44px] shrink-0 gap-1.5 border border-border"
             >
               <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
-                {showVolumeTable ? "Sembunyikan Tabel" : "Tabel Data"}
+                {showVolumeTable ? "Sembunyikan tabel" : "Lihat tabel"}
               </span>
             </Button>
           </div>
 
           {visibleVolume.length > 0 ? (
-            <div className="space-y-2.5 rounded-xl border border-border bg-surface-2 p-3">
+            <div className="space-y-3">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 viewBox="0 0 360 158"
@@ -349,7 +381,6 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                 className="h-44 w-full overflow-visible"
               >
                 <title>Volume Mingguan Rencana vs Aktual</title>
-                {/* Horizontal gridlines + Y-axis labels */}
                 {volumeTicks.map((tick, tIdx) => {
                   const yPos = 24 + (tIdx / 2) * 98;
                   return (
@@ -361,17 +392,17 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                         y2={yPos}
                         className={
                           tIdx === 2
-                            ? "stroke-border-strong/40"
+                            ? "stroke-border-strong/50"
                             : "stroke-border"
                         }
-                        strokeWidth={tIdx === 2 ? "1.5" : "1"}
+                        strokeWidth={tIdx === 2 ? "1.25" : "1"}
                         strokeDasharray={tIdx === 2 ? undefined : "3 3"}
                       />
                       <text
                         x="28"
                         y={yPos + 3}
                         textAnchor="end"
-                        className="fill-muted font-mono text-[9px] tabular-nums"
+                        className="fill-muted text-[9px] tabular-nums"
                       >
                         {tick}
                       </text>
@@ -382,17 +413,17 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                   const plotX = 38;
                   const plotW = 312;
                   const slotW = plotW / Math.max(1, visibleVolume.length);
-                  const groupX = plotX + idx * slotW + slotW * 0.14;
                   const hasPlanned = progress.hasActivePlan && w.plannedKm > 0;
-                  const barW = hasPlanned
-                    ? Math.min(18, Math.max(8, slotW * 0.3))
-                    : Math.min(26, Math.max(12, slotW * 0.52));
+                  const fullBarW = Math.min(26, Math.max(12, slotW * 0.56));
+                  const thinBarW = Math.max(6, Math.round(fullBarW * 0.36));
+                  const groupCenter = plotX + idx * slotW + slotW * 0.5;
                   const planH = Math.round((w.plannedKm / maxVolumeKm) * 98);
                   const actualH = Math.round((w.actualKm / maxVolumeKm) * 98);
                   const actualTopY = 122 - actualH;
-                  const centerLabelX = hasPlanned
-                    ? groupX + barW + 1.5
-                    : groupX + barW / 2;
+                  const isSelected =
+                    selectedVolumeIdx === null
+                      ? idx === visibleVolume.length - 1
+                      : selectedVolumeIdx === idx;
                   const axisLabel = w.label ?? `M${w.weekIndex}`;
 
                   return (
@@ -404,56 +435,58 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                       {hasPlanned ? (
                         <>
                           <rect
-                            x={groupX}
+                            x={groupCenter - fullBarW * 0.55}
                             y={122 - planH}
-                            width={barW}
+                            width={thinBarW}
                             height={Math.max(2, planH)}
                             rx="3"
-                            className="fill-surface-3 stroke-border-strong/30"
+                            className="fill-surface-3 stroke-border-strong/40"
                             strokeWidth="1"
                           />
                           <rect
-                            x={groupX + barW + 3}
+                            x={groupCenter - fullBarW * 0.55 + thinBarW + 3}
                             y={actualTopY}
-                            width={barW}
+                            width={Math.max(10, fullBarW - thinBarW - 2)}
                             height={Math.max(2, actualH)}
-                            rx="3"
-                            className="fill-primary"
+                            rx="4"
+                            className={
+                              isSelected ? "fill-accent" : "fill-accent/70"
+                            }
                           />
                         </>
                       ) : (
                         <rect
-                          x={groupX}
+                          x={groupCenter - fullBarW / 2}
                           y={actualTopY}
-                          width={barW}
+                          width={fullBarW}
                           height={Math.max(2, actualH)}
-                          rx="3"
+                          rx="4"
                           className={
                             w.isHistorical
-                              ? "fill-secondary/80"
-                              : "fill-primary"
+                              ? isSelected
+                                ? "fill-secondary"
+                                : "fill-secondary/65"
+                              : isSelected
+                                ? "fill-accent"
+                                : "fill-accent/70"
                           }
                         />
                       )}
                       {w.actualKm > 0 ? (
                         <text
-                          x={
-                            hasPlanned
-                              ? groupX + barW + 3 + barW / 2
-                              : groupX + barW / 2
-                          }
+                          x={groupCenter}
                           y={Math.max(12, actualTopY - 4)}
                           textAnchor="middle"
-                          className="fill-foreground font-mono text-[8.5px] font-bold tabular-nums"
+                          className="fill-foreground text-[8.5px] font-bold tabular-nums"
                         >
                           {w.actualKm.toFixed(0)}
                         </text>
                       ) : null}
                       <text
-                        x={centerLabelX}
+                        x={groupCenter}
                         y="140"
                         textAnchor="middle"
-                        className="fill-muted font-mono text-[8.5px]"
+                        className="fill-muted text-[8.5px]"
                       >
                         {axisLabel}
                       </text>
@@ -463,7 +496,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
               </svg>
 
               {activeVolumePoint ? (
-                <p className="rounded-lg border border-border bg-surface px-2.5 py-1.5 font-mono text-[11px] text-foreground tabular-nums">
+                <p className="border-l-2 border-accent pl-3 text-xs text-foreground tabular-nums">
                   <strong>
                     {activeVolumePoint.label ??
                       `Minggu ${activeVolumePoint.weekIndex}`}
@@ -471,65 +504,65 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                   : {activeVolumePoint.actualKm.toFixed(1).replace(".", ",")} km
                   tercatat
                   {activeVolumePoint.plannedKm > 0
-                    ? ` (target ${activeVolumePoint.plannedKm.toFixed(1).replace(".", ",")} km · ${activeVolumePoint.adherencePct}%)`
+                    ? ` dari target ${activeVolumePoint.plannedKm.toFixed(1).replace(".", ",")} km (${activeVolumePoint.adherencePct}%)`
                     : activeVolumePoint.isHistorical
                       ? " (riwayat sebelum rencana)"
                       : ""}
                 </p>
               ) : null}
 
-              <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-muted">
+              <div className="flex flex-wrap items-center gap-4 text-xs text-muted">
                 {progress.hasActivePlan ? (
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="inline-block h-2.5 w-2.5 rounded-xs border border-border-strong/30 bg-surface-3" />
-                    Target Jadwal (km)
+                    <span className="inline-block h-2.5 w-2 rounded-xs border border-border-strong/40 bg-surface-3" />
+                    Target jadwal
                   </span>
                 ) : null}
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block h-2.5 w-2.5 rounded-xs bg-primary" />
-                  Jarak Rencana Tercatat (km)
+                  <span className="inline-block h-2.5 w-3 rounded-xs bg-accent" />
+                  Jarak tercatat
                 </span>
                 {visibleVolume.some((v) => v.isHistorical) ? (
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="inline-block h-2.5 w-2.5 rounded-xs bg-secondary/80" />
-                    Riwayat Jam Tangan
+                    <span className="inline-block h-2.5 w-3 rounded-xs bg-secondary" />
+                    Riwayat sebelum rencana
                   </span>
                 ) : null}
               </div>
             </div>
           ) : null}
 
-          <p className="text-sm leading-relaxed text-foreground">
+          <p className="text-sm leading-relaxed text-muted">
             {progress.volumeSummary}
           </p>
 
           {showVolumeTable && visibleVolume.length > 0 ? (
             <div className="overflow-x-auto rounded-xl border border-border">
-              <table className="w-full text-left font-mono text-xs">
+              <table className="w-full text-left text-xs">
                 <thead className="bg-surface-2 text-muted">
                   <tr>
-                    <th className="px-3 py-2">Minggu</th>
+                    <th className="px-3 py-2 font-semibold">Minggu</th>
                     {progress.hasActivePlan ? (
                       <>
-                        <th className="px-3 py-2">Tahap</th>
-                        <th className="px-3 py-2">Target</th>
+                        <th className="px-3 py-2 font-semibold">Tahap</th>
+                        <th className="px-3 py-2 font-semibold">Target</th>
                       </>
                     ) : null}
-                    <th className="px-3 py-2">Jarak Lari</th>
+                    <th className="px-3 py-2 font-semibold">Jarak Lari</th>
                     {progress.hasActivePlan ? (
-                      <th className="px-3 py-2">Terpenuhi</th>
+                      <th className="px-3 py-2 font-semibold">Terpenuhi</th>
                     ) : null}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {visibleVolume.map((w) => (
                     <tr key={w.weekIndex}>
-                      <td className="px-3 py-2 font-bold">
+                      <td className="px-3 py-2 font-semibold">
                         Minggu {w.weekIndex}
                       </td>
                       {progress.hasActivePlan ? (
                         <>
-                          <td className="px-3 py-2 uppercase">{w.phase}</td>
+                          <td className="px-3 py-2">{w.phase}</td>
                           <td className="px-3 py-2 tabular-nums">
                             {w.plannedKm.toFixed(1)} km
                           </td>
@@ -549,51 +582,50 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
               </table>
             </div>
           ) : null}
-        </BentoCard>
+        </section>
 
-        {/* Chart 2: Easy Pace & HR Efficiency Trend */}
-        <BentoCard className="space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <HeartPulse
-                className="h-4 w-4 text-secondary"
-                aria-hidden="true"
-              />
-              <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
-                Kecepatan &amp; Detak Jantung Saat Lari Santai
-              </h2>
+        {/* Section 2: Easy Pace & Heart Rate Efficiency Trend */}
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-lg font-bold tracking-tight text-foreground">
+                  Kecepatan &amp; detak jantung lari santai
+                </h2>
+                <StickerChip variant={easyVerdictChipVariant} size="sm">
+                  {progress.easyTrendVerdictLabel}
+                </StickerChip>
+              </div>
+              <p className="mt-0.5 text-xs text-muted">
+                Jika garis pace naik saat garis detak jantung turun, kebugaran
+                aerobikmu meningkat.
+              </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <StickerChip variant={easyVerdictChipVariant} size="sm">
-                {progress.easyTrendVerdictLabel}
-              </StickerChip>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowTrendTable((prev) => !prev)}
-                className="gap-1.5 border border-border"
-              >
-                <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>
-                  {showTrendTable ? "Sembunyikan Tabel" : "Tabel Data"}
-                </span>
-              </Button>
-            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowTrendTable((prev) => !prev)}
+              className="min-h-[44px] shrink-0 gap-1.5 border border-border"
+            >
+              <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {showTrendTable ? "Sembunyikan tabel" : "Lihat tabel"}
+              </span>
+            </Button>
           </div>
 
           {trendPoints.length > 0 ? (
-            <div className="space-y-2.5 rounded-xl border border-border bg-surface-2 p-3">
+            <div className="space-y-3">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 viewBox="0 0 360 152"
                 role="img"
-                aria-label="Grafik tren pace easy dan rata-rata detak jantung"
-                className="h-40 w-full overflow-visible"
+                aria-label="Grafik tren kecepatan lari santai dan rata-rata detak jantung"
+                className="h-44 w-full overflow-visible"
               >
-                <title>Tren Pace Easy dan Detak Jantung</title>
-                {/* Reference lines + left pace / right HR labels */}
+                <title>Tren Kecepatan Lari Santai dan Detak Jantung</title>
                 {[20, 62, 104].map((yPos, rIdx) => (
                   <line
                     key={yPos}
@@ -602,7 +634,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                     x2="316"
                     y2={yPos}
                     className={
-                      rIdx === 2 ? "stroke-border-strong/30" : "stroke-border"
+                      rIdx === 2 ? "stroke-border-strong/50" : "stroke-border"
                     }
                     strokeWidth="1"
                     strokeDasharray={rIdx === 2 ? undefined : "3 3"}
@@ -612,7 +644,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                   x="40"
                   y="24"
                   textAnchor="end"
-                  className="fill-primary font-mono text-[8.5px] font-semibold tabular-nums"
+                  className="fill-accent text-[8.5px] font-semibold tabular-nums"
                 >
                   {formatPaceSecPerKmId(Math.round(minPace)).replace("/km", "")}
                 </text>
@@ -620,7 +652,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                   x="40"
                   y="108"
                   textAnchor="end"
-                  className="fill-muted font-mono text-[8.5px] tabular-nums"
+                  className="fill-muted text-[8.5px] tabular-nums"
                 >
                   {formatPaceSecPerKmId(Math.round(maxPace)).replace("/km", "")}
                 </text>
@@ -630,7 +662,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                       x="320"
                       y="24"
                       textAnchor="start"
-                      className="fill-secondary font-mono text-[8.5px] font-semibold tabular-nums"
+                      className="fill-secondary text-[8.5px] font-semibold tabular-nums"
                     >
                       {Math.round(maxHr)}
                     </text>
@@ -638,7 +670,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                       x="320"
                       y="108"
                       textAnchor="start"
-                      className="fill-muted font-mono text-[8.5px] tabular-nums"
+                      className="fill-muted text-[8.5px] tabular-nums"
                     >
                       {Math.round(minHr)}
                     </text>
@@ -651,13 +683,12 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                     strokeWidth="3"
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    className="stroke-primary"
+                    className="stroke-accent"
                     points={trendPoints
                       .map((p, idx) => {
                         const x =
                           48 +
                           (idx / Math.max(1, trendPoints.length - 1)) * 264;
-                        // Faster pace (smaller sec/km) sits higher on the chart
                         const norm = 1 - (p.paceSecPerKm - minPace) / paceSpan;
                         const y = 104 - norm * 84;
                         return `${x.toFixed(1)},${y.toFixed(1)}`;
@@ -705,7 +736,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                       cy={y}
                       r={active ? "5.5" : "4"}
                       onClick={() => setSelectedTrendIdx(idx)}
-                      className="cursor-pointer fill-primary stroke-surface"
+                      className="cursor-pointer fill-accent stroke-surface"
                       strokeWidth="2"
                     />
                   );
@@ -717,7 +748,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                       x="48"
                       y="134"
                       textAnchor="start"
-                      className="fill-muted font-mono text-[8.5px]"
+                      className="fill-muted text-[8.5px]"
                     >
                       {formatIsoDateShortId(trendPoints[0]!.date)}
                     </text>
@@ -726,7 +757,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                         x="312"
                         y="134"
                         textAnchor="end"
-                        className="fill-muted font-mono text-[8.5px]"
+                        className="fill-muted text-[8.5px]"
                       >
                         {formatIsoDateShortId(
                           trendPoints[trendPoints.length - 1]!.date,
@@ -738,7 +769,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
               </svg>
 
               {activeTrendPoint ? (
-                <p className="rounded-lg border border-border bg-surface px-2.5 py-1.5 font-mono text-[11px] text-foreground tabular-nums">
+                <p className="border-l-2 border-accent pl-3 text-xs text-foreground tabular-nums">
                   <strong>{formatIsoDateShortId(activeTrendPoint.date)}</strong>{" "}
                   · {activeTrendPoint.distanceKm.toFixed(1).replace(".", ",")}{" "}
                   km · {formatPaceSecPerKmId(activeTrendPoint.paceSecPerKm)}
@@ -748,20 +779,20 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                 </p>
               ) : null}
 
-              <div className="flex flex-wrap items-center gap-4 font-mono text-[11px] text-muted">
+              <div className="flex flex-wrap items-center gap-4 text-xs text-muted">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block h-1 w-4 rounded-full bg-primary" />
-                  Kecepatan Lari Santai (kiri, atas = lebih cepat)
+                  <span className="inline-block h-1 w-4 rounded-full bg-accent" />
+                  Kecepatan lari santai (kiri, atas = lebih cepat)
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="inline-block h-1 w-4 rounded-full bg-secondary" />
-                  Detak Jantung (kanan, denyut/menit)
+                  Detak jantung (kanan, denyut/menit)
                 </span>
               </div>
             </div>
           ) : (
-            <div className="flex items-center gap-2.5 rounded-xl border border-border bg-surface-2 p-3 text-xs text-muted">
-              <Activity className="h-4 w-4 shrink-0 text-primary" />
+            <div className="flex items-center gap-2.5 rounded-xl bg-surface-2 p-3.5 text-xs text-muted">
+              <Activity className="h-4 w-4 shrink-0 text-accent" />
               <span>
                 Hubungkan jam tangan atau unggah file lari agar perkembangan
                 kecepatan dan detak jantung otomatis terlihat.
@@ -769,21 +800,21 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
             </div>
           )}
 
-          <p className="text-sm leading-relaxed text-foreground">
+          <p className="text-sm leading-relaxed text-muted">
             {progress.easyTrendSummary}
           </p>
 
           {showTrendTable && trendPoints.length > 0 ? (
             <div className="overflow-x-auto rounded-xl border border-border">
-              <table className="w-full text-left font-mono text-xs">
+              <table className="w-full text-left text-xs">
                 <thead className="bg-surface-2 text-muted">
                   <tr>
-                    <th className="px-3 py-2">Tanggal</th>
-                    <th className="px-3 py-2">Jarak</th>
-                    <th className="px-3 py-2">Kecepatan</th>
-                    <th className="px-3 py-2">Setara Datar</th>
-                    <th className="px-3 py-2">Detak Jantung</th>
-                    <th className="px-3 py-2">Skor Tenaga</th>
+                    <th className="px-3 py-2 font-semibold">Tanggal</th>
+                    <th className="px-3 py-2 font-semibold">Jarak</th>
+                    <th className="px-3 py-2 font-semibold">Kecepatan</th>
+                    <th className="px-3 py-2 font-semibold">Setara Datar</th>
+                    <th className="px-3 py-2 font-semibold">Detak Jantung</th>
+                    <th className="px-3 py-2 font-semibold">Skor Tenaga</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -813,91 +844,88 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
               </table>
             </div>
           ) : null}
-        </BentoCard>
+        </section>
+      </div>
 
-        {/* Chart 2B: Banister Fitness / Fatigue / Form (CTL / ATL / TSB) */}
-        <BentoCard className="space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Flame
-                className="h-4 w-4 text-zone-tempo-strong dark:text-zone-tempo"
-                aria-hidden="true"
-              />
-              <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
-                Kondisi Tubuh &amp; Rasa Lelah
-              </h2>
+      {/* Body Readiness & Schedule Adherence */}
+      <div className="grid grid-cols-1 gap-8 border-t border-border pt-7 lg:grid-cols-2 lg:gap-10">
+        {/* Section 3: Banister Fitness / Fatigue / Form */}
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-lg font-bold tracking-tight text-foreground">
+                  Kondisi tubuh &amp; kesiapan
+                </h2>
+                <StickerChip
+                  variant={
+                    progress.banister.formState === "fresh"
+                      ? "easy"
+                      : progress.banister.formState === "fatigued"
+                        ? "hard"
+                        : "steady"
+                  }
+                  size="sm"
+                >
+                  {progress.banister.formLabel}
+                </StickerChip>
+              </div>
+              <p className="mt-0.5 text-xs text-muted">
+                Keseimbangan antara daya tahan 6 minggu dan beban 7 hari
+                terakhir.
+              </p>
             </div>
 
-            <div className="flex items-center gap-2">
-              <StickerChip
-                variant={
-                  progress.banister.formState === "fresh"
-                    ? "easy"
-                    : progress.banister.formState === "fatigued"
-                      ? "hard"
-                      : "steady"
-                }
-                className="text-[11px]"
-              >
-                {progress.banister.formLabel}
-              </StickerChip>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowBanisterTable((prev) => !prev)}
-                className="gap-1.5 border border-border"
-              >
-                <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>
-                  {showBanisterTable ? "Sembunyikan Tabel" : "Tabel Data"}
-                </span>
-              </Button>
-            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowBanisterTable((prev) => !prev)}
+              className="min-h-[44px] shrink-0 gap-1.5 border border-border"
+            >
+              <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {showBanisterTable ? "Sembunyikan tabel" : "Lihat tabel"}
+              </span>
+            </Button>
           </div>
 
-          <div className="grid grid-cols-3 gap-2.5">
-            <div className="rounded-xl border border-border bg-surface-2 p-2.5 text-center">
-              <span className="block font-mono text-[10px] text-muted uppercase">
-                Daya Tahan
-              </span>
-              <span className="mt-0.5 block font-mono text-base font-bold text-foreground tabular-nums">
+          <div className="grid grid-cols-3 divide-x divide-border border-y border-border py-3">
+            <div className="pr-3">
+              <span className="block text-xs text-muted">Daya Tahan</span>
+              <span className="mt-0.5 block text-xl font-bold text-foreground tabular-nums">
                 {progress.banister.currentCtl.toFixed(1)}
               </span>
-              <span className="block text-[10px] text-muted tabular-nums">
+              <span className="block text-[11px] text-muted tabular-nums">
                 {progress.overallVerdict.ctlDelta28d >= 0.5
-                  ? `+${progress.overallVerdict.ctlDelta28d.toFixed(1)} vs 28 hari lalu`
+                  ? `+${progress.overallVerdict.ctlDelta28d.toFixed(1)} vs 28 hari`
                   : progress.overallVerdict.ctlDelta28d <= -0.5
-                    ? `${progress.overallVerdict.ctlDelta28d.toFixed(1)} vs 28 hari lalu`
-                    : "6 minggu terakhir"}
+                    ? `${progress.overallVerdict.ctlDelta28d.toFixed(1)} vs 28 hari`
+                    : "6 minggu"}
               </span>
             </div>
-            <div className="rounded-xl border border-border bg-surface-2 p-2.5 text-center">
-              <span className="block font-mono text-[10px] text-muted uppercase">
-                Beban Mingguan
-              </span>
-              <span className="mt-0.5 block font-mono text-base font-bold text-foreground tabular-nums">
+            <div className="px-3">
+              <span className="block text-xs text-muted">Beban Mingguan</span>
+              <span className="mt-0.5 block text-xl font-bold text-foreground tabular-nums">
                 {progress.banister.currentAtl.toFixed(1)}
               </span>
-              <span className="block text-[10px] text-muted">7 hari</span>
+              <span className="block text-[11px] text-muted">7 hari</span>
             </div>
-            <div className="rounded-xl border border-border bg-surface-2 p-2.5 text-center">
-              <span className="block font-mono text-[10px] text-muted uppercase">
-                Kesiapan Tubuh
-              </span>
-              <span className="mt-0.5 block font-mono text-base font-bold text-foreground tabular-nums">
+            <div className="pl-3">
+              <span className="block text-xs text-muted">Kesiapan Tubuh</span>
+              <span className="mt-0.5 block text-xl font-bold text-foreground tabular-nums">
                 {progress.banister.currentTsb >= 0
                   ? `+${progress.banister.currentTsb.toFixed(1)}`
                   : progress.banister.currentTsb.toFixed(1)}
               </span>
-              <span className="block text-[10px] text-muted">
+              <span className="block text-[11px] text-muted">
                 {progress.banister.formLabel}
               </span>
             </div>
           </div>
 
           {progress.banister.series.length >= 2 ? (
-            <div className="rounded-xl border border-border bg-surface-2 p-3">
+            <div className="space-y-3">
               {(() => {
                 const pts = progress.banister.series;
                 const maxLoadVal = Math.max(
@@ -941,14 +969,14 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                       y1="104"
                       x2="348"
                       y2="104"
-                      className="stroke-border-strong/30"
+                      className="stroke-border-strong/50"
                       strokeWidth="1"
                     />
                     <text
                       x="28"
                       y="24"
                       textAnchor="end"
-                      className="fill-muted font-mono text-[8.5px] tabular-nums"
+                      className="fill-muted text-[8.5px] tabular-nums"
                     >
                       {Math.round(maxLoadVal)}
                     </text>
@@ -956,7 +984,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                       x="28"
                       y="108"
                       textAnchor="end"
-                      className="fill-muted font-mono text-[8.5px] tabular-nums"
+                      className="fill-muted text-[8.5px] tabular-nums"
                     >
                       0
                     </text>
@@ -981,7 +1009,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                       x="34"
                       y="122"
                       textAnchor="start"
-                      className="fill-muted font-mono text-[8.5px]"
+                      className="fill-muted text-[8.5px]"
                     >
                       28 hari lalu
                     </text>
@@ -989,40 +1017,40 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                       x="348"
                       y="122"
                       textAnchor="end"
-                      className="fill-muted font-mono text-[8.5px]"
+                      className="fill-muted text-[8.5px]"
                     >
                       Hari ini
                     </text>
                   </svg>
                 );
               })()}
-              <div className="mt-2 flex flex-wrap items-center gap-4 font-mono text-[11px] text-muted">
+              <div className="flex flex-wrap items-center gap-4 text-xs text-muted">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="inline-block h-1 w-4 rounded-full bg-secondary" />
                   Daya Tahan (6 minggu terakhir)
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="inline-block h-1 w-4 rounded-full bg-warning-strong dark:bg-warning" />
-                  Rasa Lelah (7 hari terakhir)
+                  Beban Mingguan (7 hari terakhir)
                 </span>
               </div>
             </div>
           ) : null}
 
-          <p className="text-sm leading-relaxed text-foreground">
+          <p className="text-sm leading-relaxed text-muted">
             {progress.banister.summary}
           </p>
 
           {showBanisterTable ? (
             <div className="overflow-x-auto rounded-xl border border-border">
-              <table className="w-full text-left font-mono text-xs">
+              <table className="w-full text-left text-xs">
                 <thead className="bg-surface-2 text-muted">
                   <tr>
-                    <th className="px-3 py-2">Tanggal</th>
-                    <th className="px-3 py-2">Skor Lari</th>
-                    <th className="px-3 py-2">Daya Tahan</th>
-                    <th className="px-3 py-2">Beban 7 Hari</th>
-                    <th className="px-3 py-2">Kesiapan</th>
+                    <th className="px-3 py-2 font-semibold">Tanggal</th>
+                    <th className="px-3 py-2 font-semibold">Skor Lari</th>
+                    <th className="px-3 py-2 font-semibold">Daya Tahan</th>
+                    <th className="px-3 py-2 font-semibold">Beban 7 Hari</th>
+                    <th className="px-3 py-2 font-semibold">Kesiapan</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -1043,21 +1071,20 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
               </table>
             </div>
           ) : null}
-        </BentoCard>
+        </section>
 
-        {/* Chart 3: 12-Week Consistency Matrix */}
-        <BentoCard className="space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <CalendarCheck2
-                className="h-4 w-4 text-zone-easy-strong dark:text-zone-easy"
-                aria-hidden="true"
-              />
-              <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+        {/* Section 4: Consistency & 12-Week Calendar Heatmap (FR-41) */}
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold tracking-tight text-foreground">
                 {progress.hasActivePlan
-                  ? "Kepatuhan Jadwal Mingguan"
-                  : "Kebiasaan Lari 8 Minggu Terakhir"}
+                  ? "Kepatuhan jadwal mingguan"
+                  : "Kebiasaan lari 8 minggu terakhir"}
               </h2>
+              <p className="mt-0.5 text-xs text-muted">
+                {progress.calendarHeatmap.targetStreakSummary}
+              </p>
             </div>
 
             {progress.consistency.length > 0 ? (
@@ -1066,27 +1093,22 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                 variant="ghost"
                 size="sm"
                 onClick={() => setShowConsistencyTable((prev) => !prev)}
-                className="gap-1.5 border border-border"
+                className="min-h-[44px] shrink-0 gap-1.5 border border-border"
               >
                 <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>
-                  {showConsistencyTable ? "Sembunyikan Tabel" : "Tabel Data"}
+                  {showConsistencyTable ? "Sembunyikan tabel" : "Lihat tabel"}
                 </span>
               </Button>
             ) : null}
           </div>
 
-          <p className="font-mono text-xs font-semibold text-foreground">
-            {progress.calendarHeatmap.targetStreakSummary}
-          </p>
-
-          {/* FR-41: 8-week adherence percentage bar chart */}
           {progress.calendarHeatmap.eightWeekBars.length > 0 ? (
-            <div className="rounded-xl border border-border bg-surface-2 p-3">
-              <p className="mb-2 font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
-                Grafik Persentase Kepatuhan 8 Minggu Terakhir
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-foreground">
+                Persentase kepatuhan 8 minggu terakhir
               </p>
-              <div className="flex h-24 items-end gap-1.5">
+              <div className="flex h-24 items-end gap-2">
                 {progress.calendarHeatmap.eightWeekBars.map((bar) => {
                   const barHeight = Math.max(8, Math.min(100, bar.pct));
                   const barColor =
@@ -1102,16 +1124,16 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                       key={bar.weekIndex}
                       className="flex flex-1 flex-col items-center gap-1"
                     >
-                      <span className="font-mono text-[10px] text-muted tabular-nums">
+                      <span className="text-[11px] text-muted tabular-nums">
                         {bar.tier === "upcoming" ? "—" : `${bar.pct}%`}
                       </span>
-                      <div className="flex h-14 w-full items-end rounded-md bg-surface px-1 py-0.5">
+                      <div className="flex h-14 w-full items-end rounded-md bg-surface-2 px-1 py-0.5">
                         <div
                           style={{ height: `${barHeight}%` }}
                           className={`w-full rounded-sm ${barColor}`}
                         />
                       </div>
-                      <span className="font-mono text-[10px] text-muted tabular-nums">
+                      <span className="text-[10px] text-muted tabular-nums">
                         {bar.weekIndex < 0
                           ? `-${Math.abs(bar.weekIndex)}`
                           : `M${bar.weekIndex}`}
@@ -1123,13 +1145,12 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
             </div>
           ) : null}
 
-          {/* FR-41: 12-week daily status calendar heatmap */}
-          <div className="space-y-2 rounded-xl border border-border bg-surface-2 p-3">
+          <div className="space-y-2.5 pt-1">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
-                Peta Kalender Harian 12 Minggu
+              <p className="text-xs font-semibold text-foreground">
+                Peta kalender harian 12 minggu
               </p>
-              <div className="flex flex-wrap items-center gap-2 text-[10px] text-muted">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
                 <span className="inline-flex items-center gap-1">
                   <CheckCircle2
                     className="h-3 w-3 text-zone-easy-strong dark:text-zone-easy"
@@ -1165,7 +1186,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
               </div>
             </div>
 
-            <div className="grid grid-cols-7 gap-1 font-mono text-[9px] text-muted uppercase">
+            <div className="grid grid-cols-7 gap-1 text-[10px] font-medium text-muted">
               <span className="text-center">Sen</span>
               <span className="text-center">Sel</span>
               <span className="text-center">Rab</span>
@@ -1225,7 +1246,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
             </div>
           </div>
 
-          <p className="text-sm leading-relaxed text-foreground">
+          <p className="text-sm leading-relaxed text-muted">
             {progress.consistencySummary}
           </p>
 
@@ -1236,7 +1257,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="gap-1.5 border border-border"
+                  className="min-h-[44px] gap-1.5 border border-border"
                 >
                   <span>Buat Rencana Lari</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1247,20 +1268,20 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
 
           {showConsistencyTable && progress.consistency.length > 0 ? (
             <div className="overflow-x-auto rounded-xl border border-border">
-              <table className="w-full text-left font-mono text-xs">
+              <table className="w-full text-left text-xs">
                 <thead className="bg-surface-2 text-muted">
                   <tr>
-                    <th className="px-3 py-2">Minggu</th>
+                    <th className="px-3 py-2 font-semibold">Minggu</th>
                     {progress.hasActivePlan ? (
                       <>
-                        <th className="px-3 py-2">Selesai</th>
-                        <th className="px-3 py-2">Total Sesi</th>
-                        <th className="px-3 py-2">Persentase</th>
+                        <th className="px-3 py-2 font-semibold">Selesai</th>
+                        <th className="px-3 py-2 font-semibold">Total Sesi</th>
+                        <th className="px-3 py-2 font-semibold">Persentase</th>
                       </>
                     ) : (
                       <>
-                        <th className="px-3 py-2">Jumlah Lari</th>
-                        <th className="px-3 py-2">Total Jarak</th>
+                        <th className="px-3 py-2 font-semibold">Jumlah Lari</th>
+                        <th className="px-3 py-2 font-semibold">Total Jarak</th>
                       </>
                     )}
                   </tr>
@@ -1268,7 +1289,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                 <tbody className="divide-y divide-border">
                   {progress.consistency.map((w) => (
                     <tr key={w.weekIndex}>
-                      <td className="px-3 py-2 font-bold">
+                      <td className="px-3 py-2 font-semibold">
                         Minggu {w.weekIndex}
                       </td>
                       {progress.hasActivePlan ? (
@@ -1299,67 +1320,66 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
               </table>
             </div>
           ) : null}
-        </BentoCard>
+        </section>
       </div>
 
-      {/* Weekly Coach Digest (FR-36) */}
-      <BentoCard variant="inset" className="space-y-2.5">
+      {/* Section 5: Weekly Coach Digest (FR-36) */}
+      <section className="space-y-4 border-t border-border pt-7">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <CalendarCheck2
-              className="h-4 w-4 text-secondary"
-              aria-hidden="true"
-            />
-            <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
-              Ringkasan Mingguan (Minggu {progress.weeklyDigest.weekIndex})
+          <div>
+            <h2 className="text-lg font-bold tracking-tight text-foreground">
+              Ringkasan Minggu {progress.weeklyDigest.weekIndex}
             </h2>
+            <p className="mt-0.5 text-xs text-muted">
+              Evaluasi minggu berjalan dan fokus singkat untuk pekan berikutnya.
+            </p>
           </div>
           {progress.weeklyDigest.showEvaluationBadge ? (
-            <StickerChip variant="volt" className="px-2 py-0.5 text-[10px]">
+            <StickerChip variant="volt" className="px-2.5 py-0.5 text-[11px]">
               Evaluasi Minggu
             </StickerChip>
           ) : null}
         </div>
-        <div className="grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-3">
-          <div className="rounded-xl border border-border bg-surface p-3">
-            <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
-              Capaian Minggu Ini
+
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
+          <div className="border-l-2 border-zone-easy-strong pl-4 dark:border-zone-easy">
+            <p className="text-xs font-semibold text-foreground">
+              Capaian minggu ini
             </p>
-            <p className="mt-1 leading-relaxed text-foreground">
+            <p className="mt-1.5 text-sm leading-relaxed text-muted">
               {progress.weeklyDigest.achievement}
             </p>
           </div>
-          <div className="rounded-xl border border-border bg-surface p-3">
-            <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
-              Satu Fokus Perbaikan
+          <div className="border-l-2 border-accent pl-4">
+            <p className="text-xs font-semibold text-foreground">
+              Satu fokus perbaikan
             </p>
-            <p className="mt-1 leading-relaxed text-foreground">
+            <p className="mt-1.5 text-sm leading-relaxed text-muted">
               {progress.weeklyDigest.focusImprovement}
             </p>
           </div>
-          <div className="rounded-xl border border-border bg-surface p-3">
-            <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
-              Pratinjau Minggu Depan
+          <div className="border-l-2 border-secondary pl-4">
+            <p className="text-xs font-semibold text-foreground">
+              Pratinjau minggu depan
             </p>
-            <p className="mt-1 leading-relaxed text-foreground">
+            <p className="mt-1.5 text-sm leading-relaxed text-muted">
               {progress.weeklyDigest.nextWeekPreview}
             </p>
           </div>
         </div>
-      </BentoCard>
+      </section>
 
-      {/* Chart 4: 180-Day Heart Rate Zone Distribution + Estimated Aerobic Capacity (VO2max) */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <BentoCard className="space-y-3.5 lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <HeartPulse
-                className="h-4 w-4 text-zone-hard-strong dark:text-zone-hard"
-                aria-hidden="true"
-              />
-              <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
-                Distribusi Zona Detak Jantung (180 Hari)
+      {/* Section 6 & 7: 180-Day Heart Rate Zone Distribution + Estimated Aerobic Capacity (FR-34) */}
+      <div className="grid grid-cols-1 gap-8 border-t border-border pt-7 lg:grid-cols-12 lg:gap-10">
+        <section className="space-y-4 lg:col-span-7">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold tracking-tight text-foreground">
+                Distribusi zona detak jantung
               </h2>
+              <p className="mt-0.5 text-xs text-muted">
+                Rekap porsi intensitas selama 180 hari terakhir dari jam tangan.
+              </p>
             </div>
 
             <Button
@@ -1367,18 +1387,47 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
               variant="ghost"
               size="sm"
               onClick={() => setShowHrZonesTable((prev) => !prev)}
-              className="gap-1.5 border border-border"
+              className="min-h-[44px] shrink-0 gap-1.5 border border-border"
             >
               <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
-                {showHrZonesTable ? "Sembunyikan Tabel" : "Tabel Data"}
+                {showHrZonesTable ? "Sembunyikan tabel" : "Lihat tabel"}
               </span>
             </Button>
           </div>
 
-          <div className="space-y-2">
+          {/* Stacked multi-zone horizontal bar */}
+          {totalHrZonePct > 0 ? (
+            <div
+              className="flex h-3.5 w-full overflow-hidden rounded-full bg-surface-3"
+              aria-hidden="true"
+            >
+              {progress.hrZoneDistribution.map((zone) => {
+                if (zone.pct <= 0) return null;
+                const segColor =
+                  zone.zoneNumber <= 2
+                    ? "bg-zone-easy-strong dark:bg-zone-easy"
+                    : zone.zoneNumber === 3
+                      ? "bg-zone-steady-strong dark:bg-zone-steady"
+                      : zone.zoneNumber === 4
+                        ? "bg-zone-tempo-strong dark:bg-zone-tempo"
+                        : "bg-zone-hard-strong dark:bg-zone-hard";
+                return (
+                  <div
+                    key={zone.zoneNumber}
+                    style={{ width: `${zone.pct}%` }}
+                    className={`h-full border-r border-background last:border-r-0 ${segColor}`}
+                    title={`${zone.label}: ${zone.pct}%`}
+                  />
+                );
+              })}
+            </div>
+          ) : null}
+
+          {/* Labeled rows for all zones so color is never the sole indicator */}
+          <div className="divide-y divide-border">
             {progress.hrZoneDistribution.map((zone) => {
-              const barColor =
+              const dotColor =
                 zone.zoneNumber <= 2
                   ? "bg-zone-easy-strong dark:bg-zone-easy"
                   : zone.zoneNumber === 3
@@ -1387,47 +1436,53 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                       ? "bg-zone-tempo-strong dark:bg-zone-tempo"
                       : "bg-zone-hard-strong dark:bg-zone-hard";
               return (
-                <div key={zone.zoneNumber} className="space-y-1">
-                  <div className="flex items-center justify-between gap-2 text-xs">
+                <div
+                  key={zone.zoneNumber}
+                  className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className={`h-2.5 w-2.5 shrink-0 rounded-full ${dotColor}`}
+                      aria-hidden="true"
+                    />
                     <span className="font-semibold text-foreground">
                       {zone.label}
                     </span>
-                    <span className="font-mono text-[11px] text-muted tabular-nums">
-                      {zone.minBpm}–{zone.maxBpm} denyut/menit · {zone.pct}% (
-                      {zone.minutes} menit)
-                    </span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-surface-3">
-                    <div
-                      style={{ width: `${zone.pct}%` }}
-                      className={`h-full rounded-full ${barColor}`}
-                    />
+                  <div className="flex items-center gap-3 text-muted tabular-nums">
+                    <span>
+                      {zone.minBpm}–{zone.maxBpm} denyut/menit
+                    </span>
+                    <span className="font-semibold text-foreground">
+                      {zone.pct}%
+                    </span>
+                    <span>({zone.minutes} menit)</span>
                   </div>
                 </div>
               );
             })}
           </div>
 
-          <p className="text-sm leading-relaxed text-foreground">
+          <p className="text-sm leading-relaxed text-muted">
             {progress.hrZoneSummary}
           </p>
 
           {showHrZonesTable ? (
             <div className="overflow-x-auto rounded-xl border border-border">
-              <table className="w-full text-left font-mono text-xs">
+              <table className="w-full text-left text-xs">
                 <thead className="bg-surface-2 text-muted">
                   <tr>
-                    <th className="px-3 py-2">Zona</th>
-                    <th className="px-3 py-2">Rentang</th>
-                    <th className="px-3 py-2">Sesi</th>
-                    <th className="px-3 py-2">Durasi</th>
-                    <th className="px-3 py-2">Porsi</th>
+                    <th className="px-3 py-2 font-semibold">Zona</th>
+                    <th className="px-3 py-2 font-semibold">Rentang</th>
+                    <th className="px-3 py-2 font-semibold">Sesi</th>
+                    <th className="px-3 py-2 font-semibold">Durasi</th>
+                    <th className="px-3 py-2 font-semibold">Porsi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {progress.hrZoneDistribution.map((z) => (
                     <tr key={z.zoneNumber}>
-                      <td className="px-3 py-2 font-bold">{z.label}</td>
+                      <td className="px-3 py-2 font-semibold">{z.label}</td>
                       <td className="px-3 py-2 tabular-nums">
                         {z.minBpm}–{z.maxBpm} denyut/menit
                       </td>
@@ -1444,23 +1499,25 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
               </table>
             </div>
           ) : null}
-        </BentoCard>
+        </section>
 
-        <BentoCard className="flex flex-col justify-between gap-3.5 lg:col-span-5">
-          <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <Activity className="h-4 w-4 text-primary" aria-hidden="true" />
-              <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
+        <section className="flex flex-col justify-between gap-4 lg:col-span-5">
+          <div className="space-y-4">
+            <div>
+              <h2 className="text-lg font-bold tracking-tight text-foreground">
                 Kapasitas Aerobik (VO2max)
               </h2>
+              <p className="mt-0.5 text-xs text-muted">
+                Perkiraan efisiensi tubuh mengolah oksigen saat berlari.
+              </p>
             </div>
 
-            <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl border border-border bg-surface-2 p-3.5">
+            <div className="flex items-baseline justify-between gap-4 border-y border-border py-5">
               <div>
-                <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
-                  Estimasi Saat Ini
+                <p className="text-xs font-medium text-muted">
+                  Estimasi saat ini
                 </p>
-                <p className="mt-1 font-display text-4xl font-bold text-foreground tabular-nums">
+                <p className="mt-1 text-5xl font-extrabold tracking-tight text-foreground tabular-nums">
                   {progress.estimatedVo2max.value !== null
                     ? progress.estimatedVo2max.value.toFixed(1)
                     : "—"}
@@ -1472,20 +1529,23 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
             </div>
           </div>
 
-          <p className="text-sm leading-relaxed text-foreground">
+          <p className="text-sm leading-relaxed text-muted">
             {progress.estimatedVo2max.summary}
           </p>
-        </BentoCard>
+        </section>
       </div>
 
-      {/* Chart 5: Race Time Predictions */}
-      <BentoCard className="space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Award className="h-4 w-4 text-primary" aria-hidden="true" />
-            <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
-              Perkiraan Waktu Finis Lomba
+      {/* Section 8: Race Time Predictions (Aligned list, FR-40 & FR-49b) */}
+      <section className="space-y-4 border-t border-border pt-7">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold tracking-tight text-foreground">
+              Perkiraan waktu finis lomba
             </h2>
+            <p className="mt-0.5 text-xs text-muted">
+              Estimasi rentang waktu jalan raya dari hasil lomba atau kecepatan
+              lari santai terkini.
+            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -1493,10 +1553,10 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
               <>
                 <Button
                   type="button"
-                  variant="secondary"
+                  variant="primary"
                   size="sm"
                   onClick={() => setRaceOpen(true)}
-                  className="gap-1.5"
+                  className="min-h-[44px] gap-1.5"
                 >
                   <PlusCircle className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Catat Hasil Lomba</span>
@@ -1507,11 +1567,11 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                   variant="ghost"
                   size="sm"
                   onClick={() => setShowPredictionTable((prev) => !prev)}
-                  className="gap-1.5 border border-border"
+                  className="min-h-[44px] gap-1.5 border border-border"
                 >
                   <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>
-                    {showPredictionTable ? "Sembunyikan Tabel" : "Tabel Data"}
+                    {showPredictionTable ? "Sembunyikan tabel" : "Lihat tabel"}
                   </span>
                 </Button>
               </>
@@ -1520,41 +1580,54 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
         </div>
 
         {progress.predictionsDisabledReason ? (
-          <p className="rounded-xl border border-border bg-surface-2 p-3.5 text-sm leading-relaxed text-muted">
+          <p className="rounded-xl bg-surface-2 p-4 text-sm leading-relaxed text-muted">
             {progress.predictionsDisabledReason}
           </p>
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div className="divide-y divide-border border-y border-border">
               {progress.predictions.map((pred) => (
                 <div
                   key={pred.label}
-                  className="rounded-xl border border-border bg-surface-2 p-3"
+                  className="grid grid-cols-1 gap-2 py-3.5 sm:grid-cols-12 sm:items-center"
                 >
-                  <div className="flex items-center justify-between gap-1">
-                    <StickerChip
-                      variant="volt"
-                      className="px-1.5 py-0.5 text-[9px] whitespace-nowrap sm:px-2 sm:text-[10px]"
-                    >
+                  <div className="flex items-center gap-2.5 sm:col-span-4">
+                    <span className="inline-block h-2 w-2 rounded-full bg-secondary" />
+                    <span className="text-sm font-bold text-foreground">
                       {pred.label}
-                    </StickerChip>
-                    <Timer
-                      className="h-3.5 w-3.5 shrink-0 text-muted"
-                      aria-hidden="true"
-                    />
+                    </span>
                   </div>
-                  <p className="mt-2 font-mono text-sm font-bold text-foreground tabular-nums">
-                    {formatTimeHmsId(pred.optimisticTimeS)} –{" "}
-                    {formatTimeHmsId(pred.conservativeTimeS)}
-                  </p>
-                  <p className="mt-0.5 font-mono text-[10px] text-muted tabular-nums">
-                    Perkiraan utama {formatTimeHmsId(pred.expectedTimeS)}
-                  </p>
+                  <div className="flex flex-wrap items-baseline justify-between gap-4 sm:col-span-8 sm:justify-end sm:gap-8">
+                    <div className="text-left sm:text-right">
+                      <span className="block text-[11px] text-muted">
+                        Target Aman
+                      </span>
+                      <span className="text-base font-bold text-foreground tabular-nums">
+                        {formatTimeHmsId(pred.conservativeTimeS)}
+                      </span>
+                    </div>
+                    <div className="text-left sm:text-right">
+                      <span className="block text-[11px] text-muted">
+                        Perkiraan Utama
+                      </span>
+                      <span className="text-sm font-semibold text-foreground tabular-nums">
+                        {formatTimeHmsId(pred.expectedTimeS)}
+                      </span>
+                    </div>
+                    <div className="text-left sm:text-right">
+                      <span className="block text-[11px] text-muted">
+                        Paling Cepat
+                      </span>
+                      <span className="text-sm text-muted tabular-nums">
+                        {formatTimeHmsId(pred.optimisticTimeS)}
+                      </span>
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>
 
-            <p className="text-sm leading-relaxed text-foreground">
+            <p className="text-sm leading-relaxed text-muted">
               {progress.predictionSummary}
             </p>
           </>
@@ -1562,19 +1635,19 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
 
         {showPredictionTable ? (
           <div className="overflow-x-auto rounded-xl border border-border">
-            <table className="w-full text-left font-mono text-xs">
+            <table className="w-full text-left text-xs">
               <thead className="bg-surface-2 text-muted">
                 <tr>
-                  <th className="px-3 py-2">Jarak</th>
-                  <th className="px-3 py-2">Paling Cepat</th>
-                  <th className="px-3 py-2">Target Aman</th>
-                  <th className="px-3 py-2">Dasar Hitungan</th>
+                  <th className="px-3 py-2 font-semibold">Jarak</th>
+                  <th className="px-3 py-2 font-semibold">Paling Cepat</th>
+                  <th className="px-3 py-2 font-semibold">Target Aman</th>
+                  <th className="px-3 py-2 font-semibold">Dasar Hitungan</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {progress.predictions.map((pred) => (
                   <tr key={pred.label}>
-                    <td className="px-3 py-2 font-bold">{pred.label}</td>
+                    <td className="px-3 py-2 font-semibold">{pred.label}</td>
                     <td className="px-3 py-2 tabular-nums">
                       {formatTimeHmsId(pred.optimisticTimeS)}
                     </td>
@@ -1588,58 +1661,51 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
             </table>
           </div>
         ) : null}
-      </BentoCard>
+      </section>
 
-      {/* FR-44: Personal Records (5K, 10K, 21K) — informational, zero XP/confetti */}
-      <BentoCard className="space-y-3.5">
-        <div className="flex items-center gap-2">
-          <Trophy
-            className="h-4 w-4 text-zone-steady-strong dark:text-zone-steady"
-            aria-hidden="true"
-          />
-          <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
-            Rekor Pribadi (5K · 10K · 21K)
+      {/* Section 9: Personal Records (FR-44) — clean typographic strip */}
+      <section className="space-y-4 border-t border-border pt-7">
+        <div>
+          <h2 className="text-lg font-bold tracking-tight text-foreground">
+            Rekor pribadi (5K · 10K · 21K)
           </h2>
+          <p className="mt-0.5 text-xs text-muted">
+            Catatan waktu tercepat dari jarak penuh atau segmen lari yang valid.
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-          {progress.personalRecords.map((pr) => (
-            <div
-              key={pr.distanceKey}
-              className="rounded-xl border border-border bg-surface-2 p-3"
-            >
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-3 sm:divide-x sm:divide-border">
+          {progress.personalRecords.map((pr, idx) => (
+            <div key={pr.distanceKey} className={idx > 0 ? "sm:pl-6" : ""}>
               <div className="flex items-center justify-between gap-2">
-                <StickerChip variant="volt" className="px-2 py-0.5 text-[10px]">
-                  {pr.distanceKey}
-                </StickerChip>
-                <span className="font-mono text-[11px] text-muted tabular-nums">
+                <span className="text-xs font-semibold text-foreground">
+                  Jarak {pr.distanceKey}
+                </span>
+                <span className="text-xs text-muted tabular-nums">
                   {pr.paceLabel}
                 </span>
               </div>
-              <p className="mt-2 font-display text-2xl font-bold text-foreground tabular-nums">
+              <p className="mt-1.5 text-2xl font-extrabold text-foreground tabular-nums">
                 {pr.bestTimeLabel}
               </p>
-              <p className="mt-0.5 text-[11px] text-muted">
+              <p className="mt-1 text-xs text-muted">
                 {pr.achievedDateIso
-                  ? `Tercatat ${pr.achievedDateIso} (${pr.sourceLabel})`
+                  ? `Tercatat ${pr.achievedDateIso} · ${pr.sourceLabel}`
                   : "Belum ada catatan jarak penuh/segmen yang memenuhi syarat."}
               </p>
             </div>
           ))}
         </div>
-      </BentoCard>
+      </section>
 
-      {/* Race Recap Gateway + Recent Preview */}
-      <BentoCard className="space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="space-y-0.5">
-            <div className="flex items-center gap-2">
-              <Flag className="h-4 w-4 text-secondary" aria-hidden="true" />
-              <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
-                Rekap Lomba &amp; Riwayat Event
-              </h2>
-            </div>
-            <p className="text-xs leading-relaxed text-muted">
+      {/* Section 10: Race Recap Gateway + Recent Preview */}
+      <section className="space-y-4 border-t border-border pt-7">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="max-w-xl">
+            <h2 className="text-lg font-bold tracking-tight text-foreground">
+              Rekap lomba &amp; riwayat event
+            </h2>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted">
               {progress.raceRecapStats.pbTrendSummary}
             </p>
           </div>
@@ -1657,13 +1723,13 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
         </div>
 
         {progress.raceReports.length > 0 ? (
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div className="divide-y divide-border border-y border-border">
             {progress.raceReports.slice(0, 2).map((report) => (
               <div
                 key={report.activityId}
-                className="space-y-1.5 rounded-xl border border-border bg-surface-2 p-3 text-xs"
+                className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <StickerChip variant="volt" size="sm">
                       {report.distanceLabel}
@@ -1673,34 +1739,32 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                         Rekor Pribadi
                       </StickerChip>
                     ) : null}
+                    <span className="text-muted tabular-nums">
+                      {report.dateIso}
+                    </span>
                   </div>
-                  <span className="font-mono text-[11px] text-muted tabular-nums">
-                    {report.dateIso}
-                  </span>
+                  <p className="truncate text-sm font-bold text-foreground">
+                    {report.raceName ?? `Lomba ${report.distanceLabel}`}
+                  </p>
                 </div>
-                <p className="truncate font-sans text-sm font-bold text-foreground">
-                  {report.raceName ?? `Lomba ${report.distanceLabel}`}
-                </p>
-                <div className="flex flex-wrap items-baseline justify-between gap-2 font-mono tabular-nums">
-                  <span className="text-base font-extrabold text-foreground">
+                <div className="text-right tabular-nums">
+                  <p className="text-base font-extrabold text-foreground">
                     {report.officialTimeLabel}
-                  </span>
-                  <span className="text-[11px] text-muted">
-                    {report.paceLabel}
-                  </span>
+                  </p>
+                  <p className="text-xs text-muted">{report.paceLabel}</p>
                 </div>
               </div>
             ))}
           </div>
         ) : (
-          <div className="rounded-xl border border-border bg-surface-2 p-3.5 text-xs leading-relaxed text-muted">
+          <p className="rounded-xl bg-surface-2 p-4 text-xs leading-relaxed text-muted">
             Belum ada lomba yang ditandai. Di halaman{" "}
             <strong className="text-foreground">Rekap Lomba</strong> kamu bisa
             mencatat lomba baru atau menandai riwayat lari dari jam tanganmu
             sebagai event resmi.
-          </div>
+          </p>
         )}
-      </BentoCard>
+      </section>
 
       <Sheet
         open={raceOpen}
@@ -1708,7 +1772,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
         title="Catat Hasil Lomba / Tes Terbaru"
       >
         <form onSubmit={handleSaveRaceResult} className="space-y-4 font-sans">
-          <h3 className="font-display text-lg font-bold text-foreground">
+          <h3 className="text-lg font-bold text-foreground">
             Perbarui Prediksi dari Hasil Lomba
           </h3>
           <p className="text-xs leading-relaxed text-muted">
@@ -1732,7 +1796,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
               value={raceName}
               onChange={(e) => setRaceName(e.target.value)}
               placeholder="Contoh: Jakarta Running Festival 10K"
-              className="min-h-[44px] w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              className="min-h-[44px] w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
             />
           </div>
 

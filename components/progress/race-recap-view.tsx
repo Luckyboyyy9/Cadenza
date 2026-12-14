@@ -685,7 +685,7 @@ export function RaceRecapView({
                     x="48"
                     y="24"
                     textAnchor="end"
-                    className="fill-primary font-mono text-[8.5px] font-semibold tabular-nums"
+                    className="fill-accent font-mono text-[8.5px] font-semibold tabular-nums"
                   >
                     {formatTimeHmsId(minT)}
                   </text>
@@ -703,7 +703,7 @@ export function RaceRecapView({
                     strokeWidth="3"
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    className="stroke-primary"
+                    className="stroke-accent"
                     points={pts
                       .map((p, idx) => {
                         const x =
@@ -729,7 +729,7 @@ export function RaceRecapView({
                           cx={x}
                           cy={y}
                           r={p.isPersonalBest ? "5.5" : "4"}
-                          className="fill-primary stroke-surface"
+                          className="fill-accent stroke-surface"
                           strokeWidth="2"
                         />
                         <text

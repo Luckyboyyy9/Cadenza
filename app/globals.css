@@ -20,9 +20,11 @@
   --color-muted: var(--muted);
   --color-ink: var(--ink);
 
-  /* Brand & Semantic Actions (1B: Volt x Azure KORA) */
+  /* Brand & Semantic Actions (Fajar Telemetri) */
   --color-primary: var(--primary);
   --color-on-primary: var(--on-primary);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
   --color-secondary: var(--secondary);
   --color-on-secondary: var(--on-secondary);
   --color-volt: var(--volt);
@@ -89,26 +91,28 @@
   color-scheme: light;
   --safe-area-inset-bottom: env(safe-area-inset-bottom, 24px);
 
-  /* Light Mode — Crisp KORA Ice-Slate + Deep Ocean + Volt Beat */
-  --background: #f8fafc;
+  /* Light Mode — Fajar Telemetri */
+  --background: #f4f6f9;
   --surface: #ffffff;
-  --surface-2: #f1f5f9;
-  --surface-3: #e2e8f0;
-  --border: #e2e8f0;
-  --border-strong: #0f172a;
+  --surface-2: #ebeef3;
+  --surface-3: #dde2ea;
+  --border: #d9dfe7;
+  --border-strong: #7b879a;
 
-  --foreground: #0f172a;
-  --muted: #475569;
-  --ink: #0f172a;
+  --foreground: #0e1726;
+  --muted: #4b586a;
+  --ink: #0e1726;
 
-  --primary: #0369a1;
+  --primary: #0e1726;
   --on-primary: #ffffff;
-  --secondary: #7c3aed;
+  --accent: #0b63a8;
+  --on-accent: #ffffff;
+  --secondary: #6d4fd8;
   --on-secondary: #ffffff;
   --volt: #38bdf8;
   --highlight: #ff5caa;
-  --aqua: #00b8c4;
-  --aqua-strong: #007a82;
+  --aqua: #22d3ee;
+  --aqua-strong: #0b63a8;
   --tangerine: #f06a1a;
 
   --success: #10b981;
@@ -117,7 +121,7 @@
   --warning-strong: #b45309;
   --danger: #dc2626;
   --on-danger: #ffffff;
-  --info: #0369a1;
+  --info: #0b63a8;
 
   /* Zones (Light: base for chip+Ink, strong for non-text charts >= 3:1) */
   --zone-easy: #34d399;
@@ -128,41 +132,43 @@
   --zone-tempo-strong: #c2410c;
   --zone-hard: #fb7185;
   --zone-hard-strong: #dc2626;
-  --zone-strength: #0369a1;
-  --zone-strength-strong: #0369a1;
+  --zone-strength: #1d4ed8;
+  --zone-strength-strong: #1d4ed8;
   --zone-strength-fg: #ffffff;
   --zone-mobility: #22d3ee;
-  --zone-mobility-strong: #0e7490;
+  --zone-mobility-strong: #0f766e;
   --zone-rest: #94a3b8;
   --zone-rest-strong: #475569;
 
-  --shadow-card: 0 10px 28px rgba(15, 23, 42, 0.05);
-  --shadow-elevated: 0 16px 36px rgba(15, 23, 42, 0.08);
+  --shadow-card: 0 10px 28px rgba(14, 23, 38, 0.05);
+  --shadow-elevated: 0 16px 36px rgba(14, 23, 38, 0.08);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
 
-  /* Dark Mode — KORA True OLED Pitch Black + Electric Cyan + Electric Violet */
+  /* Dark Mode — Fajar Telemetri over True OLED Black Canvas */
   --background: #000000;
-  --surface: #0d0d11;
-  --surface-2: #141419;
-  --surface-3: #1c1c24;
-  --border: #232530;
-  --border-strong: #3b3e52;
+  --surface: #0e1218;
+  --surface-2: #151a22;
+  --surface-3: #1c222c;
+  --border: #222a36;
+  --border-strong: #606e87;
 
-  --foreground: #ededed;
-  --muted: #94a3b8;
-  --ink: #060804;
+  --foreground: #edf1f6;
+  --muted: #98a5b6;
+  --ink: #07090d;
 
-  --primary: #00d1ff;
-  --on-primary: #060804;
-  --secondary: #7c3aed;
-  --on-secondary: #ffffff;
+  --primary: #edf1f6;
+  --on-primary: #07090d;
+  --accent: #38c6f4;
+  --on-accent: #07090d;
+  --secondary: #9b8cff;
+  --on-secondary: #07090d;
   --volt: #38bdf8;
   --highlight: #ff5caa;
-  --aqua: #00d1ff;
-  --aqua-strong: #00d1ff;
+  --aqua: #38c6f4;
+  --aqua-strong: #38c6f4;
   --tangerine: #ff8a3d;
 
   --success: #10b981;
@@ -171,9 +177,9 @@
   --warning-strong: #f59e0b;
   --danger: #dc2626;
   --on-danger: #ffffff;
-  --info: #00d1ff;
+  --info: #38c6f4;
 
-  /* Zones (Dark: high luminance on OLED black) */
+  /* Zones (Dark: distinct high luminance on OLED black & slate) */
   --zone-easy: #10b981;
   --zone-easy-strong: #10b981;
   --zone-steady: #fbbf24;
@@ -182,11 +188,11 @@
   --zone-tempo-strong: #fb923c;
   --zone-hard: #fb7185;
   --zone-hard-strong: #fb7185;
-  --zone-strength: #00d1ff;
-  --zone-strength-strong: #00d1ff;
-  --zone-strength-fg: #060804;
-  --zone-mobility: #38bdf8;
-  --zone-mobility-strong: #38bdf8;
+  --zone-strength: #60a5fa;
+  --zone-strength-strong: #60a5fa;
+  --zone-strength-fg: #07090d;
+  --zone-mobility: #2dd4bf;
+  --zone-mobility-strong: #2dd4bf;
   --zone-rest: #94a3b8;
   --zone-rest-strong: #94a3b8;
 
@@ -201,26 +207,30 @@
 body {
   background-color: var(--background);
   background-image:
-    radial-gradient(at 45% 0%, rgba(3, 105, 161, 0.05) 0px, transparent 58%),
-    radial-gradient(at 95% 95%, rgba(124, 58, 237, 0.04) 0px, transparent 55%);
+    radial-gradient(at 45% 0%, rgba(11, 99, 168, 0.045) 0px, transparent 58%),
+    radial-gradient(at 95% 95%, rgba(109, 79, 216, 0.035) 0px, transparent 55%);
   color: var(--foreground);
 }
 
 [data-theme="dark"] body {
   background-color: var(--background);
   background-image:
-    radial-gradient(at 50% 0%, rgba(0, 209, 255, 0.05) 0px, transparent 62%),
-    radial-gradient(at 100% 100%, rgba(124, 58, 237, 0.04) 0px, transparent 58%);
+    radial-gradient(at 50% 0%, rgba(56, 198, 244, 0.045) 0px, transparent 62%),
+    radial-gradient(
+      at 100% 100%,
+      rgba(155, 140, 255, 0.035) 0px,
+      transparent 58%
+    );
 }
 
 ::selection {
-  background-color: color-mix(in srgb, var(--volt) 45%, #ffffff);
-  color: var(--ink);
+  background-color: var(--accent);
+  color: var(--on-accent);
 }
 
 [data-theme="dark"] ::selection {
-  background-color: rgba(0, 209, 255, 0.28);
-  color: var(--foreground);
+  background-color: var(--accent);
+  color: var(--on-accent);
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -234,7 +244,7 @@ body {
 }
 
 [data-theme="dark"] .cadenza-top-nav-bar {
-  background: rgba(13, 13, 17, 0.86);
+  background: rgba(14, 18, 24, 0.86);
 }
 
 .cadenza-top-nav-link {
@@ -263,7 +273,7 @@ body {
 }
 
 .cadenza-top-nav-link.is-active {
-  color: var(--primary);
+  color: var(--accent);
   font-weight: 700;
 }
 
@@ -271,16 +281,16 @@ body {
   position: absolute;
   inset: 0;
   border-radius: 9999px;
-  background: #e0f2fe;
-  border: 1px solid #7dd3fc;
+  background: color-mix(in srgb, var(--accent) 11%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
   pointer-events: none;
   z-index: 0;
 }
 
 [data-theme="dark"] .cadenza-top-nav-pill {
-  background: rgba(0, 209, 255, 0.14);
-  border: 1px solid rgba(0, 209, 255, 0.36);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 36%, transparent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
@@ -361,7 +371,7 @@ body {
 }
 
 .cadenza-bottom-nav-item.is-active {
-  color: var(--primary);
+  color: var(--accent);
 }
 
 .cadenza-bottom-nav-icon {
@@ -379,15 +389,15 @@ body {
   position: absolute;
   inset: 0;
   border-radius: 9999px;
-  background: #e0f2fe;
-  border: 1px solid #7dd3fc;
+  background: color-mix(in srgb, var(--accent) 11%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
   pointer-events: none;
   z-index: 0;
 }
 
 [data-theme="dark"] .cadenza-bottom-nav-active-pill {
-  background: rgba(0, 209, 255, 0.16);
-  border: 1px solid rgba(0, 209, 255, 0.34);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
 }
 
 /* ═══════════════════════════════════════════════════════════════

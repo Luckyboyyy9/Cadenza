@@ -64,7 +64,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="bg-background font-sans text-foreground antialiased transition-colors duration-300 selection:bg-primary selection:text-ink">
+      <body className="bg-background font-sans text-foreground antialiased transition-colors duration-300 selection:bg-accent selection:text-on-accent">
         <PwaProvider>{children}</PwaProvider>
       </body>
     </html>
