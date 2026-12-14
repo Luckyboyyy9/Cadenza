@@ -3,7 +3,11 @@ import {
   friendlyAuthErrorMessage,
   magicLinkSchema,
   maskEmail,
+  passwordSignInSchema,
+  passwordSignUpSchema,
+  resetPasswordSchema,
   resolveSafeRedirect,
+  updatePasswordSchema,
 } from "@/lib/auth/security";
 
 describe("Auth Security & Privacy Helpers", () => {
@@ -70,6 +74,69 @@ describe("Auth Security & Privacy Helpers", () => {
       expect(
         friendlyAuthErrorMessage(new Error("Database connection stack xyz")),
       ).not.toContain("Database connection stack xyz");
+      expect(
+        friendlyAuthErrorMessage(new Error("Invalid login credentials")),
+      ).toContain("Email atau kata sandi belum cocok");
+      expect(
+        friendlyAuthErrorMessage(new Error("User already registered")),
+      ).toContain("sudah terdaftar");
+      expect(
+        friendlyAuthErrorMessage(new Error("Email not confirmed")),
+      ).toContain("belum dikonfirmasi");
+    });
+  });
+
+  describe("passwordSignInSchema & passwordSignUpSchema", () => {
+    it("validates password sign-in length", () => {
+      expect(
+        passwordSignInSchema.safeParse({
+          email: "pelari@cadenza.id",
+          password: "rahasia123",
+        }).success,
+      ).toBe(true);
+      expect(
+        passwordSignInSchema.safeParse({
+          email: "pelari@cadenza.id",
+          password: "123",
+        }).success,
+      ).toBe(false);
+    });
+
+    it("enforces matching passwords and privacy consent on sign-up", () => {
+      expect(
+        passwordSignUpSchema.safeParse({
+          email: "pelari@cadenza.id",
+          password: "passwordAman1",
+          confirmPassword: "passwordAman1",
+          acceptedPrivacy: true,
+        }).success,
+      ).toBe(true);
+
+      const mismatch = passwordSignUpSchema.safeParse({
+        email: "pelari@cadenza.id",
+        password: "passwordAman1",
+        confirmPassword: "passwordBeda2",
+        acceptedPrivacy: true,
+      });
+      expect(mismatch.success).toBe(false);
+    });
+
+    it("validates resetPasswordSchema and updatePasswordSchema", () => {
+      expect(
+        resetPasswordSchema.safeParse({ email: "pelari@cadenza.id" }).success,
+      ).toBe(true);
+      expect(
+        updatePasswordSchema.safeParse({
+          password: "baruPassword9",
+          confirmPassword: "baruPassword9",
+        }).success,
+      ).toBe(true);
+      expect(
+        updatePasswordSchema.safeParse({
+          password: "pendek",
+          confirmPassword: "pendek",
+        }).success,
+      ).toBe(false);
     });
   });
 });

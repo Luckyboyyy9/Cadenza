@@ -205,30 +205,54 @@ export function IntegrationsHub({
     }
   };
 
-  const handleIntervalsSync = async () => {
+  const handleIntervalsSync = async (mode: "recent" | "full" = "recent") => {
     if (isBusy) return;
     setIsBusy(true);
     try {
-      const res = await fetch("/api/integrations/intervals", {
+      const endpoint =
+        mode === "full"
+          ? "/api/integrations/intervals?mode=full"
+          : "/api/integrations/intervals";
+      const res = await fetch(endpoint, {
         method: "PUT",
       });
       const data = (await res.json()) as {
         totalFetchedFromIntervals?: number;
         importedCount?: number;
+        newlyImportedCount?: number;
         matchedCount?: number;
+        stravaRestrictedCount?: number;
+        syncDaysBack?: number;
         error?: string;
       };
       if (!res.ok) {
         toast.error(data.error ?? "Gagal sinkronisasi Intervals.icu.");
         return;
       }
-      if ((data.importedCount ?? 0) === 0) {
+
+      const newlyImported = data.newlyImportedCount ?? 0;
+      const stravaRestricted = data.stravaRestrictedCount ?? 0;
+      const syncDays = data.syncDaysBack ?? (mode === "full" ? 1095 : 30);
+
+      if (newlyImported > 0) {
+        const extra =
+          stravaRestricted > 0
+            ? ` (${stravaRestricted} lari asal Strava dikunci API Strava)`
+            : "";
+        toast.success(
+          `${newlyImported} aktivitas baru masuk dari Intervals.icu (${data.matchedCount ?? 0} cocok jadwal)${extra}.`,
+        );
+      } else if (stravaRestricted > 0) {
         toast.info(
-          "Belum ada aktivitas lari baru di Intervals.icu (3 tahun terakhir). Pastikan di intervals.icu > Connections > Garmin Anda sudah klik DOWNLOAD OLD DATA.",
+          `Tidak ada aktivitas Garmin baru di ${syncDays} hari terakhir. Ditemukan ${stravaRestricted} lari di Intervals.icu yang berasal dari Strava sehingga dikunci API Strava — sambungkan Garmin Connect langsung di Connections Intervals.icu atau unggah file .fit.`,
+        );
+      } else if ((data.importedCount ?? 0) === 0) {
+        toast.info(
+          `Belum ada aktivitas lari baru di Intervals.icu (${syncDays} hari terakhir). Pastikan Garmin Connect sudah sinkron dengan jam dan terhubung di intervals.icu > Connections.`,
         );
       } else {
         toast.success(
-          `Intervals.icu tersinkron: ${data.importedCount ?? 0} aktivitas (${data.matchedCount ?? 0} cocok).`,
+          `Data sudah paling baru (${data.importedCount ?? 0} lari di ${syncDays} hari terakhir sudah tersinkron). Jika lari baru selesai, sinkronkan dulu jam Garmin ke app Garmin Connect di HP.`,
         );
       }
       router.refresh();
@@ -318,7 +342,7 @@ export function IntegrationsHub({
               type="button"
               variant="secondary"
               disabled={isBusy}
-              onClick={handleIntervalsSync}
+              onClick={() => void handleIntervalsSync("recent")}
               className="gap-1.5"
             >
               {isBusy ? (
@@ -327,6 +351,16 @@ export function IntegrationsHub({
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />
               )}
               <span>{copy.intervals.syncNowBtn}</span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={isBusy}
+              onClick={() => void handleIntervalsSync("full")}
+              className="gap-1.5 border border-border"
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              <span>{copy.intervals.fullBackfillBtn}</span>
             </Button>
             <Button
               type="button"
@@ -438,6 +472,47 @@ export function IntegrationsHub({
             </p>
           </div>
         ) : null}
+
+        <details className="rounded-xl border border-border bg-surface-2 px-3 py-1.5 text-xs text-muted">
+          <summary className="flex min-h-[44px] cursor-pointer items-center font-semibold text-foreground select-none">
+            {copy.watchAutoSync.iphoneGuideSummary}
+          </summary>
+          <ol className="mt-1 mb-2 list-decimal space-y-1.5 pl-4 text-[11px] leading-relaxed">
+            <li>
+              <strong className="text-foreground">Untuk jam Garmin:</strong>{" "}
+              kamu tidak perlu token ini — cukup pakai kartu{" "}
+              <strong className="text-foreground">Intervals.icu</strong> di atas
+              yang otomatis mengambil data langsung dari Garmin Connect.
+            </li>
+            <li>
+              <strong className="text-foreground">
+                Untuk Apple Watch di iPhone (HealthFit):
+              </strong>{" "}
+              buka HealthFit &gt; Export / Auto-Upload &gt; tambah Custom Web
+              API dengan metode <code className="font-mono">POST</code> ke{" "}
+              <code className="font-mono">
+                https://cadenza-run.vercel.app/api/activities/ingest
+              </code>{" "}
+              dan header{" "}
+              <code className="font-mono">
+                Authorization: Bearer &lt;token&gt;
+              </code>
+              .
+            </li>
+            <li>
+              <strong className="text-foreground">
+                Via iPhone Shortcuts (file .FIT/.GPX):
+              </strong>{" "}
+              buat Shortcut menerima file dari menu Bagikan lalu jalankan{" "}
+              <em>Get Contents of URL</em> (POST Form dengan field{" "}
+              <code className="font-mono">file</code> dan header{" "}
+              <code className="font-mono">
+                Authorization: Bearer &lt;token&gt;
+              </code>
+              ).
+            </li>
+          </ol>
+        </details>
 
         <div className="flex flex-wrap gap-2">
           <Button

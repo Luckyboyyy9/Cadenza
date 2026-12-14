@@ -194,12 +194,29 @@ export async function fetchIntervalsRunHrSettings(options: {
   };
 }
 
-export async function fetchIntervalsActivities(options: {
+export interface IntervalsFetchStats {
+  activities: IntervalsActivity[];
+  rawCount: number;
+  stravaRestrictedCount: number;
+}
+
+function isStravaRestrictedStub(item: unknown): boolean {
+  if (!item || typeof item !== "object") return false;
+  const record = item as Record<string, unknown>;
+  const note =
+    typeof record._note === "string" ? record._note.toLowerCase() : "";
+  const source =
+    typeof record.source === "string" ? record.source.toUpperCase() : "";
+  const hasDistance = typeof record.distance === "number";
+  return (note.includes("strava") || source === "STRAVA") && !hasDistance;
+}
+
+export async function fetchIntervalsActivitiesDetailed(options: {
   apiKey: string;
   athleteId: string;
   oldestIso: string;
   newestIso: string;
-}): Promise<IntervalsActivity[]> {
+}): Promise<IntervalsFetchStats> {
   const id = sanitizeAthleteId(options.athleteId);
   const params = new URLSearchParams({
     oldest: options.oldestIso.slice(0, 10),
@@ -214,7 +231,7 @@ export async function fetchIntervalsActivities(options: {
         Authorization: buildBasicAuthHeader(options.apiKey),
         Accept: "application/json",
       },
-      signal: AbortSignal.timeout(12_000),
+      signal: AbortSignal.timeout(20_000),
       cache: "no-store",
     },
   );
@@ -230,15 +247,36 @@ export async function fetchIntervalsActivities(options: {
     throw new Error("Format daftar aktivitas Intervals.icu tidak valid.");
   }
 
-  // Parse item-by-item so one malformed/non-run note entry in multi-year history never aborts all runs
+  // Parse item-by-item so one Strava-restricted stub or non-run note never aborts all runs
   const validActivities: IntervalsActivity[] = [];
+  let stravaRestrictedCount = 0;
+
   for (const item of json) {
+    if (isStravaRestrictedStub(item)) {
+      stravaRestrictedCount += 1;
+      continue;
+    }
     const parsed = intervalsActivitySchema.safeParse(item);
     if (parsed.success) {
       validActivities.push(parsed.data);
     }
   }
-  return validActivities;
+
+  return {
+    activities: validActivities,
+    rawCount: json.length,
+    stravaRestrictedCount,
+  };
+}
+
+export async function fetchIntervalsActivities(options: {
+  apiKey: string;
+  athleteId: string;
+  oldestIso: string;
+  newestIso: string;
+}): Promise<IntervalsActivity[]> {
+  const result = await fetchIntervalsActivitiesDetailed(options);
+  return result.activities;
 }
 
 function formatPaceMmSs(secPerKm: number): string {

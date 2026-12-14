@@ -6,7 +6,7 @@ import {
   getServerTokenEncryptionKey,
 } from "@/lib/auth/token-crypto";
 import {
-  fetchIntervalsActivities,
+  fetchIntervalsActivitiesDetailed,
   fetchIntervalsActivityTelemetry,
   fetchIntervalsAthlete,
   fetchIntervalsRunHrSettings,
@@ -31,9 +31,17 @@ export interface IntervalsSyncSummary {
   importedCount: number;
   newlyImportedCount: number;
   matchedCount: number;
+  stravaRestrictedCount: number;
+  syncDaysBack: number;
   adapted: boolean;
   latestNewDistanceM: number | null;
   latestMatchedTitle: string | null;
+}
+
+function getTimezoneOffsetSuffix(timezone: string | null | undefined): string {
+  if (timezone === "Asia/Makassar") return "+08:00";
+  if (timezone === "Asia/Jayapura") return "+09:00";
+  return "+07:00";
 }
 
 function isoDaysAgo(days: number): string {
@@ -212,28 +220,52 @@ export async function syncIntervalsRecentActivities(options: {
   const newestIso = new Date(Date.now() + 86_400_000)
     .toISOString()
     .slice(0, 10);
-  const oldestIso = isoDaysAgo(options.daysBack ?? 28);
 
-  const [activities, wellnessSummary] = await Promise.all([
-    fetchIntervalsActivities({
-      apiKey,
-      athleteId,
-      oldestIso,
-      newestIso,
-    }),
-    fetchIntervalsWellness({
-      apiKey,
-      athleteId,
-      oldestIso: isoDaysAgo(21),
-      newestIso,
-    }).catch(() => null),
-    syncWatchHrZonesFromIntervals({
-      supabase: options.supabase,
-      userId: options.userId,
-      apiKey,
-      athleteId,
-    }),
-  ]);
+  let effectiveDaysBack = options.daysBack;
+  if (effectiveDaysBack === undefined) {
+    const cutoffIso = isoDaysAgo(185);
+    const { data: olderAct } = await options.supabase
+      .from("activities")
+      .select("id")
+      .eq("user_id", options.userId)
+      .eq("provider", "intervals_icu")
+      .lt("started_at", cutoffIso)
+      .limit(1)
+      .maybeSingle();
+    effectiveDaysBack = olderAct ? 30 : 1095;
+  }
+
+  const oldestIso = isoDaysAgo(effectiveDaysBack);
+
+  const [activityFetchResult, wellnessSummary, { data: profileRow }] =
+    await Promise.all([
+      fetchIntervalsActivitiesDetailed({
+        apiKey,
+        athleteId,
+        oldestIso,
+        newestIso,
+      }),
+      fetchIntervalsWellness({
+        apiKey,
+        athleteId,
+        oldestIso: isoDaysAgo(21),
+        newestIso,
+      }).catch(() => null),
+      options.supabase
+        .from("profiles")
+        .select("timezone")
+        .eq("user_id", options.userId)
+        .maybeSingle(),
+      syncWatchHrZonesFromIntervals({
+        supabase: options.supabase,
+        userId: options.userId,
+        apiKey,
+        athleteId,
+      }),
+    ]);
+
+  const { activities, stravaRestrictedCount } = activityFetchResult;
+  const tzOffsetSuffix = getTimezoneOffsetSuffix(profileRow?.timezone);
 
   const normalizedActivities: NormalizedActivityInput[] = [];
   for (const act of activities) {
@@ -262,7 +294,7 @@ export async function syncIntervalsRecentActivities(options: {
       externalId: `${athleteId}:${act.id}`,
       startedAtIso: hasTzOffset
         ? act.start_date_local
-        : `${act.start_date_local}+07:00`,
+        : `${act.start_date_local}${tzOffsetSuffix}`,
       distanceM,
       movingTimeS,
       avgHr,
@@ -393,6 +425,8 @@ export async function syncIntervalsRecentActivities(options: {
     importedCount,
     newlyImportedCount,
     matchedCount,
+    stravaRestrictedCount,
+    syncDaysBack: effectiveDaysBack,
     adapted,
     latestNewDistanceM,
     latestMatchedTitle,

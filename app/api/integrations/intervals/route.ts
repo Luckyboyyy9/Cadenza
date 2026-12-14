@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createClient, getAuthenticatedUser } from "@/lib/db/server";
 import {
@@ -43,18 +43,19 @@ export async function POST(request: Request) {
   }
 }
 
-export async function PUT() {
+export async function PUT(request: NextRequest) {
   const user = await getAuthenticatedUser();
   if (!user) {
     return NextResponse.json({ error: "Sesi tidak valid." }, { status: 401 });
   }
 
+  const mode = request.nextUrl.searchParams.get("mode");
   const supabase = await createClient();
   try {
     const summary = await syncIntervalsRecentActivities({
       supabase,
       userId: user.id,
-      daysBack: 1095,
+      ...(mode === "full" ? { daysBack: 1095 } : {}),
     });
     return NextResponse.json({ ok: true, ...summary });
   } catch (err) {

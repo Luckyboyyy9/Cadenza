@@ -2,6 +2,7 @@ import FitParser from "fit-file-parser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   fetchIntervalsActivities,
+  fetchIntervalsActivitiesDetailed,
   fetchIntervalsAthlete,
   formatSessionToIntervalsWorkoutText,
   isIntervalsRunType,
@@ -161,6 +162,39 @@ describe("Intervals.icu Client & Workout Formatter", () => {
     });
     expect(activities).toHaveLength(1);
     expect(activities[0]?.distance).toBe(8200);
+  });
+
+  it("counts Strava-restricted stubs separately without failing valid Garmin runs", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify([
+          {
+            id: "i900",
+            source: "STRAVA",
+            _note: "STRAVA activities are not available via the API",
+          },
+          {
+            id: "i901",
+            type: "Run",
+            start_date_local: "2026-12-13T06:00:00",
+            distance: 10000,
+            moving_time: 3600,
+          },
+        ]),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    const detailed = await fetchIntervalsActivitiesDetailed({
+      apiKey: "secret-key-123",
+      athleteId: "i9981",
+      oldestIso: "2026-12-01",
+      newestIso: "2026-12-14",
+    });
+    expect(detailed.rawCount).toBe(2);
+    expect(detailed.stravaRestrictedCount).toBe(1);
+    expect(detailed.activities).toHaveLength(1);
+    expect(detailed.activities[0]?.id).toBe("i901");
   });
 });
 

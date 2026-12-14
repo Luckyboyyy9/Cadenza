@@ -11,6 +11,7 @@ import {
 } from "@/lib/training/zones";
 import { getTodayIsoInTimezone } from "@/services/onboarding.service";
 import { fetchIntegrationOverview } from "@/services/activity-import.service";
+import { PasswordSetupCard } from "@/components/auth/password-setup-card";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { IntegrationsHub } from "@/components/integrations/integrations-hub";
 import { TimezoneSelectorCard } from "@/components/profile/timezone-selector-card";
@@ -28,6 +29,7 @@ export default async function ProfilePage(props: {
     strava?: string;
     imported?: string;
     matched?: string;
+    setupPassword?: string;
   }>;
 }) {
   const user = await getAuthenticatedUser();
@@ -98,6 +100,10 @@ export default async function ProfilePage(props: {
 
             <SignOutButton />
           </BentoCard>
+
+          <PasswordSetupCard
+            highlightSetup={searchParams.setupPassword === "1"}
+          />
 
           <TimezoneSelectorCard
             initialTimezone={profileRow?.timezone ?? "Asia/Jakarta"}

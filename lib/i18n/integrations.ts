@@ -18,7 +18,7 @@ export const INTEGRATIONS_UI_COPY = {
     badge: "AUTO-SYNC PRIBADI",
     title: "Kirim Otomatis dari Jam / HP",
     subtitle:
-      "Pakai token ini di iOS Shortcuts, HealthFit, Android Automate, atau skrip Garmin agar file .fit langsung masuk ke Cadenza tiap beres lari.",
+      "Jalur cepat untuk iPhone / Apple Watch (lewat aplikasi HealthFit atau iOS Shortcuts) maupun skrip jam agar file .fit/.gpx/.tcx otomatis masuk ke Cadenza tiap selesai lari.",
     activeStatus: "Token sinkronisasi aktif",
     inactiveStatus: "Belum ada token sinkronisasi",
     generateBtn: "Buat Token Sync",
@@ -27,6 +27,7 @@ export const INTEGRATIONS_UI_COPY = {
     tokenNotice:
       "Salin token ini sekarang. Demi keamanan, token polos hanya ditampilkan sekali.",
     endpointLabel: "Endpoint POST",
+    iphoneGuideSummary: "Cara pasang di iPhone (HealthFit & Shortcuts)",
   },
   intervals: {
     badge: "GARMIN / COROS GRATIS",
@@ -39,6 +40,7 @@ export const INTEGRATIONS_UI_COPY = {
     athleteIdLabel: "Athlete ID (opsional, default 0)",
     connectBtn: "Hubungkan Intervals.icu",
     syncNowBtn: "Sinkronkan Sekarang",
+    fullBackfillBtn: "Tarik Riwayat 3 Tahun",
     disconnectBtn: "Putuskan Intervals.icu",
     connectedStatus: (athleteId: string) => `Aktif (Atlet ${athleteId})`,
   },
