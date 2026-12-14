@@ -10,6 +10,7 @@ import {
   fetchIntervalsActivityTelemetry,
   fetchIntervalsAthlete,
   fetchIntervalsRunHrSettings,
+  fetchIntervalsWellness,
   formatSessionToIntervalsWorkoutText,
   isIntervalsRunType,
   pushIntervalsWorkoutEvent,
@@ -213,13 +214,19 @@ export async function syncIntervalsRecentActivities(options: {
     .slice(0, 10);
   const oldestIso = isoDaysAgo(options.daysBack ?? 28);
 
-  const [activities] = await Promise.all([
+  const [activities, wellnessSummary] = await Promise.all([
     fetchIntervalsActivities({
       apiKey,
       athleteId,
       oldestIso,
       newestIso,
     }),
+    fetchIntervalsWellness({
+      apiKey,
+      athleteId,
+      oldestIso: isoDaysAgo(21),
+      newestIso,
+    }).catch(() => null),
     syncWatchHrZonesFromIntervals({
       supabase: options.supabase,
       userId: options.userId,
@@ -313,6 +320,57 @@ export async function syncIntervalsRecentActivities(options: {
     apiKey,
     maxActivities: 12,
   }).catch(() => 0);
+
+  // Persist morning wellness metrics & historical longest run into latest fitness snapshot
+  const historicalMaxRunM = normalizedActivities.reduce(
+    (max, a) => Math.max(max, a.distanceM),
+    0,
+  );
+  if (wellnessSummary || historicalMaxRunM > 0) {
+    const { data: snap } = await options.supabase
+      .from("fitness_snapshots")
+      .select("id, previous_longest_run_m")
+      .eq("user_id", options.userId)
+      .order("captured_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const mergedPrevLongestM = Math.max(
+      snap?.previous_longest_run_m ?? 0,
+      historicalMaxRunM,
+    );
+
+    const patch: Database["public"]["Tables"]["fitness_snapshots"]["Update"] = {
+      ...(mergedPrevLongestM > 0
+        ? { previous_longest_run_m: mergedPrevLongestM }
+        : {}),
+      ...(wellnessSummary
+        ? {
+            resting_hr_latest: wellnessSummary.restingHrLatest,
+            resting_hr_baseline: wellnessSummary.restingHrBaseline,
+            hrv_rmssd: wellnessSummary.hrvRmssd,
+            hrv_baseline: wellnessSummary.hrvBaseline,
+            sleep_secs: wellnessSummary.sleepSecs,
+            wellness_date: wellnessSummary.wellnessDate,
+          }
+        : {}),
+    };
+
+    if (snap?.id && Object.keys(patch).length > 0) {
+      await options.supabase
+        .from("fitness_snapshots")
+        .update(patch)
+        .eq("id", snap.id)
+        .eq("user_id", options.userId);
+    } else if (!snap?.id && Object.keys(patch).length > 0) {
+      await options.supabase.from("fitness_snapshots").insert({
+        user_id: options.userId,
+        weekly_km_4w: 0,
+        longest_run_m: 0,
+        ...patch,
+      });
+    }
+  }
 
   await options.supabase
     .from("integrations")

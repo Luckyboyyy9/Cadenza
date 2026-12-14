@@ -44,7 +44,9 @@ export default async function OnboardingPage() {
       .maybeSingle(),
     supabase
       .from("fitness_snapshots")
-      .select("hr_max, hr_rest, hr_zones, hr_zones_source")
+      .select(
+        "hr_max, hr_rest, hr_zones, hr_zones_source, previous_longest_run_m",
+      )
       .eq("user_id", user.id)
       .order("captured_at", { ascending: false })
       .limit(1)
@@ -72,7 +74,9 @@ export default async function OnboardingPage() {
     await ensureIntervalsHrZonesSynced({ supabase, userId: user.id });
     const { data: refreshed } = await supabase
       .from("fitness_snapshots")
-      .select("hr_max, hr_rest, hr_zones, hr_zones_source")
+      .select(
+        "hr_max, hr_rest, hr_zones, hr_zones_source, previous_longest_run_m",
+      )
       .eq("user_id", user.id)
       .order("captured_at", { ascending: false })
       .limit(1)
@@ -141,6 +145,10 @@ export default async function OnboardingPage() {
       syncedRunCount: runs.length,
       weeklyKm4w,
       longestRunKm,
+      previousLongestRunM: Math.max(
+        longestRunM,
+        latestFitness?.previous_longest_run_m ?? 0,
+      ),
       hrMax: estimatedHrMax,
       hrRest: latestFitness?.hr_rest ?? undefined,
       customHrZones: parsedCustomHrZones,

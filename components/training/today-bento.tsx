@@ -11,7 +11,9 @@ import {
   Coffee,
   Flame,
   HeartHandshake,
+  HeartPulse,
   MessageSquareText,
+  Moon,
   ShieldAlert,
   Sparkles,
   Watch,
@@ -30,7 +32,11 @@ import type { TodayDashboardData } from "@/lib/training/dashboard";
 import { diffDaysIso } from "@/lib/training/date";
 import type { ZoneRecheckAdvice } from "@/lib/training/zones";
 import type { OptimalRunningWindow } from "@/services/weather.service";
-import type { HeartRateRange, HrZonesSource } from "@/types/training";
+import type {
+  HeartRateRange,
+  HrZonesSource,
+  MorningWellnessSnapshot,
+} from "@/types/training";
 import { BentoCard } from "@/components/ui/bento-card";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
@@ -45,6 +51,7 @@ interface TodayBentoProps {
   dashboard: TodayDashboardData;
   todayHrTarget?: HeartRateRange | null;
   hrZonesSource?: HrZonesSource;
+  morningWellness?: MorningWellnessSnapshot | null;
   raceDate?: string | null;
   todayIso?: string;
   optimalRunWindow?: OptimalRunningWindow | null;
@@ -58,6 +65,7 @@ export function TodayBento({
   dashboard,
   todayHrTarget = null,
   hrZonesSource,
+  morningWellness = null,
   raceDate = null,
   todayIso,
   optimalRunWindow = null,
@@ -368,6 +376,48 @@ export function TodayBento({
           {dashboard.coachMessages.join(" ")}
         </p>
       </BentoCard>
+
+      {/* Morning recovery wellness (Intervals.icu RHR, HRV, sleep) */}
+      {morningWellness ? (
+        <div className="flex flex-col gap-2 rounded-2xl border border-border bg-surface px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-2.5">
+            <HeartPulse
+              className="mt-0.5 h-4 w-4 shrink-0 text-primary"
+              aria-hidden="true"
+            />
+            <div>
+              <p className="font-semibold text-foreground">
+                Pemulihan Pagi (Intervals.icu · {morningWellness.wellnessDate})
+              </p>
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-muted tabular-nums">
+                {morningWellness.restingHrLatest !== null ? (
+                  <span>
+                    Detak Jantung Istirahat: {morningWellness.restingHrLatest}{" "}
+                    denyut/menit
+                    {morningWellness.restingHrBaseline !== null
+                      ? ` (rata-rata ${morningWellness.restingHrBaseline})`
+                      : ""}
+                  </span>
+                ) : null}
+                {morningWellness.hrvRmssd !== null ? (
+                  <span>
+                    Variabilitas Detak Jantung:{" "}
+                    {Math.round(morningWellness.hrvRmssd)} ms
+                  </span>
+                ) : null}
+                {morningWellness.sleepSecs !== null &&
+                morningWellness.sleepSecs > 0 ? (
+                  <span className="inline-flex items-center gap-1">
+                    <Moon className="h-3 w-3" aria-hidden="true" />
+                    Durasi Tidur:{" "}
+                    {(morningWellness.sleepSecs / 3600).toFixed(1)} jam
+                  </span>
+                ) : null}
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {/* FR-38: Best tropical running weather window (Open-Meteo city forecast) */}
       {optimalRunWindow ? (

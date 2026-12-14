@@ -37,6 +37,7 @@ export interface OnboardingWatchDefaults {
   syncedRunCount: number;
   weeklyKm4w?: number;
   longestRunKm?: number;
+  previousLongestRunM?: number;
   hrMax?: number;
   hrRest?: number;
   customHrZones?: CustomHeartRateZones;
@@ -99,6 +100,7 @@ export function OnboardingWizard({
     fitnessPreset: initialPreset,
     weeklyKm4w: initialWeeklyKm,
     longestRunKm: initialLongestKm,
+    previousLongestRunM: watchDefaults?.previousLongestRunM,
     hasRecentRace: false,
     recentRacePreset: "5k",
     recentRaceTimeS: undefined,

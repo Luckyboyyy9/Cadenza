@@ -16,6 +16,7 @@ export interface DbPlanWeekRow {
   weekIndex: number;
   phase: TrainingPhase;
   targetKm: number;
+  targetElevationM?: number | null;
   isCutback: boolean;
 }
 

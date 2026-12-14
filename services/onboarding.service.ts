@@ -231,6 +231,8 @@ export async function persistOnboardingPlan({
       hr_rest: input.fitness.hrRest ?? plan.zones.hrRest ?? null,
       hr_zones: toRecordJson(persistedHrZones),
       hr_zones_source: input.fitness.hrZonesSource ?? "estimated",
+      running_experience_months: input.fitness.runningExperienceMonths ?? null,
+      previous_longest_run_m: input.fitness.previousLongestRunM ?? null,
     });
 
   if (fitnessError) {
@@ -284,6 +286,7 @@ export async function persistOnboardingPlan({
       week_index: week.weekIndex,
       phase: week.phase,
       target_km: week.targetKm,
+      target_elevation_m: week.targetElevationM ?? null,
       is_cutback: week.isCutback,
     }));
 

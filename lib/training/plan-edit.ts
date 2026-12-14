@@ -216,6 +216,7 @@ export interface DbWeekForDiff {
   weekIndex: number;
   phase: string;
   targetKm: number;
+  targetElevationM?: number | null;
   isCutback: boolean;
 }
 
@@ -234,6 +235,7 @@ export interface PlanResyncDiff {
     weekIndex: number;
     phase: TrainingPhase;
     targetKm: number;
+    targetElevationM: number | null;
     isCutback: boolean;
   }>;
   weeksToInsert: PlannedWeek[];
@@ -303,6 +305,7 @@ export function computePlanResyncDiff(params: {
           weekIndex: genWeek.weekIndex,
           phase: genWeek.phase,
           targetKm: genWeek.targetKm,
+          targetElevationM: genWeek.targetElevationM ?? null,
           isCutback: genWeek.isCutback,
         });
       }

@@ -249,6 +249,48 @@ export function StepFitness({
           valueText={`${Math.min(data.longestRunKm, Math.min(42, Math.max(5, data.weeklyKm4w)))} kilometer`}
           onChange={(val) => onChange({ longestRunKm: val })}
         />
+
+        <div className="space-y-2 border-t border-border pt-3">
+          <p className="text-xs font-semibold text-foreground">
+            Pengalaman lari rutin (opsional)
+          </p>
+          <p className="text-[11px] leading-relaxed text-muted">
+            Membantu membedakan pemula total dari pelari berpengalaman yang baru
+            kembali berlatih dari volume rendah.
+          </p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {[
+              { months: 3, label: "Baru mulai (< 6 bln)" },
+              { months: 18, label: "Rutin 6–24 bulan" },
+              { months: 36, label: "Berpengalaman (> 2 thn)" },
+            ].map((opt) => {
+              const current = data.runningExperienceMonths ?? 3;
+              const selected =
+                opt.months === 3
+                  ? current < 12
+                  : opt.months === 18
+                    ? current >= 12 && current < 30
+                    : current >= 30;
+              return (
+                <button
+                  key={opt.months}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() =>
+                    onChange({ runningExperienceMonths: opt.months })
+                  }
+                  className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-colors ${
+                    selected
+                      ? "border-primary bg-primary text-on-primary"
+                      : "border-border bg-surface-2 text-foreground hover:bg-surface-3"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
       {/* Heart Rate vs Pace Training Guidance + Personal Smartwatch HR Zones */}

@@ -4,6 +4,7 @@ import type {
   AdaptationResult,
   AdaptationSnapshot,
   GeneratedPlan,
+  MorningWellnessSnapshot,
   PlanInput,
   PlannedSession,
 } from "@/types/training";
@@ -109,6 +110,98 @@ export interface AdaptPlanOptions {
   missedSessionIds?: string[];
   /** Explicit days since last completed activity (pure, no Date.now()) */
   daysSinceLastActivity?: number;
+  /** Optional morning recovery wellness metrics (Intervals.icu RHR, HRV, sleep) */
+  morningWellness?: MorningWellnessSnapshot | null;
+}
+
+function buildUpdatedZonesFromVdot(
+  prevZones: GeneratedPlan["zones"],
+  newVdot: number,
+): GeneratedPlan["zones"] {
+  const recalibrated = deriveTrainingZonesFromVdot(newVdot, "vdot");
+  for (const key of [
+    "easy",
+    "marathon",
+    "threshold",
+    "interval",
+    "repetition",
+  ] as const) {
+    if (prevZones.zones[key].targetHr) {
+      recalibrated.zones[key].targetHr = prevZones.zones[key].targetHr;
+    }
+  }
+  return {
+    ...recalibrated,
+    trainingMode: prevZones.trainingMode,
+    hrZonesSource: prevZones.hrZonesSource,
+    hrMax: prevZones.hrMax,
+    hrRest: prevZones.hrRest,
+  };
+}
+
+function applyZonesToFutureSessions(
+  plan: GeneratedPlan,
+  focusWeekIdx: number,
+): void {
+  for (const w of plan.weeks) {
+    if (w.weekIndex < focusWeekIdx) continue;
+    for (const s of w.sessions) {
+      if (s.status !== "scheduled") continue;
+      if (s.type === "easy" || s.type === "long_run") {
+        s.targetPaceLowS = plan.zones.zones.easy.fastSecPerKm;
+        s.targetPaceHighS = plan.zones.zones.easy.slowSecPerKm;
+      } else if (s.type === "tempo") {
+        s.targetPaceLowS = plan.zones.zones.threshold.fastSecPerKm;
+        s.targetPaceHighS = plan.zones.zones.threshold.slowSecPerKm;
+      } else if (s.type === "interval") {
+        s.targetPaceLowS = plan.zones.zones.interval.fastSecPerKm;
+        s.targetPaceHighS = plan.zones.zones.interval.slowSecPerKm;
+      }
+    }
+  }
+}
+
+function detectMorningWellnessFatigue(
+  wellness: MorningWellnessSnapshot | null | undefined,
+): string | null {
+  if (!wellness) return null;
+  const triggers: string[] = [];
+
+  if (
+    typeof wellness.sleepSecs === "number" &&
+    wellness.sleepSecs > 0 &&
+    wellness.sleepSecs < 19_800
+  ) {
+    const hours = Math.round((wellness.sleepSecs / 3600) * 10) / 10;
+    triggers.push(`Durasi Tidur ${hours} jam (< 5,5 jam)`);
+  }
+  if (
+    typeof wellness.restingHrLatest === "number" &&
+    typeof wellness.restingHrBaseline === "number" &&
+    wellness.restingHrLatest - wellness.restingHrBaseline >= 6
+  ) {
+    const delta = Math.round(
+      wellness.restingHrLatest - wellness.restingHrBaseline,
+    );
+    triggers.push(
+      `Detak Jantung Istirahat naik +${delta} denyut/menit di atas rata-rata`,
+    );
+  }
+  if (
+    typeof wellness.hrvRmssd === "number" &&
+    typeof wellness.hrvBaseline === "number" &&
+    wellness.hrvBaseline > 0 &&
+    (wellness.hrvRmssd - wellness.hrvBaseline) / wellness.hrvBaseline <= -0.15
+  ) {
+    const dropPct = Math.round(
+      ((wellness.hrvBaseline - wellness.hrvRmssd) / wellness.hrvBaseline) * 100,
+    );
+    triggers.push(
+      `Variabilitas Detak Jantung turun ${dropPct}% di bawah rata-rata`,
+    );
+  }
+
+  return triggers.length > 0 ? triggers.join("; ") : null;
 }
 
 /**
@@ -124,6 +217,7 @@ export function adaptPlan(options: AdaptPlanOptions): AdaptationResult {
     logs,
     missedSessionIds = [],
     daysSinceLastActivity = 0,
+    morningWellness = null,
   } = options;
 
   const updatedPlan = clonePlan(plan);
@@ -253,42 +347,8 @@ export function adaptPlan(options: AdaptPlanOptions): AdaptationResult {
       raceLog.actualDistanceM,
       raceLog.actualDurationS,
     );
-    const prevZones = updatedPlan.zones;
-    const recalibrated = deriveTrainingZonesFromVdot(newVdot, "vdot");
-    for (const key of [
-      "easy",
-      "marathon",
-      "threshold",
-      "interval",
-      "repetition",
-    ] as const) {
-      if (prevZones.zones[key].targetHr) {
-        recalibrated.zones[key].targetHr = prevZones.zones[key].targetHr;
-      }
-    }
-    updatedPlan.zones = {
-      ...recalibrated,
-      trainingMode: prevZones.trainingMode,
-      hrZonesSource: prevZones.hrZonesSource,
-      hrMax: prevZones.hrMax,
-      hrRest: prevZones.hrRest,
-    };
-    for (const w of updatedPlan.weeks) {
-      if (w.weekIndex < focusWeekIdx) continue;
-      for (const s of w.sessions) {
-        if (s.status !== "scheduled") continue;
-        if (s.type === "easy" || s.type === "long_run") {
-          s.targetPaceLowS = updatedPlan.zones.zones.easy.fastSecPerKm;
-          s.targetPaceHighS = updatedPlan.zones.zones.easy.slowSecPerKm;
-        } else if (s.type === "tempo") {
-          s.targetPaceLowS = updatedPlan.zones.zones.threshold.fastSecPerKm;
-          s.targetPaceHighS = updatedPlan.zones.zones.threshold.slowSecPerKm;
-        } else if (s.type === "interval") {
-          s.targetPaceLowS = updatedPlan.zones.zones.interval.fastSecPerKm;
-          s.targetPaceHighS = updatedPlan.zones.zones.interval.slowSecPerKm;
-        }
-      }
-    }
+    updatedPlan.zones = buildUpdatedZonesFromVdot(updatedPlan.zones, newVdot);
+    applyZonesToFutureSessions(updatedPlan, focusWeekIdx);
     actions.push("recalibrate_zones");
     reasons.push(
       `Zona pace dikalibrasi ulang ke Skor Kebugaran Lari ${newVdot} berdasarkan hasil lomba/tes terbaru.`,
@@ -341,19 +401,21 @@ export function adaptPlan(options: AdaptPlanOptions): AdaptationResult {
     );
   }
 
-  // 6. Consecutive high RPE (2+ sessions >= expected + 2) or high aerobic decoupling (> 8%)
+  // 6. Consecutive high RPE (2+ sessions >= expected + 2), aerobic decoupling (> 8%), or morning wellness fatigue
   const highRpeLogs = logs.filter((l) => {
     if (typeof l.rpe !== "number") return false;
     const matched = currentWeek.sessions.find((s) => s.id === l.sessionId);
     const expectedRpe = matched?.targetRpe ?? 4;
     return l.rpe >= expectedRpe + 2;
   });
+  const wellnessFatigueReason = detectMorningWellnessFatigue(morningWellness);
 
   if (
     !hasPain &&
     daysSinceLastActivity < 14 &&
     (highRpeLogs.length >= 2 ||
-      (maxDecouplingPct !== null && maxDecouplingPct > 8))
+      (maxDecouplingPct !== null && maxDecouplingPct > 8) ||
+      wellnessFatigueReason !== null)
   ) {
     const nextHard = nextWeek.sessions.find(
       (s) => s.isHard && s.type !== "race" && s.status === "scheduled",
@@ -363,13 +425,15 @@ export function adaptPlan(options: AdaptPlanOptions): AdaptationResult {
     }
     actions.push("downgrade_hard_to_easy");
     reasons.push(
-      highRpeLogs.length >= 2
-        ? "Skala Usaha aktual lebih tinggi dari target pada 2+ sesi berturut-turut: 1 sesi keras diubah menjadi Lari Santai. Evaluasi tidur, hidrasi, dan stres."
-        : `Kenaikan detak jantung di paruh akhir lari mencapai ${maxDecouplingPct}% (> 8%): 1 sesi keras diubah menjadi Lari Santai untuk menjaga fondasi aerobik.`,
+      wellnessFatigueReason
+        ? `Sinyal pemulihan pagi (${wellnessFatigueReason}): 1 sesi keras diubah menjadi Lari Santai agar tubuh pulih aman.`
+        : highRpeLogs.length >= 2
+          ? "Skala Usaha aktual lebih tinggi dari target pada 2+ sesi berturut-turut: 1 sesi keras diubah menjadi Lari Santai. Evaluasi tidur, hidrasi, dan stres."
+          : `Kenaikan detak jantung di paruh akhir lari mencapai ${maxDecouplingPct}% (> 8%): 1 sesi keras diubah menjadi Lari Santai untuk menjaga fondasi aerobik.`,
     );
   }
 
-  // 7. Weekly adherence adaptation (<70% reduce, 70-89% hold, >=90% maintain)
+  // 7. Weekly adherence adaptation (<70% reduce, 70-89% hold, >=90% maintain or safe aerobic progression)
   if (!hasPain && daysSinceLastActivity < 14) {
     if (adherencePct < 70) {
       scaleWeekVolume(updatedPlan, focusWeekIdx, 0.85);
@@ -384,6 +448,49 @@ export function adaptPlan(options: AdaptPlanOptions): AdaptationResult {
       reasons.push(
         `Kepatuhan minggu ${targetWeekIdx} sebesar ${adherencePct}% (70–90%): volume minggu berikutnya ditahan setara minggu ini tanpa mengejar sesi terlewat.`,
       );
+    } else if (
+      !isTrailPlan &&
+      !raceLog &&
+      adherencePct >= 90 &&
+      highRpeLogs.length === 0 &&
+      wellnessFatigueReason === null &&
+      (maxDecouplingPct === null || maxDecouplingPct <= 5) &&
+      !actions.includes("downgrade_hard_to_easy")
+    ) {
+      const easyFastTarget = updatedPlan.zones.zones.easy.fastSecPerKm;
+      const easyHrCeiling = updatedPlan.zones.zones.easy.targetHr?.maxBpm;
+      const strongCalmLogs = logs.filter((l) => {
+        if (l.actualDistanceM < 4_000 || l.actualDurationS <= 0) return false;
+        if (l.rpe !== undefined && l.rpe > 4) return false;
+        if (
+          easyHrCeiling &&
+          typeof l.avgHr === "number" &&
+          l.avgHr > easyHrCeiling + 2
+        ) {
+          return false;
+        }
+        const paceSec = l.actualDurationS / (l.actualDistanceM / 1000);
+        return paceSec <= easyFastTarget * 0.95;
+      });
+
+      if (strongCalmLogs.length >= 2) {
+        const currentVdot = updatedPlan.zones.vdot ?? 36;
+        const bumpedVdot = Math.round((currentVdot + 1.2) * 10) / 10;
+        updatedPlan.zones = buildUpdatedZonesFromVdot(
+          updatedPlan.zones,
+          bumpedVdot,
+        );
+        applyZonesToFutureSessions(updatedPlan, focusWeekIdx);
+        actions.push("recalibrate_zones");
+        reasons.push(
+          `Efisiensi aerobik membaik stabil (lari santai lebih cepat ≥ 5% dengan Skala Usaha & detak jantung tetap tenang): target pace latihan dinaikkan bertahap ke Skor Kebugaran Lari ${bumpedVdot}.`,
+        );
+      } else if (actions.length === 0) {
+        actions.push("maintain_plan");
+        reasons.push(
+          `Kepatuhan ${adherencePct}% dengan respons beban baik: lanjut sesuai rencana.`,
+        );
+      }
     } else if (actions.length === 0) {
       actions.push("maintain_plan");
       reasons.push(

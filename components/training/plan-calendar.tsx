@@ -654,6 +654,10 @@ export function PlanCalendar({
                       weekCompletedKm,
                       activeWeek.targetKm,
                     )}
+                    {activeWeek.targetElevationM &&
+                    activeWeek.targetElevationM > 0
+                      ? ` · +${activeWeek.targetElevationM.toLocaleString("id-ID")} m Total Tanjakan`
+                      : ""}
                   </span>
                 </div>
                 <div

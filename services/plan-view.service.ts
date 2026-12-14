@@ -26,6 +26,7 @@ import { secondaryRaceSchema } from "@/lib/training/onboarding-schema";
 import type {
   CustomHeartRateZones,
   HrZonesSource,
+  MorningWellnessSnapshot,
   PlanInput,
   RaceSurface,
   RiskTolerance,
@@ -122,6 +123,7 @@ export interface ActivePlanBundle {
     hrZonesSource: HrZonesSource;
     capturedAt?: string | null;
   };
+  morningWellness?: MorningWellnessSnapshot | null;
 }
 
 export async function fetchActivePlanBundle(
@@ -168,7 +170,9 @@ export async function fetchActivePlanBundle(
       .maybeSingle(),
     supabase
       .from("plan_weeks")
-      .select("id, week_index, phase, target_km, is_cutback")
+      .select(
+        "id, week_index, phase, target_km, target_elevation_m, is_cutback",
+      )
       .eq("plan_id", planRow.id)
       .eq("user_id", userId)
       .order("week_index", { ascending: true }),
@@ -182,7 +186,9 @@ export async function fetchActivePlanBundle(
       .limit(120),
     supabase
       .from("fitness_snapshots")
-      .select("hr_max, hr_rest, hr_zones, hr_zones_source, captured_at")
+      .select(
+        "hr_max, hr_rest, hr_zones, hr_zones_source, captured_at, resting_hr_latest, resting_hr_baseline, hrv_rmssd, hrv_baseline, sleep_secs, wellness_date",
+      )
       .eq("user_id", userId)
       .order("captured_at", { ascending: false })
       .limit(1)
@@ -194,6 +200,7 @@ export async function fetchActivePlanBundle(
     weekIndex: w.week_index,
     phase: w.phase as TrainingPhase,
     targetKm: Number(w.target_km),
+    targetElevationM: w.target_elevation_m ?? null,
     isCutback: w.is_cutback,
   }));
 
@@ -273,6 +280,20 @@ export async function fetchActivePlanBundle(
           capturedAt: fitnessRow.captured_at ?? null,
         }
       : undefined,
+    morningWellness: fitnessRow?.wellness_date
+      ? {
+          wellnessDate: fitnessRow.wellness_date,
+          restingHrLatest: fitnessRow.resting_hr_latest,
+          restingHrBaseline: fitnessRow.resting_hr_baseline,
+          hrvRmssd:
+            fitnessRow.hrv_rmssd !== null ? Number(fitnessRow.hrv_rmssd) : null,
+          hrvBaseline:
+            fitnessRow.hrv_baseline !== null
+              ? Number(fitnessRow.hrv_baseline)
+              : null,
+          sleepSecs: fitnessRow.sleep_secs,
+        }
+      : null,
   };
 }
 
@@ -500,7 +521,7 @@ export async function fetchPlanValidationContext(
       supabase
         .from("fitness_snapshots")
         .select(
-          "weekly_km_4w, longest_run_m, recent_race_distance_m, recent_race_time_s, vdot, hr_max, hr_rest, hr_zones, hr_zones_source",
+          "weekly_km_4w, longest_run_m, recent_race_distance_m, recent_race_time_s, vdot, hr_max, hr_rest, hr_zones, hr_zones_source, running_experience_months, previous_longest_run_m",
         )
         .eq("user_id", userId)
         .order("captured_at", { ascending: false })
@@ -546,6 +567,8 @@ export async function fetchPlanValidationContext(
   const fitnessInput: PlanInput["fitness"] = {
     weeklyKm4w: Number(fitness?.weekly_km_4w ?? 15),
     longestRunM: fitness?.longest_run_m ?? 5_000,
+    runningExperienceMonths: fitness?.running_experience_months ?? undefined,
+    previousLongestRunM: fitness?.previous_longest_run_m ?? undefined,
     recentRace:
       fitness?.recent_race_distance_m && fitness?.recent_race_time_s
         ? {

@@ -29,11 +29,11 @@ type PlanInput = {
 
 ## 2. Klasifikasi level
 
-| Level    | Ciri                                   | Pendekatan                                                                       |
-| -------- | -------------------------------------- | -------------------------------------------------------------------------------- |
-| Pemula   | < 15 km/minggu atau belum pernah lomba | Run/walk → lari kontinu, 3 hari lari, tanpa interval berat di 4–6 minggu pertama |
-| Menengah | 15–40 km/minggu                        | 3–5 hari lari, 1 sesi kualitas awalnya, lalu 2                                   |
-| Lanjut   | > 40 km/minggu                         | 4–6 hari lari, 2 sesi kualitas + long run                                        |
+| Level    | Ciri                                                                                    | Pendekatan                                                                       |
+| -------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Pemula   | < 15 km/minggu tanpa pengalaman rutin (< 12 bln) & tanpa riwayat lari jauh ≥ 15 km      | Run/walk → lari kontinu, 3 hari lari, tanpa interval berat di 4–6 minggu pertama |
+| Menengah | 15–40 km/minggu, atau pelari berpengalaman (≥ 12 bln / riwayat ≥ 15 km) yang mulai lagi | 3–5 hari lari, volume awal tetap konservatif mengikuti `weeklyKm4w` saat ini     |
+| Lanjut   | > 40 km/minggu                                                                          | 4–6 hari lari, 2 sesi kualitas + long run                                        |
 
 Level menentukan volume awal, volume puncak, dan jenis sesi yang boleh dipakai.
 
@@ -115,9 +115,10 @@ Pelari yang sudah teraklimatisasi panas (2–3 minggu) memakai batas bawah tabel
 ## 7. Template sesi (contoh)
 
 - **Easy run:** 10 mnt jalan/jog → easy 30–60 mnt → 4–6 strides opsional.
-- **Tempo:** 15 mnt warm-up · 2×10 mnt @ tempo (jeda 2 mnt jog) atau 20–30 mnt kontinu · 10 mnt cool-down.
-- **Interval:** 15 mnt warm-up · 6×3 mnt @ interval (jeda 2 mnt jog) · 10 mnt cool-down.
-- **Long run:** easy; opsional akhir progresif atau blok marathon-pace untuk level menengah/lanjut.
+- **Tempo & Cruise Intervals:** 15 mnt warm-up · 2–3×(800m–1.8km @ tempo dengan jeda 90 dtk — optimal saat panas lembap) atau tempo kontinu · 10 mnt cool-down.
+- **Interval & Fartlek:** 15 mnt warm-up · 500m _fartlek_ ritmis (jeda 90 dtk) di Build awal atau 400m/800m/1000m/1600m `@ interval` spesifik jarak lomba (jeda 2 mnt) di Build/Peak · 10 mnt cool-down.
+- **Long run & Long Run Progresif:** santai (`easy`); untuk pelari menengah/lanjut di fase Build/Peak (`≥ 10 km`), paruh akhir 20–25% masuk ke blok stabil / pace lomba (`marathon` zone, tetap `isHard: false`).
+- **Back-to-Back Trail Long Run (Ultra ≥ 45 km):** Lari trail santai menengah (`isHard: false`, ≤ 72% Long Run) sehari sebelum Long Run Utama pada fase Build/Peak, sekaligus memperiodisasi target **Total Tanjakan Mingguan (`targetElevationM`)** dari Base hingga Taper.
 - **Run/walk (pemula):** mis. minggu 1: 8×(1 mnt lari / 2 mnt jalan), naik bertahap hingga lari kontinu 20–30 mnt.
 - **Hill/strides:** 6–8×20–30 dtk tanjakan, jalan turun pemulihan.
 - **Strength & Plyometrics (30–40 mnt, 1–2×/minggu):** Terbukti meningkatkan _running economy_ 2–8% (Blagrove 2018; Llanos-Lagos 2024). Kombinasikan beban terkontrol/berat (squat/goblet, split squat, single-leg RDL, step-up, hip thrust, calf raise — efektif untuk kecepatan tinggi) dengan pliometrik ringan sesuai level (pogo hops, skipping, single-leg hops — efektif untuk efisiensi langkah pada kecepatan rendah–sedang) + core (plank/dead bug/side plank). 2–3 set × 6–12 reps, progres bertahap.
@@ -146,15 +147,17 @@ Validator mengembalikan daftar pelanggaran; generator memperbaiki otomatis (turu
 
 Evaluasi mingguan (dan setelah tiap sesi) memakai: kepatuhan (% jarak/durasi terlaksana), **sRPE** (`durasi menit × RPE`), **TRIMP** (jika data HR jam tangan tersedia), **Aerobic Decoupling / Cardiac Drift (`Pa:Hr`)** pada lari steady ≥ 45 mnt (`< 5%` = fondasi baik; `> 8–10%` = sinyal kelelahan/dehidrasi/kurang base), deteksi lonjakan sesi tunggal (> 10% vs 30 hari terakhir), tren pace di zona easy, dan kesan pengguna (feeling).
 
-| Kondisi                                              | Tindakan                                                                       |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Kepatuhan ≥ 90% & RPE sesuai/lebih rendah            | Lanjut sesuai rencana (atau naik minor bila konservatif tidak dipilih)         |
-| Kepatuhan 70–90%                                     | Pertahankan volume minggu berikutnya; jangan "mengejar" sesi terlewat          |
-| Kepatuhan < 70% atau 1 minggu tidak ada aktivitas    | Turunkan 10–20% dan ulangi minggu; jika ≥ 2 minggu absen: mulai ulang bertahap |
-| RPE lebih tinggi dari harapan 2+ sesi berturut-turut | Ganti 1 sesi keras jadi easy, tinjau tidur/stres, sarankan istirahat           |
-| Pengguna melaporkan nyeri (bukan pegal biasa)        | Hentikan sesi keras, sarankan istirahat dan konsultasi ke tenaga kesehatan     |
-| Sesi terlewat                                        | Jangan digandakan ke hari lain; sesi long run boleh digeser ≤ 2 hari bila aman |
-| Hasil lomba/tes baru                                 | Hitung ulang zona pace                                                         |
+| Kondisi                                                                    | Tindakan                                                                       |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Kepatuhan ≥ 90% & efisiensi Easy naik ≥ 5% (RPE ≤ 4, Z2 stabil)            | Naikkan target pace bertahap (`+1,2` Skor Kebugaran Lari, jaga HR zona kustom) |
+| Kepatuhan ≥ 90% & RPE sesuai/lebih rendah                                  | Lanjut sesuai rencana (atau naik minor bila konservatif tidak dipilih)         |
+| Kepatuhan 70–90%                                                           | Pertahankan volume minggu berikutnya; jangan "mengejar" sesi terlewat          |
+| Kepatuhan < 70% atau 1 minggu tidak ada aktivitas                          | Turunkan 10–20% dan ulangi minggu; jika ≥ 2 minggu absen: mulai ulang bertahap |
+| Sinyal pemulihan pagi menurun (Tidur < 5,5 jam / RHR +6 / HRV turun ≥ 15%) | Ganti 1 sesi keras berikutnya menjadi Lari Santai secara aman                  |
+| RPE lebih tinggi dari harapan 2+ sesi berturut-turut                       | Ganti 1 sesi keras jadi easy, tinjau tidur/stres, sarankan istirahat           |
+| Pengguna melaporkan nyeri (bukan pegal biasa)                              | Hentikan sesi keras, sarankan istirahat dan konsultasi ke tenaga kesehatan     |
+| Sesi terlewat                                                              | Jangan digandakan ke hari lain; sesi long run boleh digeser ≤ 2 hari bila aman |
+| Hasil lomba/tes baru                                                       | Hitung ulang zona pace                                                         |
 
 Setiap adaptasi disimpan di `adaptations` dengan alasan dan dapat diurungkan.
 

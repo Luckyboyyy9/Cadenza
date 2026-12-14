@@ -107,6 +107,7 @@ function toGeneratedPlan(
       startDate: weekSessions[0]?.date ?? bundle.plan.startDate,
       phase: week.phase,
       targetKm: week.targetKm,
+      targetElevationM: week.targetElevationM ?? null,
       isCutback: week.isCutback,
       sessions: weekSessions,
     };
@@ -296,6 +297,7 @@ export async function evaluateAndApplyAdaptation(options: {
     logs,
     missedSessionIds,
     daysSinceLastActivity,
+    morningWellness: bundle.morningWellness,
   });
 
   if (!result.changed || !result.validation.valid) {

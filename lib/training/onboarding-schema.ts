@@ -113,6 +113,8 @@ export const onboardingFitnessSchema = z
       .enum(["smartwatch_intervals", "custom", "estimated"])
       .optional(),
     easyPaceSecPerKm: z.number().int().min(210).max(900).optional(),
+    runningExperienceMonths: z.number().int().min(0).max(600).optional(),
+    previousLongestRunM: z.number().int().min(0).max(200_000).optional(),
   })
   .superRefine((data, ctx) => {
     if (data.hasRecentRace && typeof data.recentRaceTimeS !== "number") {
@@ -366,6 +368,8 @@ export function toPlanInput(
       hrZonesSource: payload.hrZonesSource,
       easyPaceSecPerKm: payload.easyPaceSecPerKm,
       guidanceMode: payload.trainingGuidanceMode ?? "heart_rate",
+      runningExperienceMonths: payload.runningExperienceMonths,
+      previousLongestRunM: payload.previousLongestRunM,
     },
     availability: {
       daysAvailable: [...payload.daysAvailable].sort((a, b) => a - b),

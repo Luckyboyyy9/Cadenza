@@ -115,11 +115,21 @@ export interface PlannedSession {
   movedFrom: string | null;
 }
 
+export interface MorningWellnessSnapshot {
+  wellnessDate: string; // YYYY-MM-DD
+  restingHrLatest: number | null;
+  restingHrBaseline: number | null;
+  hrvRmssd: number | null;
+  hrvBaseline: number | null;
+  sleepSecs: number | null;
+}
+
 export interface PlannedWeek {
   weekIndex: number;
   startDate: string; // YYYY-MM-DD
   phase: TrainingPhase;
   targetKm: number;
+  targetElevationM?: number | null;
   isCutback: boolean;
   sessions: PlannedSession[];
 }
@@ -163,6 +173,8 @@ export interface PlanInput {
     hrZonesSource?: HrZonesSource;
     easyPaceSecPerKm?: number;
     guidanceMode?: TrainingGuidanceMode;
+    runningExperienceMonths?: number;
+    previousLongestRunM?: number;
   };
   availability: {
     /** 0 = Sunday .. 6 = Saturday */

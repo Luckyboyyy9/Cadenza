@@ -31,6 +31,12 @@ export function classifyRunnerLevel(
 ): RunnerLevel {
   if (fitness.weeklyKm4w > 40) return "advanced";
   if (fitness.weeklyKm4w >= 15) return "intermediate";
+  if (
+    (fitness.runningExperienceMonths ?? 0) >= 12 ||
+    (fitness.previousLongestRunM ?? 0) >= 15_000
+  ) {
+    return "intermediate";
+  }
   return "beginner";
 }
 
@@ -119,12 +125,21 @@ function pickRunDays(
   return Array.from(selected).sort((a, b) => a - b);
 }
 
+type QualityWorkoutVariant =
+  | "continuous_tempo"
+  | "cruise_intervals"
+  | "fartlek"
+  | "vo2_interval"
+  | "hills";
+
 function buildQualityStructure(
   type: "tempo" | "interval" | "hill_strides",
   qualityWorkM: number,
   totalDistanceM: number,
   zones: TrainingZones,
   isTrail = false,
+  variant?: QualityWorkoutVariant,
+  goalDistanceM = 10_000,
 ): SessionStep[] {
   const easyM = Math.max(1_000, totalDistanceM - qualityWorkM);
   const warmUpM = Math.round(easyM * 0.55);
@@ -156,6 +171,39 @@ function buildQualityStructure(
       };
 
   if (type === "tempo") {
+    if (variant === "cruise_intervals" && qualityWorkM >= 2_400) {
+      const repeats = qualityWorkM >= 4_500 ? 3 : 2;
+      const repDistM = Math.max(
+        800,
+        Math.floor(qualityWorkM / repeats / 100) * 100,
+      );
+      return [
+        {
+          label: "Pemanasan Easy",
+          distanceM: warmUpM,
+          zone: "easy",
+          ...easyPaceFields,
+          targetRpe: 3,
+        },
+        {
+          label: `Interval Ambang (Cruise) ${repeats}×${repDistM}m`,
+          distanceM: repDistM,
+          repeats,
+          recoverySec: 90,
+          zone: "threshold",
+          ...thresholdPaceFields,
+          targetRpe: 7,
+        },
+        {
+          label: "Pendinginan Easy",
+          distanceM: coolDownM,
+          zone: "easy",
+          ...easyPaceFields,
+          targetRpe: 3,
+        },
+      ];
+    }
+
     return [
       {
         label: "Pemanasan Easy",
@@ -165,7 +213,7 @@ function buildQualityStructure(
         targetRpe: 3,
       },
       {
-        label: "Cruise Tempo (Ambang Laktat)",
+        label: "Lari Tempo Kontinu (Ambang Laktat)",
         distanceM: qualityWorkM,
         zone: "threshold",
         ...thresholdPaceFields,
@@ -182,7 +230,44 @@ function buildQualityStructure(
   }
 
   if (type === "interval") {
-    const repDistM = qualityWorkM >= 3_200 ? 800 : 400;
+    if (variant === "fartlek" && qualityWorkM >= 2_000) {
+      const repDistM = 500;
+      const repeats = Math.max(4, Math.floor(qualityWorkM / repDistM));
+      return [
+        {
+          label: "Pemanasan Easy",
+          distanceM: warmUpM,
+          zone: "easy",
+          ...easyPaceFields,
+          targetRpe: 3,
+        },
+        {
+          label: `Fartlek Variasi ${repeats}×${repDistM}m`,
+          distanceM: repDistM,
+          repeats,
+          recoverySec: 90,
+          zone: "interval",
+          ...intervalPaceFields,
+          targetRpe: 8,
+        },
+        {
+          label: "Pendinginan Easy",
+          distanceM: coolDownM,
+          zone: "easy",
+          ...easyPaceFields,
+          targetRpe: 3,
+        },
+      ];
+    }
+
+    const repDistM =
+      goalDistanceM >= 21_000 && qualityWorkM >= 4_800
+        ? 1_600
+        : qualityWorkM >= 4_000
+          ? 1_000
+          : qualityWorkM >= 3_200
+            ? 800
+            : 400;
     const repeats = Math.max(3, Math.floor(qualityWorkM / repDistM));
     return [
       {
@@ -193,7 +278,7 @@ function buildQualityStructure(
         targetRpe: 3,
       },
       {
-        label: `Interval VO2max ${repeats}×${repDistM}m`,
+        label: `Interval Kapasitas Aerobik ${repeats}×${repDistM}m`,
         distanceM: repDistM,
         repeats,
         recoverySec: 120,
@@ -845,6 +930,33 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
       safeMetaTargetKm = roundKm(Math.max(6, safeMetaTargetKm * 0.8));
     }
 
+    const weekTargetElevationM = isTrail
+      ? (() => {
+          const goalGainM = Math.max(
+            400,
+            input.goal.elevationGainM ??
+              Math.round((input.goal.distanceM / 1000) * 35),
+          );
+          const peakWeeklyCapM = Math.min(
+            input.goal.distanceM >= 80_000 ? 5_500 : 4_200,
+            Math.max(400, Math.round(goalGainM * 0.7)),
+          );
+          const volRatio = Math.min(
+            1,
+            safeMetaTargetKm / Math.max(1, effectivePeakCapKm),
+          );
+          const phaseFactor = meta.isCutback
+            ? 0.72
+            : meta.phase === "taper"
+              ? 0.45
+              : 1;
+          return Math.max(
+            100,
+            Math.round((peakWeeklyCapM * volRatio * phaseFactor) / 50) * 50,
+          );
+        })()
+      : null;
+
     const weekTargetM = Math.round(safeMetaTargetKm * 1000);
     const sessions: PlannedSession[] = [];
 
@@ -1131,9 +1243,63 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
               ? "interval"
               : "tempo";
 
+    const backToBackSlotIdx =
+      isTrail &&
+      input.goal.distanceM >= 45_000 &&
+      !hasWeekRace &&
+      !meta.isCutback &&
+      (meta.phase === "build" || meta.phase === "peak") &&
+      level !== "beginner" &&
+      nonAnchorDays.length >= 2 &&
+      !qualityDayIndices.includes(nonAnchorDays.length - 1) &&
+      diffDaysIso(
+        nonAnchorDays[nonAnchorDays.length - 1]!.date,
+        anchorDay.date,
+      ) <= 2
+        ? nonAnchorDays.length - 1
+        : -1;
+
+    const plannedBackToBackM =
+      backToBackSlotIdx >= 0
+        ? Math.max(
+            perDayBaseM,
+            Math.min(
+              Math.floor((plannedLongRunM * 0.72) / 100) * 100,
+              Math.floor((nonAnchorTotalM * 0.42) / 100) * 100,
+            ),
+          )
+        : 0;
+    const regularSlotsCount =
+      backToBackSlotIdx >= 0
+        ? Math.max(1, nonAnchorDays.length - 1)
+        : nonAnchorDays.length;
+    const regularSlotsTotalM =
+      backToBackSlotIdx >= 0
+        ? Math.max(
+            regularSlotsCount * minSlotDistForFloorM,
+            nonAnchorTotalM - plannedBackToBackM,
+          )
+        : nonAnchorTotalM;
+    const effPerDayBaseM =
+      regularSlotsCount > 0
+        ? hasDistanceFloors
+          ? Math.floor(regularSlotsTotalM / regularSlotsCount / 100) * 100
+          : roundTo100m(regularSlotsTotalM / regularSlotsCount)
+        : perDayBaseM;
+    const effPerDayExtraHundreds =
+      hasDistanceFloors && regularSlotsCount > 0
+        ? Math.max(
+            0,
+            Math.round(
+              (regularSlotsTotalM - effPerDayBaseM * regularSlotsCount) / 100,
+            ),
+          )
+        : perDayExtraHundreds;
+
     for (let i = 0; i < nonAnchorDays.length; i++) {
       const slot = nonAnchorDays[i];
       const isQualitySlot = qualityDayIndices.includes(i);
+      const isBackToBackSlot = i === backToBackSlotIdx;
       const qOrder = qualityDayIndices.indexOf(i);
 
       const slotPrior30dMax = runHistory.reduce((max, entry) => {
@@ -1150,7 +1316,9 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
               (((slotMaxMin * 60 * 0.94) / easyAvgPace) * 1000) / 100,
             ) * 100
           : Number.POSITIVE_INFINITY;
-      const slotTargetBaseM = perDayBaseM + (i < perDayExtraHundreds ? 100 : 0);
+      const slotTargetBaseM = isBackToBackSlot
+        ? plannedBackToBackM
+        : effPerDayBaseM + (i < effPerDayExtraHundreds ? 100 : 0);
       const slotMaxBySpikeM =
         slotPrior30dMax > 0 &&
         !(level === "beginner" && slotTargetBaseM <= 4_000)
@@ -1170,6 +1338,16 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
           qOrder === 1 ? "interval" : primaryQualityType;
         const workM = Math.min(perQualityWorkM, Math.max(1_000, distM - 1_500));
         const isHard = sessionQualityType !== "hill_strides";
+        const qualityVariant: QualityWorkoutVariant | undefined =
+          sessionQualityType === "tempo"
+            ? meta.weekIndex % 2 === 1
+              ? "cruise_intervals"
+              : "continuous_tempo"
+            : sessionQualityType === "interval"
+              ? meta.phase === "build" && meta.weekIndex % 2 === 1
+                ? "fartlek"
+                : "vo2_interval"
+              : "hills";
         const zoneTarget =
           sessionQualityType === "interval"
             ? zones.zones.interval
@@ -1187,17 +1365,25 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
           type: sessionQualityType,
           title:
             sessionQualityType === "interval"
-              ? "Lari Cepat (Interval)"
+              ? qualityVariant === "fartlek"
+                ? "Fartlek Variasi Kecepatan"
+                : "Lari Cepat (Interval)"
               : sessionQualityType === "tempo"
-                ? "Lari Tempo"
+                ? qualityVariant === "cruise_intervals" && workM >= 2_400
+                  ? "Interval Ambang (Cruise)"
+                  : "Lari Tempo"
                 : isTrail
                   ? "Lari Santai + Latihan Tanjakan"
                   : "Lari Santai + Strides",
           purpose:
             sessionQualityType === "interval"
-              ? "Meningkatkan kapasitas aerobik puncak dan kecepatan spesifik lomba."
+              ? qualityVariant === "fartlek"
+                ? "Melatih pergantian ritme kecepatan dan pemulihan aktif secara alami."
+                : "Meningkatkan kapasitas aerobik puncak dan kecepatan spesifik lomba."
               : sessionQualityType === "tempo"
-                ? "Meningkatkan ambang laktat agar pace target terasa lebih terkontrol."
+                ? qualityVariant === "cruise_intervals" && workM >= 2_400
+                  ? "Membangun ambang laktat dengan jeda singkat agar panas tubuh dan detak jantung tetap terkendali."
+                  : "Meningkatkan ambang laktat agar pace target terasa lebih terkontrol."
                 : isTrail
                   ? "Melatih kekuatan otot dorong di tanjakan trail dengan napas dan detak jantung tetap terjaga."
                   : "Menjaga ketajaman neuromuskular tanpa menambah kelelahan.",
@@ -1209,6 +1395,8 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
             distM,
             zones,
             isTrail,
+            qualityVariant,
+            input.goal.distanceM,
           ),
           targetPaceLowS: isTrail ? null : zoneTarget.fastSecPerKm,
           targetPaceHighS: isTrail ? null : zoneTarget.slowSecPerKm,
@@ -1225,23 +1413,32 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
         if (isHard) lastHardDate = slot.date;
       } else {
         const isBeginnerRunWalk = level === "beginner" && meta.weekIndex <= 3;
-        const durationS = Math.round((distM / 1000) * easyAvgPace);
+        const durationS = Math.round(
+          (distM / 1000) *
+            (isBackToBackSlot ? Math.round(easyAvgPace * 1.12) : easyAvgPace),
+        );
         sessions.push({
           id: `w${meta.weekIndex}-${slot.date}-easy`,
           weekIndex: meta.weekIndex,
           date: slot.date,
           dayOfWeek: slot.dow,
           type: "easy",
-          title: isBeginnerRunWalk ? "Lari & Jalan Santai" : "Lari Santai",
-          purpose: isBeginnerRunWalk
-            ? "Membangun adaptasi tendon dan napas nyaman secara bertahap."
-            : "Membangun fondasi aerobik di zona nyaman (talk test).",
+          title: isBackToBackSlot
+            ? "Lari Trail Menengah (Back-to-Back)"
+            : isBeginnerRunWalk
+              ? "Lari & Jalan Santai"
+              : "Lari Santai",
+          purpose: isBackToBackSlot
+            ? "Melatih ketahanan kaki di medan trail dua hari beruntun dengan usaha tetap santai (Skala Usaha 4)."
+            : isBeginnerRunWalk
+              ? "Membangun adaptasi tendon dan napas nyaman secara bertahap."
+              : "Membangun fondasi aerobik di zona nyaman (talk test).",
           plannedDistanceM: distM,
           plannedDurationS: durationS,
           structure: [],
           targetPaceLowS: isTrail ? null : zones.zones.easy.fastSecPerKm,
           targetPaceHighS: isTrail ? null : zones.zones.easy.slowSecPerKm,
-          targetRpe: 3,
+          targetRpe: isBackToBackSlot ? 4 : 3,
           isHard: false,
           status: "scheduled",
           movedFrom: null,
@@ -1251,7 +1448,50 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
       runHistory.push({ date: slot.date, distanceM: distM });
     }
 
-    // Add anchor session (Long Run, Secondary Race, or Main Race Day)
+    // Add anchor session (Long Run, Race-Specific Progressive Long Run, Secondary Race, or Main Race Day)
+    const isSpecificProgressiveLongRun =
+      !hasWeekRace &&
+      !isTrail &&
+      !meta.isCutback &&
+      level !== "beginner" &&
+      (meta.phase === "build" || meta.phase === "peak") &&
+      plannedLongRunM >= 10_000;
+
+    const steadyFinishM = isSpecificProgressiveLongRun
+      ? Math.max(
+          2_000,
+          Math.min(
+            input.goal.distanceM >= 35_000 ? 8_000 : 5_000,
+            Math.floor((plannedLongRunM * 0.25) / 100) * 100,
+          ),
+        )
+      : 0;
+    const easyBaseLongM = Math.max(0, plannedLongRunM - steadyFinishM);
+    const longRunStructure: SessionStep[] =
+      isSpecificProgressiveLongRun && easyBaseLongM >= 3_000
+        ? [
+            {
+              label: "Lari Santai Fondasi Aerobik",
+              distanceM: easyBaseLongM,
+              zone: "easy",
+              targetPaceLowS: zones.zones.easy.fastSecPerKm,
+              targetPaceHighS: zones.zones.easy.slowSecPerKm,
+              targetRpe: 3,
+            },
+            {
+              label:
+                input.goal.distanceM >= 35_000
+                  ? "Blok Akhir Pace Maraton (Stabil)"
+                  : "Blok Akhir Progresif (Stabil)",
+              distanceM: steadyFinishM,
+              zone: "marathon",
+              targetPaceLowS: zones.zones.marathon.fastSecPerKm,
+              targetPaceHighS: zones.zones.marathon.slowSecPerKm,
+              targetRpe: 5,
+            },
+          ]
+        : [];
+
     const racePaceSec =
       input.goal.distanceM >= 35_000
         ? zones.zones.marathon.fastSecPerKm
@@ -1273,10 +1513,15 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
                   )
                 : easyAvgPace),
           )
-        : Math.round(
-            (plannedLongRunM / 1000) *
-              (isTrail ? Math.round(easyAvgPace * 1.15) : easyAvgPace),
-          );
+        : longRunStructure.length > 0
+          ? Math.round(
+              (easyBaseLongM / 1000) * easyAvgPace +
+                (steadyFinishM / 1000) * zones.zones.marathon.slowSecPerKm,
+            )
+          : Math.round(
+              (plannedLongRunM / 1000) *
+                (isTrail ? Math.round(easyAvgPace * 1.15) : easyAvgPace),
+            );
 
     const anchorTitle = isFinalRaceWeek
       ? input.goal.eventName
@@ -1288,7 +1533,11 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
           : `Lomba Santai: ${weekSecondaryRace.name}`
         : isTrail
           ? "Lari Panjang Trail (Berbasis Waktu)"
-          : "Long Run Santai";
+          : longRunStructure.length > 0
+            ? input.goal.distanceM >= 18_000
+              ? "Long Run Progresif (Blok Pace Lomba)"
+              : "Long Run Progresif Akhir"
+            : "Long Run Santai";
 
     const anchorPurpose = isFinalRaceWeek
       ? isTrail
@@ -1300,7 +1549,9 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
           : "Nikmati suasana lomba dengan intensitas santai tanpa memicu kelelahan berlebih."
         : isTrail
           ? "Membangun ketahanan otot untuk jalur menanjak/turunan, teknik power hiking di tanjakan curam, dan manajemen energi."
-          : "Meningkatkan daya tahan aerobik dan ketahanan otot untuk jarak lomba.";
+          : longRunStructure.length > 0
+            ? "Melatih ketahanan kaki menutup paruh akhir Long Run dengan ritme stabil mendekati usaha lomba tanpa mendorong kelelahan berlebih."
+            : "Meningkatkan daya tahan aerobik dan ketahanan otot untuk jarak lomba.";
 
     sessions.push({
       id: `w${meta.weekIndex}-${anchorDay.date}-${hasWeekRace ? "race" : "long_run"}`,
@@ -1312,7 +1563,7 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
       purpose: anchorPurpose,
       plannedDistanceM: plannedLongRunM,
       plannedDurationS: anchorDurationS,
-      structure: [],
+      structure: longRunStructure,
       targetPaceLowS: isTrail
         ? null
         : isHardAnchorRace
@@ -1329,7 +1580,11 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
           ? level === "beginner"
             ? 7
             : 8
-          : 4,
+          : weekSecondaryRace?.priority === "fun_run"
+            ? 4
+            : longRunStructure.length > 0
+              ? 4
+              : 3,
       isHard: isHardAnchorRace,
       status: "scheduled",
       movedFrom: null,
@@ -1499,6 +1754,7 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
       startDate: meta.startDate,
       phase: meta.phase,
       targetKm: finalWeekTargetKm,
+      targetElevationM: weekTargetElevationM,
       isCutback: meta.isCutback,
       sessions,
     });

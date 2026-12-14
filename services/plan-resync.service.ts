@@ -241,6 +241,7 @@ export async function resyncActivePlanWithNextGoal(params: {
         .update({
           phase: w.phase,
           target_km: w.targetKm,
+          target_elevation_m: w.targetElevationM,
           is_cutback: w.isCutback,
         })
         .eq("id", w.id)
@@ -264,6 +265,7 @@ export async function resyncActivePlanWithNextGoal(params: {
           week_index: w.weekIndex,
           phase: w.phase,
           target_km: w.targetKm,
+          target_elevation_m: w.targetElevationM ?? null,
           is_cutback: w.isCutback,
         })),
       )

@@ -4,7 +4,7 @@ import {
   type ActivityTelemetrySummary,
   type TelemetrySplitSample,
 } from "@/lib/training/match";
-import type { SessionStep } from "@/types/training";
+import type { MorningWellnessSnapshot, SessionStep } from "@/types/training";
 
 const INTERVALS_BASE_URL = "https://intervals.icu/api/v1";
 
@@ -488,4 +488,122 @@ export async function fetchIntervalsActivityTelemetry(options: {
   }
 
   return extractActivityTelemetrySplits(samples);
+}
+
+const intervalsWellnessEntrySchema = z.object({
+  id: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  restingHR: z.number().nullable().optional(),
+  hrv: z.number().nullable().optional(),
+  sleepSecs: z.number().nullable().optional(),
+});
+
+export type IntervalsWellnessEntry = z.infer<
+  typeof intervalsWellnessEntrySchema
+>;
+
+/**
+ * Pure summarizer converting Intervals.icu /wellness daily rows into
+ * latest morning metrics + 14-day baselines for adaptation safety checks.
+ */
+export function summarizeIntervalsWellness(
+  entries: ReadonlyArray<IntervalsWellnessEntry>,
+): MorningWellnessSnapshot | null {
+  const sorted = [...entries]
+    .filter(
+      (e) =>
+        (typeof e.restingHR === "number" &&
+          e.restingHR >= 30 &&
+          e.restingHR <= 140) ||
+        (typeof e.hrv === "number" && e.hrv >= 5 && e.hrv <= 300) ||
+        (typeof e.sleepSecs === "number" && e.sleepSecs > 0),
+    )
+    .sort((a, b) => a.id.localeCompare(b.id));
+
+  if (sorted.length === 0) return null;
+
+  const latest = sorted[sorted.length - 1]!;
+  const prior = sorted.slice(Math.max(0, sorted.length - 15), -1);
+
+  const priorRhrs = prior
+    .map((e) => e.restingHR)
+    .filter((v): v is number => typeof v === "number" && v >= 30 && v <= 140);
+  const priorHrvs = prior
+    .map((e) => e.hrv)
+    .filter((v): v is number => typeof v === "number" && v >= 5 && v <= 300);
+
+  const avgRhr =
+    priorRhrs.length > 0
+      ? Math.round(priorRhrs.reduce((a, b) => a + b, 0) / priorRhrs.length)
+      : null;
+  const avgHrv =
+    priorHrvs.length > 0
+      ? Math.round(
+          (priorHrvs.reduce((a, b) => a + b, 0) / priorHrvs.length) * 100,
+        ) / 100
+      : null;
+
+  return {
+    wellnessDate: latest.id,
+    restingHrLatest:
+      typeof latest.restingHR === "number" &&
+      latest.restingHR >= 30 &&
+      latest.restingHR <= 140
+        ? Math.round(latest.restingHR)
+        : null,
+    restingHrBaseline: avgRhr,
+    hrvRmssd:
+      typeof latest.hrv === "number" && latest.hrv >= 5 && latest.hrv <= 300
+        ? Math.round(latest.hrv * 100) / 100
+        : null,
+    hrvBaseline: avgHrv,
+    sleepSecs:
+      typeof latest.sleepSecs === "number" &&
+      latest.sleepSecs > 0 &&
+      latest.sleepSecs <= 86_400
+        ? Math.round(latest.sleepSecs)
+        : null,
+  };
+}
+
+/**
+ * Fetches morning wellness entries (restingHR, hrv, sleepSecs) from Intervals.icu
+ * for the requested YYYY-MM-DD range. Non-fatal if user's watch doesn't upload wellness.
+ */
+export async function fetchIntervalsWellness(options: {
+  apiKey: string;
+  athleteId: string;
+  oldestIso: string;
+  newestIso: string;
+}): Promise<MorningWellnessSnapshot | null> {
+  const id = sanitizeAthleteId(options.athleteId);
+  const params = new URLSearchParams({
+    oldest: options.oldestIso.slice(0, 10),
+    newest: options.newestIso.slice(0, 10),
+  });
+
+  const res = await fetch(
+    `${INTERVALS_BASE_URL}/athlete/${id}/wellness?${params.toString()}`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: buildBasicAuthHeader(options.apiKey),
+        Accept: "application/json",
+      },
+      signal: AbortSignal.timeout(6_000),
+      cache: "no-store",
+    },
+  );
+
+  if (!res.ok) return null;
+  const json: unknown = await res.json().catch(() => null);
+  if (!Array.isArray(json)) return null;
+
+  const valid: IntervalsWellnessEntry[] = [];
+  for (const row of json) {
+    const parsed = intervalsWellnessEntrySchema.safeParse(row);
+    if (parsed.success) {
+      valid.push(parsed.data);
+    }
+  }
+  return summarizeIntervalsWellness(valid);
 }
