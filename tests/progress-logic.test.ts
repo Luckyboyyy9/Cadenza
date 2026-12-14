@@ -10,16 +10,19 @@ import {
   buildWeeklyCoachDigest,
   computeConsistencyMatrix,
   computeEasyPaceHrTrend,
+  computeProgressOverallVerdict,
   computeWeeklyVolumeSeries,
   type ProgressActivityInput,
 } from "@/lib/training/progress";
 import { buildPlanIcsCalendar } from "@/lib/training/ics";
 import { extractActivityTelemetrySplits } from "@/lib/training/match";
 import {
+  buildRaceRecapStats,
   buildRaceReports,
   buildSimilarSessionComparison,
   buildTwelveWeekCalendarHeatmap,
   computePersonalRecords,
+  listWatchRaceCandidates,
 } from "@/lib/training/progress-v5";
 
 const weeks: DbPlanWeekRow[] = [
@@ -713,5 +716,222 @@ describe("Progress Analytics Engine (Prompt 6.1)", () => {
     expect(tzPrs.find((p) => p.distanceKey === "21K")?.achievedDateIso).toBe(
       "2026-06-14",
     );
+  });
+
+  it("prepends historical watch weeks for Week-1 plans and filters high-HR outliers in easy trend", () => {
+    const week1StartSession: DbSessionRow = {
+      ...sessions[0]!,
+      id: "fresh-w1-s1",
+      planWeekId: "w1",
+      date: "2026-12-14",
+      type: "easy",
+      title: "Lari Santai",
+      plannedDistanceM: 5_000,
+      plannedDurationS: 2_100,
+      targetPaceLowS: 480,
+      targetPaceHighS: 540,
+      targetRpe: 4,
+      status: "scheduled",
+    };
+    const watchHistory: ProgressActivityInput[] = [
+      {
+        id: "hist-1",
+        provider: "intervals_icu",
+        matchedSessionId: null,
+        startedAt: "2026-11-24T06:00:00Z", // 3 weeks before 2026-12-14
+        distanceM: 6_000,
+        movingTimeS: 3_180, // 8:50/km
+        avgHr: 152,
+        trimp: 55,
+        aerobicDecouplingPct: 2.0,
+      },
+      {
+        id: "hist-2",
+        provider: "intervals_icu",
+        matchedSessionId: null,
+        startedAt: "2026-12-03T06:00:00Z", // 2 weeks before
+        distanceM: 7_000,
+        movingTimeS: 3_360, // 8:00/km
+        avgHr: 148,
+        trimp: 60,
+        aerobicDecouplingPct: 1.5,
+      },
+      {
+        id: "hist-race-outlier",
+        provider: "intervals_icu",
+        matchedSessionId: null,
+        startedAt: "2026-12-07T06:00:00Z",
+        distanceM: 10_000,
+        movingTimeS: 3_560, // 5:56/km race effort
+        avgHr: 192, // high-HR outlier above easy cap
+        trimp: 145,
+        aerobicDecouplingPct: 4.5,
+      },
+    ];
+
+    const vol = computeWeeklyVolumeSeries({
+      weeks: [weeks[0]!],
+      sessions: [week1StartSession],
+      logs: [],
+      activities: watchHistory,
+      todayIso: "2026-12-14",
+    });
+    expect(vol.series.some((p) => p.isHistorical && p.actualKm > 0)).toBe(true);
+    expect(vol.series[vol.series.length - 1]?.label).toBe("M1");
+
+    const trend = computeEasyPaceHrTrend({
+      sessions: [week1StartSession],
+      logs: [],
+      activities: watchHistory,
+      hrMax: 205,
+      easyHrMaxBpm: 165,
+    });
+    // High-HR race (192 bpm) is excluded so Easy Run efficiency reflects actual easy runs
+    expect(trend.points.map((p) => p.avgHr)).toEqual([152, 148]);
+    expect(trend.verdict).toBe("improving");
+    expect(trend.verdictLabel).toBe("Meningkat");
+
+    const verdict = computeProgressOverallVerdict({
+      activities: watchHistory,
+      easyTrend: trend.points,
+      easyTrendVerdict: trend.verdict,
+      easyTrendVerdictLabel: trend.verdictLabel,
+      banister: {
+        series: [
+          { date: "2026-11-17", dailyLoad: 0, ctl: 18, atl: 14, tsb: 4 },
+          { date: "2026-12-14", dailyLoad: 0, ctl: 24.5, atl: 21, tsb: 3.5 },
+        ],
+        currentCtl: 24.5,
+        currentAtl: 21,
+        currentTsb: 3.5,
+        formState: "optimal",
+        formLabel: "Latihan Pas",
+        summary: "Seimbang.",
+      },
+      todayIso: "2026-12-14",
+    });
+    expect(verdict.status).toBe("improving");
+    expect(verdict.ctlDelta28d).toBe(6.5);
+    expect(verdict.signals).toHaveLength(4);
+  });
+
+  it("shows elapsed/historical bars instead of blank future weeks in 8-week adherence", () => {
+    const heatmap = buildTwelveWeekCalendarHeatmap({
+      weeks,
+      sessions: [
+        {
+          ...sessions[0]!,
+          id: "w1-today",
+          date: "2026-12-14",
+          status: "scheduled",
+        },
+      ],
+      consistency: [
+        {
+          weekIndex: 1,
+          completedCount: 0,
+          totalActiveCount: 3,
+          pct: 0,
+          tier: "low",
+        },
+        {
+          weekIndex: 2,
+          completedCount: 0,
+          totalActiveCount: 3,
+          pct: 0,
+          tier: "upcoming",
+        },
+        {
+          weekIndex: 3,
+          completedCount: 0,
+          totalActiveCount: 3,
+          pct: 0,
+          tier: "upcoming",
+        },
+      ],
+      todayIso: "2026-12-14",
+      hasActivePlan: true,
+      activities: [
+        {
+          id: "pre-1",
+          provider: "intervals_icu",
+          matchedSessionId: null,
+          startedAt: "2026-12-09T06:00:00Z",
+          distanceM: 5_500,
+          movingTimeS: 2_300,
+          avgHr: 150,
+          trimp: 50,
+          aerobicDecouplingPct: null,
+        },
+      ],
+    });
+    expect(heatmap.eightWeekBars.every((b) => b.tier !== "upcoming")).toBe(
+      true,
+    );
+    expect(heatmap.eightWeekBars.some((b) => b.weekIndex < 0)).toBe(true);
+  });
+
+  it("computes race progression deltas, Personal Best flags, and watch candidates for Rekap Lomba", () => {
+    const raceActs = [
+      {
+        id: "r-old-10k",
+        provider: "manual",
+        matchedSessionId: null,
+        startedAt: "2026-06-01T06:00:00Z",
+        distanceM: 10_000,
+        movingTimeS: 3_750, // 62:30
+        avgHr: 174,
+        trimp: 120,
+        aerobicDecouplingPct: null,
+        isRaceFlag: true,
+        raceName: "Jakarta 10K",
+        surface: "road" as const,
+      },
+      {
+        id: "r-new-10k",
+        provider: "intervals_icu",
+        matchedSessionId: null,
+        startedAt: "2026-11-07T06:00:00Z",
+        distanceM: 10_050,
+        movingTimeS: 3_565, // 59:25 (faster by 185s)
+        avgHr: 178,
+        trimp: 140,
+        aerobicDecouplingPct: 2.2,
+        isRaceFlag: true,
+        raceName: "Runfest 10K",
+        surface: "road" as const,
+      },
+      {
+        id: "watch-cand",
+        provider: "intervals_icu",
+        matchedSessionId: null,
+        startedAt: "2026-10-15T06:00:00Z",
+        distanceM: 5_100,
+        movingTimeS: 1_850,
+        avgHr: 168,
+        trimp: 70,
+        aerobicDecouplingPct: null,
+        isRaceFlag: false,
+      },
+    ];
+
+    const reports = buildRaceReports({
+      activities: raceActs,
+      sessions: [],
+      preRaceVdot: 36,
+    });
+    expect(reports).toHaveLength(2);
+    expect(reports[0]?.raceName).toBe("Runfest 10K");
+    expect(reports[0]?.isPersonalBest).toBe(true);
+    expect(reports[0]?.deltaVsPreviousSec).toBe(-185);
+    expect(reports[1]?.isPersonalBest).toBe(false);
+
+    const recapStats = buildRaceRecapStats(reports, []);
+    expect(recapStats.totalRaces).toBe(2);
+    expect(recapStats.pbTrendSummary).toContain("membaik 3 menit 5 detik");
+
+    const candidates = listWatchRaceCandidates(raceActs, []);
+    expect(candidates).toHaveLength(1);
+    expect(candidates[0]?.activityId).toBe("watch-cand");
   });
 });

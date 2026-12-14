@@ -8,40 +8,69 @@ import {
   type ProgressBundle,
 } from "@/lib/training/progress";
 import {
+  buildRaceRecapStats,
   buildRaceReports,
   buildTwelveWeekCalendarHeatmap,
   computePersonalRecords,
+  listWatchRaceCandidates,
   type PersonalRecordItem,
   type RaceActivityWithRaw,
+  type RaceRecapStats,
   type RaceReportSummary,
   type TwelveWeekConsistencyCalendar,
+  type WatchRaceCandidate,
 } from "@/lib/training/progress-v5";
 import { parseCustomHeartRateZones } from "@/lib/training/zones";
 import { getTodayIsoInTimezone } from "@/services/onboarding.service";
 import { fetchActivePlanBundle } from "@/services/plan-view.service";
+import type { RaceSurface } from "@/types/training";
 
 export interface FullProgressBundle extends ProgressBundle {
   calendarHeatmap: TwelveWeekConsistencyCalendar;
   raceReports: RaceReportSummary[];
+  raceRecapStats: RaceRecapStats;
+  watchRaceCandidates: WatchRaceCandidate[];
   personalRecords: PersonalRecordItem[];
 }
 
 export function parseRawActivityMeta(raw: Json): {
   telemetrySummary: ActivityTelemetrySummary | null;
   isRaceFlag: boolean;
+  raceName: string | null;
+  surface: RaceSurface | null;
+  notes: string | null;
 } {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    return { telemetrySummary: null, isRaceFlag: false };
+    return {
+      telemetrySummary: null,
+      isRaceFlag: false,
+      raceName: null,
+      surface: null,
+      notes: null,
+    };
   }
   const obj = raw as Record<string, Json | undefined>;
   const telParsed = telemetrySummarySchema.safeParse(obj.telemetrySummary);
   const typeVal = typeof obj.type === "string" ? obj.type.toLowerCase() : "";
   const isRaceFlag =
     obj.is_race_result === true || obj.is_race === true || typeVal === "race";
+  const raceName =
+    typeof obj.race_name === "string" && obj.race_name.trim().length > 0
+      ? obj.race_name.trim()
+      : null;
+  const surface: RaceSurface | null =
+    obj.surface === "trail" ? "trail" : obj.surface === "road" ? "road" : null;
+  const notes =
+    typeof obj.notes === "string" && obj.notes.trim().length > 0
+      ? obj.notes.trim()
+      : null;
 
   return {
     telemetrySummary: telParsed.success ? telParsed.data : null,
     isRaceFlag,
+    raceName,
+    surface,
+    notes,
   };
 }
 
@@ -101,6 +130,9 @@ export async function fetchUserProgressBundle(
             : null,
         telemetrySummary: meta.telemetrySummary,
         isRaceFlag: meta.isRaceFlag,
+        raceName: meta.raceName,
+        surface: meta.surface,
+        notes: meta.notes,
       };
     },
   );
@@ -221,10 +253,18 @@ export async function fetchUserProgressBundle(
     timezone,
   });
 
+  const raceRecapStats = buildRaceRecapStats(raceReports, personalRecords);
+  const watchRaceCandidates = listWatchRaceCandidates(
+    enrichedActivities,
+    bundle?.sessions ?? [],
+  );
+
   return {
     ...base,
     calendarHeatmap,
     raceReports,
+    raceRecapStats,
+    watchRaceCandidates,
     personalRecords,
   };
 }

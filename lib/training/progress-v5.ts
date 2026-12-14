@@ -6,6 +6,7 @@ import {
   diffDaysIso,
   formatTimestampDateInTimezone,
   getDayOfWeekIso,
+  getMondayOfWeekIso,
 } from "@/lib/training/date";
 import type { ActivityTelemetrySummary } from "@/lib/training/match";
 import {
@@ -19,7 +20,7 @@ import {
   predictRaceTimeRange,
   sanitizeObservedHeartRate,
 } from "@/lib/training/zones";
-import type { SessionType } from "@/types/training";
+import type { RaceSurface, SessionType } from "@/types/training";
 
 export type CalendarDayStatus =
   "completed" | "planned_rest" | "missed" | "sick_pause" | "upcoming";
@@ -215,7 +216,53 @@ export function buildTwelveWeekCalendarHeatmap(options: {
     }
   }
 
-  const eightWeekBars = options.consistency.slice(-8);
+  const historicalConsistencyBars: ConsistencyWeekPoint[] = [];
+  if (
+    elapsedBars.length < 8 &&
+    options.activities &&
+    options.activities.length > 0
+  ) {
+    const needed = 8 - elapsedBars.length;
+    const baseHistAnchor =
+      options.weeks.length > 0
+        ? getMondayOfWeekIso(options.sessions[0]?.date ?? options.todayIso)
+        : addDaysIso(
+            getMondayOfWeekIso(options.todayIso),
+            -Math.max(0, elapsedBars.length - 1) * 7,
+          );
+
+    const rawHist: ConsistencyWeekPoint[] = [];
+    for (let offset = needed; offset >= 1; offset--) {
+      const wStart = addDaysIso(baseHistAnchor, -offset * 7);
+      const wEnd = addDaysIso(wStart, 6);
+      const weekActs = (options.activities ?? []).filter((a) => {
+        const iso = a.startedAt.slice(0, 10);
+        return iso >= wStart && iso <= wEnd;
+      });
+      const runs = weekActs.length;
+      const totalKm =
+        Math.round(
+          (weekActs.reduce((sum, a) => sum + a.distanceM, 0) / 1000) * 10,
+        ) / 10;
+      const pct = Math.min(100, Math.round((runs / 3) * 100));
+      rawHist.push({
+        weekIndex: -offset,
+        completedCount: runs,
+        totalActiveCount: Math.max(3, runs),
+        totalKm,
+        pct,
+        tier: pct >= 70 ? "high" : pct >= 50 ? "mid" : "low",
+      });
+    }
+    const firstNonZero = rawHist.findIndex((b) => b.completedCount > 0);
+    if (firstNonZero >= 0) {
+      historicalConsistencyBars.push(...rawHist.slice(firstNonZero));
+    }
+  }
+
+  const eightWeekBars = [...historicalConsistencyBars, ...elapsedBars].slice(
+    -8,
+  );
 
   return {
     weeks: calendarWeeks,
@@ -344,11 +391,17 @@ export function buildSimilarSessionComparison(options: {
 
 export interface RaceReportSummary {
   activityId: string;
+  raceName: string | null;
+  surface: RaceSurface;
   dateIso: string;
   distanceKm: number;
   distanceLabel: string;
   officialTimeS: number;
   officialTimeLabel: string;
+  paceLabel: string;
+  avgHr: number | null;
+  elevationM: number | null;
+  notes: string | null;
   predictedExpectedS: number | null;
   predictedRangeLabel: string | null;
   firstHalfPaceLabel: string | null;
@@ -364,11 +417,37 @@ export interface RaceReportSummary {
   nextBlockNote: string;
   provider: string;
   isMainRace: boolean;
+  deltaVsPreviousSec: number | null;
+  isPersonalBest: boolean;
 }
 
 export interface RaceActivityWithRaw extends ProgressActivityInput {
   telemetrySummary?: ActivityTelemetrySummary | null;
   isRaceFlag?: boolean;
+  raceName?: string | null;
+  surface?: RaceSurface | null;
+  notes?: string | null;
+}
+
+export interface RaceRecapStats {
+  totalRaces: number;
+  furthestKm: number;
+  latestRaceDateIso: string | null;
+  pbTrendSummary: string;
+}
+
+export interface WatchRaceCandidate {
+  activityId: string;
+  dateIso: string;
+  distanceM: number;
+  distanceKm: number;
+  distanceLabel: string;
+  movingTimeS: number;
+  durationLabel: string;
+  paceLabel: string;
+  avgHr: number | null;
+  elevationM: number | null;
+  provider: string;
 }
 
 function resolveDistanceLabel(distanceM: number): string {
@@ -392,9 +471,11 @@ export function buildRaceReports(options: {
   mainRaceDate?: string | null;
   secondaryRaceDates?: string[];
   suppressPredictions?: boolean;
+  limit?: number;
 }): RaceReportSummary[] {
   const sessionMap = new Map(options.sessions.map((s) => [s.id, s]));
   const secondarySet = new Set(options.secondaryRaceDates ?? []);
+  const maxItems = Math.max(1, options.limit ?? 50);
 
   const raceActs = options.activities
     .filter((act) => {
@@ -406,8 +487,42 @@ export function buildRaceReports(options: {
     })
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
 
-  return raceActs.slice(0, 5).map((act) => {
+  // Fastest time per normalized distance category for Personal Best tagging
+  const bestTimeByDist = new Map<string, number>();
+  for (const act of raceActs) {
+    const label = resolveDistanceLabel(act.distanceM);
+    const prev = bestTimeByDist.get(label);
+    if (prev === undefined || act.movingTimeS < prev) {
+      bestTimeByDist.set(label, act.movingTimeS);
+    }
+  }
+
+  return raceActs.slice(0, maxItems).map((act, idx) => {
     const distanceLabel = resolveDistanceLabel(act.distanceM);
+    const bestForCategory = bestTimeByDist.get(distanceLabel);
+    const isPersonalBest =
+      bestForCategory !== undefined && act.movingTimeS === bestForCategory;
+
+    // Find next older race in the same distance category to compute progression delta
+    const prevSameDist = raceActs
+      .slice(idx + 1)
+      .find((older) => resolveDistanceLabel(older.distanceM) === distanceLabel);
+    const deltaVsPreviousSec = prevSameDist
+      ? act.movingTimeS - prevSameDist.movingTimeS
+      : null;
+
+    const paceSecPerKm = Math.round(act.movingTimeS / (act.distanceM / 1000));
+    const paceLabel = formatPaceSecPerKmId(paceSecPerKm);
+    const avgHr = sanitizeObservedHeartRate(act.avgHr);
+    const elevationM =
+      typeof act.elevationM === "number" && act.elevationM > 0
+        ? Math.round(act.elevationM)
+        : null;
+    const effectiveSurface: RaceSurface =
+      act.surface === "trail" ||
+      (act.distanceM > 42_500 && (elevationM ?? 0) >= 800)
+        ? "trail"
+        : "road";
     const pred =
       !options.suppressPredictions &&
       act.distanceM <= 42_195 &&
@@ -475,11 +590,17 @@ export function buildRaceReports(options: {
 
     return {
       activityId: act.id,
+      raceName: act.raceName ?? null,
+      surface: effectiveSurface,
       dateIso: actDateIso,
       distanceKm: Math.round((act.distanceM / 1000) * 10) / 10,
       distanceLabel,
       officialTimeS: act.movingTimeS,
       officialTimeLabel: formatTimeHmsId(act.movingTimeS),
+      paceLabel,
+      avgHr,
+      elevationM,
+      notes: act.notes ?? null,
       predictedExpectedS: pred?.expectedTimeS ?? null,
       predictedRangeLabel: pred
         ? `${formatTimeHmsId(pred.optimisticTimeS)} – ${formatTimeHmsId(pred.conservativeTimeS)}`
@@ -497,8 +618,92 @@ export function buildRaceReports(options: {
       nextBlockNote,
       provider: act.provider,
       isMainRace,
+      deltaVsPreviousSec,
+      isPersonalBest,
     };
   });
+}
+
+export function buildRaceRecapStats(
+  reports: RaceReportSummary[],
+  personalRecords: PersonalRecordItem[],
+): RaceRecapStats {
+  const furthestKm =
+    reports.length > 0 ? Math.max(...reports.map((r) => r.distanceKm)) : 0;
+  const latestRaceDateIso = reports[0]?.dateIso ?? null;
+
+  let pbTrendSummary =
+    "Catat lomba pertamamu atau tandai lari dari jam tangan untuk mulai melihat perbandingan antar lomba.";
+
+  if (reports.length === 1) {
+    const r = reports[0]!;
+    pbTrendSummary = `1 lomba tercatat (${r.raceName ?? r.distanceLabel}: ${r.officialTimeLabel}). Tambah catatan lomba berikutnya di jarak sama untuk melihat peningkatan waktumu.`;
+  } else if (reports.length >= 2) {
+    const withDelta = reports.find((r) => r.deltaVsPreviousSec !== null);
+    if (withDelta && withDelta.deltaVsPreviousSec !== null) {
+      const absSec = Math.abs(withDelta.deltaVsPreviousSec);
+      const minPart = Math.floor(absSec / 60);
+      const secPart = absSec % 60;
+      const diffStr =
+        minPart > 0 ? `${minPart} menit ${secPart} detik` : `${secPart} detik`;
+      if (withDelta.deltaVsPreviousSec < -2) {
+        pbTrendSummary = `Lomba ${withDelta.distanceLabel} terakhirmu (${withDelta.officialTimeLabel}) membaik ${diffStr} lebih cepat dibanding lomba sebelumnya di jarak yang sama.`;
+      } else if (withDelta.deltaVsPreviousSec > 2) {
+        pbTrendSummary = `Lomba ${withDelta.distanceLabel} terakhirmu (${withDelta.officialTimeLabel}) ${diffStr} lebih lambat dari lomba sebelumnya — faktor cuaca, rute, dan pemulihan ikut berperan.`;
+      } else {
+        pbTrendSummary = `Catatan ${withDelta.distanceLabel} terakhirmu (${withDelta.officialTimeLabel}) konsisten setara dengan lomba sebelumnya.`;
+      }
+    } else {
+      const recordedPrs = personalRecords.filter((p) => p.bestTimeS !== null);
+      pbTrendSummary = `${reports.length} lomba tercatat di berbagai jarak (${recordedPrs.length} kategori Rekor Pribadi terdeteksi dari jam tangan).`;
+    }
+  }
+
+  return {
+    totalRaces: reports.length,
+    furthestKm,
+    latestRaceDateIso,
+    pbTrendSummary,
+  };
+}
+
+export function listWatchRaceCandidates(
+  activities: RaceActivityWithRaw[],
+  sessions: DbSessionRow[],
+): WatchRaceCandidate[] {
+  const sessionMap = new Map(sessions.map((s) => [s.id, s]));
+  return [...activities]
+    .filter((act) => {
+      if (act.provider === "manual") return false;
+      if (act.distanceM < 3_000 || act.movingTimeS < 300) return false;
+      const matched = act.matchedSessionId
+        ? sessionMap.get(act.matchedSessionId)
+        : undefined;
+      if (matched?.type === "race" || act.isRaceFlag) return false;
+      const pace = act.movingTimeS / (act.distanceM / 1000);
+      return pace >= MIN_VALID_PACE_SEC_KM;
+    })
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+    .slice(0, 40)
+    .map((act) => {
+      const paceSec = Math.round(act.movingTimeS / (act.distanceM / 1000));
+      return {
+        activityId: act.id,
+        dateIso: act.startedAt.slice(0, 10),
+        distanceM: act.distanceM,
+        distanceKm: Math.round((act.distanceM / 1000) * 10) / 10,
+        distanceLabel: resolveDistanceLabel(act.distanceM),
+        movingTimeS: act.movingTimeS,
+        durationLabel: formatTimeHmsId(act.movingTimeS),
+        paceLabel: formatPaceSecPerKmId(paceSec),
+        avgHr: sanitizeObservedHeartRate(act.avgHr),
+        elevationM:
+          typeof act.elevationM === "number" && act.elevationM > 0
+            ? Math.round(act.elevationM)
+            : null,
+        provider: act.provider,
+      };
+    });
 }
 
 export interface PersonalRecordItem {

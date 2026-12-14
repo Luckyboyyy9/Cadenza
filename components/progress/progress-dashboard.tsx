@@ -15,15 +15,21 @@ import {
   Flag,
   Flame,
   HeartPulse,
+  Minus,
   MinusCircle,
   PauseCircle,
   PlusCircle,
   Table2,
   Timer,
+  TrendingDown,
+  TrendingUp,
   Trophy,
 } from "lucide-react";
+import { formatIsoDateShortId } from "@/lib/i18n/training-ui";
 import { formatPaceSecPerKmId, formatTimeHmsId } from "@/lib/training/progress";
 import type { FullProgressBundle } from "@/services/progress.service";
+import { DurationInputs } from "@/components/onboarding/onboarding-fields";
+import { ProgressSubnav } from "@/components/progress/progress-subnav";
 import { BentoCard } from "@/components/ui/bento-card";
 import { Button } from "@/components/ui/button";
 import { CustomDropdown } from "@/components/ui/custom-dropdown";
@@ -47,11 +53,18 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
   const [showConsistencyTable, setShowConsistencyTable] = React.useState(false);
   const [showHrZonesTable, setShowHrZonesTable] = React.useState(false);
   const [showPredictionTable, setShowPredictionTable] = React.useState(false);
+  const [selectedVolumeIdx, setSelectedVolumeIdx] = React.useState<
+    number | null
+  >(null);
+  const [selectedTrendIdx, setSelectedTrendIdx] = React.useState<number | null>(
+    null,
+  );
 
   // FR-40 Race Result Updater Sheet
   const [raceOpen, setRaceOpen] = React.useState(false);
+  const [raceName, setRaceName] = React.useState("");
   const [raceDistanceM, setRaceDistanceM] = React.useState<number>(10_000);
-  const [raceMinutes, setRaceMinutes] = React.useState<number>(60);
+  const [raceSeconds, setRaceSeconds] = React.useState<number>(3_600);
   const [savingRace, setSavingRace] = React.useState(false);
 
   const handleSaveRaceResult = async (e: React.FormEvent) => {
@@ -64,7 +77,9 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           distanceM: raceDistanceM,
-          timeS: Math.round(raceMinutes * 60),
+          timeS: Math.max(360, raceSeconds),
+          raceName: raceName.trim() || null,
+          surface: "road",
         }),
       });
       const data = (await res.json()) as { message?: string; error?: string };
@@ -73,6 +88,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
         return;
       }
       setRaceOpen(false);
+      setRaceName("");
       toast.success(data.message ?? "Prediksi lomba berhasil diperbarui.");
       router.refresh();
     } catch {
@@ -92,6 +108,11 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
     10,
     ...visibleVolume.map((w) => Math.max(w.plannedKm, w.actualKm)),
   );
+  const volumeTicks = [Math.round(maxVolumeKm), Math.round(maxVolumeKm / 2), 0];
+  const activeVolumePoint =
+    selectedVolumeIdx !== null && visibleVolume[selectedVolumeIdx]
+      ? visibleVolume[selectedVolumeIdx]
+      : (visibleVolume[visibleVolume.length - 1] ?? null);
 
   // Compute SVG polyline coordinates for easy pace trend
   const trendPoints = progress.easyTrend;
@@ -106,10 +127,111 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
   const minHr = hrValues.length > 0 ? Math.min(...hrValues) - 8 : 120;
   const maxHr = hrValues.length > 0 ? Math.max(...hrValues) + 8 : 175;
   const hrSpan = Math.max(15, maxHr - minHr);
+  const activeTrendPoint =
+    selectedTrendIdx !== null && trendPoints[selectedTrendIdx]
+      ? trendPoints[selectedTrendIdx]
+      : (trendPoints[trendPoints.length - 1] ?? null);
+
+  const verdictChipVariant =
+    progress.overallVerdict.status === "improving"
+      ? "easy"
+      : progress.overallVerdict.status === "recovering"
+        ? "steady"
+        : progress.overallVerdict.status === "steady"
+          ? "volt"
+          : "default";
+
+  const easyVerdictChipVariant =
+    progress.easyTrendVerdict === "improving"
+      ? "easy"
+      : progress.easyTrendVerdict === "declining"
+        ? "steady"
+        : progress.easyTrendVerdict === "steady"
+          ? "volt"
+          : "default";
 
   return (
     <div className="space-y-4">
       <Toaster />
+
+      {/* Sub-navigation: Ringkasan Latihan <-> Rekap Lomba */}
+      <ProgressSubnav
+        active="overview"
+        raceCount={progress.raceReports.length}
+      />
+
+      {/* Hero Verdict Card: Answers "Am I improving?" in 3 seconds */}
+      <BentoCard variant="accent" className="space-y-3.5">
+        <div className="flex flex-wrap items-start justify-between gap-2.5">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <StickerChip variant={verdictChipVariant}>
+                {progress.overallVerdict.badgeLabel}
+              </StickerChip>
+              <span className="font-mono text-[11px] font-semibold text-muted">
+                Evaluasi 4 Minggu Terakhir
+              </span>
+            </div>
+            <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
+              {progress.overallVerdict.headline}
+            </h2>
+            <p className="text-xs leading-relaxed text-muted sm:text-sm">
+              {progress.overallVerdict.explanation}
+            </p>
+          </div>
+          <Link href="/progress/races" className="shrink-0">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="min-h-[44px] gap-1.5"
+            >
+              <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Rekap Lomba</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+          {progress.overallVerdict.signals.map((sig) => {
+            const IconComp =
+              sig.direction === "up"
+                ? TrendingUp
+                : sig.direction === "down"
+                  ? TrendingDown
+                  : Minus;
+            const iconTone =
+              sig.tone === "positive"
+                ? "text-zone-easy-strong dark:text-zone-easy"
+                : sig.tone === "warning"
+                  ? "text-warning-strong dark:text-warning"
+                  : "text-muted";
+            return (
+              <div
+                key={sig.id}
+                className="flex flex-col justify-between gap-1 rounded-xl border border-border bg-surface-2 p-3"
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
+                    {sig.label}
+                  </span>
+                  <IconComp
+                    className={`h-3.5 w-3.5 shrink-0 ${iconTone}`}
+                    aria-hidden="true"
+                  />
+                </div>
+                <p className="font-display text-lg font-extrabold text-foreground tabular-nums sm:text-xl">
+                  {sig.value}
+                </p>
+                <p className="text-[11px] leading-snug text-muted tabular-nums">
+                  {sig.deltaText}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </BentoCard>
       {!progress.hasActivePlan ? (
         <BentoCard
           variant="accent"
@@ -218,33 +340,68 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
           </div>
 
           {visibleVolume.length > 0 ? (
-            <div className="rounded-xl border border-border bg-surface-2 p-3">
+            <div className="space-y-2.5 rounded-xl border border-border bg-surface-2 p-3">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 360 150"
+                viewBox="0 0 360 158"
                 role="img"
                 aria-label="Grafik perbandingan volume lari mingguan rencana dan aktual"
-                className="h-40 w-full overflow-visible"
+                className="h-44 w-full overflow-visible"
               >
                 <title>Volume Mingguan Rencana vs Aktual</title>
-                <line
-                  x1="12"
-                  y1="122"
-                  x2="348"
-                  y2="122"
-                  className="stroke-border-strong/40"
-                  strokeWidth="1.5"
-                />
+                {/* Horizontal gridlines + Y-axis labels */}
+                {volumeTicks.map((tick, tIdx) => {
+                  const yPos = 24 + (tIdx / 2) * 98;
+                  return (
+                    <g key={tIdx}>
+                      <line
+                        x1="34"
+                        y1={yPos}
+                        x2="352"
+                        y2={yPos}
+                        className={
+                          tIdx === 2
+                            ? "stroke-border-strong/40"
+                            : "stroke-border"
+                        }
+                        strokeWidth={tIdx === 2 ? "1.5" : "1"}
+                        strokeDasharray={tIdx === 2 ? undefined : "3 3"}
+                      />
+                      <text
+                        x="28"
+                        y={yPos + 3}
+                        textAnchor="end"
+                        className="fill-muted font-mono text-[9px] tabular-nums"
+                      >
+                        {tick}
+                      </text>
+                    </g>
+                  );
+                })}
                 {visibleVolume.map((w, idx) => {
-                  const slotW = 336 / Math.max(1, visibleVolume.length);
-                  const groupX = 12 + idx * slotW + slotW * 0.18;
-                  const barW = Math.min(18, Math.max(7, slotW * 0.28));
-                  const planH = Math.round((w.plannedKm / maxVolumeKm) * 96);
-                  const actualH = Math.round((w.actualKm / maxVolumeKm) * 96);
+                  const plotX = 38;
+                  const plotW = 312;
+                  const slotW = plotW / Math.max(1, visibleVolume.length);
+                  const groupX = plotX + idx * slotW + slotW * 0.14;
+                  const hasPlanned = progress.hasActivePlan && w.plannedKm > 0;
+                  const barW = hasPlanned
+                    ? Math.min(18, Math.max(8, slotW * 0.3))
+                    : Math.min(26, Math.max(12, slotW * 0.52));
+                  const planH = Math.round((w.plannedKm / maxVolumeKm) * 98);
+                  const actualH = Math.round((w.actualKm / maxVolumeKm) * 98);
+                  const actualTopY = 122 - actualH;
+                  const centerLabelX = hasPlanned
+                    ? groupX + barW + 1.5
+                    : groupX + barW / 2;
+                  const axisLabel = w.label ?? `M${w.weekIndex}`;
 
                   return (
-                    <g key={w.weekIndex}>
-                      {progress.hasActivePlan ? (
+                    <g
+                      key={`${w.weekIndex}-${axisLabel}`}
+                      onClick={() => setSelectedVolumeIdx(idx)}
+                      className="cursor-pointer"
+                    >
+                      {hasPlanned ? (
                         <>
                           <rect
                             x={groupX}
@@ -257,7 +414,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                           />
                           <rect
                             x={groupX + barW + 3}
-                            y={122 - actualH}
+                            y={actualTopY}
                             width={barW}
                             height={Math.max(2, actualH)}
                             rx="3"
@@ -266,28 +423,62 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                         </>
                       ) : (
                         <rect
-                          x={groupX + barW * 0.5}
-                          y={122 - actualH}
-                          width={barW * 1.4}
+                          x={groupX}
+                          y={actualTopY}
+                          width={barW}
                           height={Math.max(2, actualH)}
                           rx="3"
-                          className="fill-primary"
+                          className={
+                            w.isHistorical
+                              ? "fill-secondary/80"
+                              : "fill-primary"
+                          }
                         />
                       )}
+                      {w.actualKm > 0 ? (
+                        <text
+                          x={
+                            hasPlanned
+                              ? groupX + barW + 3 + barW / 2
+                              : groupX + barW / 2
+                          }
+                          y={Math.max(12, actualTopY - 4)}
+                          textAnchor="middle"
+                          className="fill-foreground font-mono text-[8.5px] font-bold tabular-nums"
+                        >
+                          {w.actualKm.toFixed(0)}
+                        </text>
+                      ) : null}
                       <text
-                        x={groupX + barW}
-                        y="138"
+                        x={centerLabelX}
+                        y="140"
                         textAnchor="middle"
-                        className="fill-muted font-mono text-[9px]"
+                        className="fill-muted font-mono text-[8.5px]"
                       >
-                        M{w.weekIndex}
+                        {axisLabel}
                       </text>
                     </g>
                   );
                 })}
               </svg>
 
-              <div className="mt-2 flex flex-wrap items-center gap-4 font-mono text-[11px] text-muted">
+              {activeVolumePoint ? (
+                <p className="rounded-lg border border-border bg-surface px-2.5 py-1.5 font-mono text-[11px] text-foreground tabular-nums">
+                  <strong>
+                    {activeVolumePoint.label ??
+                      `Minggu ${activeVolumePoint.weekIndex}`}
+                  </strong>
+                  : {activeVolumePoint.actualKm.toFixed(1).replace(".", ",")} km
+                  tercatat
+                  {activeVolumePoint.plannedKm > 0
+                    ? ` (target ${activeVolumePoint.plannedKm.toFixed(1).replace(".", ",")} km · ${activeVolumePoint.adherencePct}%)`
+                    : activeVolumePoint.isHistorical
+                      ? " (riwayat sebelum rencana)"
+                      : ""}
+                </p>
+              ) : null}
+
+              <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-muted">
                 {progress.hasActivePlan ? (
                   <span className="inline-flex items-center gap-1.5">
                     <span className="inline-block h-2.5 w-2.5 rounded-xs border border-border-strong/30 bg-surface-3" />
@@ -296,8 +487,14 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                 ) : null}
                 <span className="inline-flex items-center gap-1.5">
                   <span className="inline-block h-2.5 w-2.5 rounded-xs bg-primary" />
-                  Jarak Lari Tercatat (km)
+                  Jarak Rencana Tercatat (km)
                 </span>
+                {visibleVolume.some((v) => v.isHistorical) ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block h-2.5 w-2.5 rounded-xs bg-secondary/80" />
+                    Riwayat Jam Tangan
+                  </span>
+                ) : null}
               </div>
             </div>
           ) : null}
@@ -367,36 +564,87 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
               </h2>
             </div>
 
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setShowTrendTable((prev) => !prev)}
-              className="gap-1.5 border border-border"
-            >
-              <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{showTrendTable ? "Sembunyikan Tabel" : "Tabel Data"}</span>
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <StickerChip variant={easyVerdictChipVariant} size="sm">
+                {progress.easyTrendVerdictLabel}
+              </StickerChip>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowTrendTable((prev) => !prev)}
+                className="gap-1.5 border border-border"
+              >
+                <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {showTrendTable ? "Sembunyikan Tabel" : "Tabel Data"}
+                </span>
+              </Button>
+            </div>
           </div>
 
           {trendPoints.length > 0 ? (
-            <div className="rounded-xl border border-border bg-surface-2 p-3">
+            <div className="space-y-2.5 rounded-xl border border-border bg-surface-2 p-3">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 360 140"
+                viewBox="0 0 360 152"
                 role="img"
                 aria-label="Grafik tren pace easy dan rata-rata detak jantung"
-                className="h-36 w-full overflow-visible"
+                className="h-40 w-full overflow-visible"
               >
                 <title>Tren Pace Easy dan Detak Jantung</title>
-                <line
-                  x1="16"
-                  y1="112"
-                  x2="344"
-                  y2="112"
-                  className="stroke-border-strong/30"
-                  strokeWidth="1"
-                />
+                {/* Reference lines + left pace / right HR labels */}
+                {[20, 62, 104].map((yPos, rIdx) => (
+                  <line
+                    key={yPos}
+                    x1="44"
+                    y1={yPos}
+                    x2="316"
+                    y2={yPos}
+                    className={
+                      rIdx === 2 ? "stroke-border-strong/30" : "stroke-border"
+                    }
+                    strokeWidth="1"
+                    strokeDasharray={rIdx === 2 ? undefined : "3 3"}
+                  />
+                ))}
+                <text
+                  x="40"
+                  y="24"
+                  textAnchor="end"
+                  className="fill-primary font-mono text-[8.5px] font-semibold tabular-nums"
+                >
+                  {formatPaceSecPerKmId(Math.round(minPace)).replace("/km", "")}
+                </text>
+                <text
+                  x="40"
+                  y="108"
+                  textAnchor="end"
+                  className="fill-muted font-mono text-[8.5px] tabular-nums"
+                >
+                  {formatPaceSecPerKmId(Math.round(maxPace)).replace("/km", "")}
+                </text>
+                {hrValues.length > 0 ? (
+                  <>
+                    <text
+                      x="320"
+                      y="24"
+                      textAnchor="start"
+                      className="fill-secondary font-mono text-[8.5px] font-semibold tabular-nums"
+                    >
+                      {Math.round(maxHr)}
+                    </text>
+                    <text
+                      x="320"
+                      y="108"
+                      textAnchor="start"
+                      className="fill-muted font-mono text-[8.5px] tabular-nums"
+                    >
+                      {Math.round(minHr)}
+                    </text>
+                  </>
+                ) : null}
+
                 {trendPoints.length >= 2 ? (
                   <polyline
                     fill="none"
@@ -407,8 +655,8 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                     points={trendPoints
                       .map((p, idx) => {
                         const x =
-                          16 +
-                          (idx / Math.max(1, trendPoints.length - 1)) * 328;
+                          48 +
+                          (idx / Math.max(1, trendPoints.length - 1)) * 264;
                         // Faster pace (smaller sec/km) sits higher on the chart
                         const norm = 1 - (p.paceSecPerKm - minPace) / paceSpan;
                         const y = 104 - norm * 84;
@@ -429,8 +677,8 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                       .map((p, idx) => {
                         if (p.avgHr === null) return null;
                         const x =
-                          16 +
-                          (idx / Math.max(1, trendPoints.length - 1)) * 328;
+                          48 +
+                          (idx / Math.max(1, trendPoints.length - 1)) * 264;
                         const norm = (p.avgHr - minHr) / hrSpan;
                         const y = 104 - norm * 84;
                         return `${x.toFixed(1)},${y.toFixed(1)}`;
@@ -444,30 +692,70 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                   const x =
                     trendPoints.length === 1
                       ? 180
-                      : 16 + (idx / (trendPoints.length - 1)) * 328;
+                      : 48 + (idx / (trendPoints.length - 1)) * 264;
                   const norm = 1 - (p.paceSecPerKm - minPace) / paceSpan;
                   const y = 104 - norm * 84;
+                  const active =
+                    activeTrendPoint?.date === p.date &&
+                    activeTrendPoint?.paceSecPerKm === p.paceSecPerKm;
                   return (
                     <circle
                       key={`${p.date}-${idx}`}
                       cx={x}
                       cy={y}
-                      r="4"
-                      className="fill-primary stroke-surface"
+                      r={active ? "5.5" : "4"}
+                      onClick={() => setSelectedTrendIdx(idx)}
+                      className="cursor-pointer fill-primary stroke-surface"
                       strokeWidth="2"
                     />
                   );
                 })}
+
+                {trendPoints.length > 0 ? (
+                  <>
+                    <text
+                      x="48"
+                      y="134"
+                      textAnchor="start"
+                      className="fill-muted font-mono text-[8.5px]"
+                    >
+                      {formatIsoDateShortId(trendPoints[0]!.date)}
+                    </text>
+                    {trendPoints.length > 1 ? (
+                      <text
+                        x="312"
+                        y="134"
+                        textAnchor="end"
+                        className="fill-muted font-mono text-[8.5px]"
+                      >
+                        {formatIsoDateShortId(
+                          trendPoints[trendPoints.length - 1]!.date,
+                        )}
+                      </text>
+                    ) : null}
+                  </>
+                ) : null}
               </svg>
 
-              <div className="mt-2 flex flex-wrap items-center gap-4 font-mono text-[11px] text-muted">
+              {activeTrendPoint ? (
+                <p className="rounded-lg border border-border bg-surface px-2.5 py-1.5 font-mono text-[11px] text-foreground tabular-nums">
+                  <strong>{formatIsoDateShortId(activeTrendPoint.date)}</strong>{" "}
+                  · {activeTrendPoint.distanceKm.toFixed(1).replace(".", ",")}{" "}
+                  km · {formatPaceSecPerKmId(activeTrendPoint.paceSecPerKm)}
+                  {activeTrendPoint.avgHr
+                    ? ` · ${activeTrendPoint.avgHr} denyut/menit`
+                    : ""}
+                </p>
+              ) : null}
+
+              <div className="flex flex-wrap items-center gap-4 font-mono text-[11px] text-muted">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="inline-block h-1 w-4 rounded-full bg-primary" />
-                  Kecepatan Lari Santai (makin tinggi = makin cepat)
+                  Kecepatan Lari Santai (kiri, atas = lebih cepat)
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="inline-block h-1 w-4 rounded-full bg-secondary" />
-                  Detak Jantung Rata-rata
+                  Detak Jantung (kanan, denyut/menit)
                 </span>
               </div>
             </div>
@@ -576,7 +864,13 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
               <span className="mt-0.5 block font-mono text-base font-bold text-foreground tabular-nums">
                 {progress.banister.currentCtl.toFixed(1)}
               </span>
-              <span className="block text-[10px] text-muted">6 minggu</span>
+              <span className="block text-[10px] text-muted tabular-nums">
+                {progress.overallVerdict.ctlDelta28d >= 0.5
+                  ? `+${progress.overallVerdict.ctlDelta28d.toFixed(1)} vs 28 hari lalu`
+                  : progress.overallVerdict.ctlDelta28d <= -0.5
+                    ? `${progress.overallVerdict.ctlDelta28d.toFixed(1)} vs 28 hari lalu`
+                    : "6 minggu terakhir"}
+              </span>
             </div>
             <div className="rounded-xl border border-border bg-surface-2 p-2.5 text-center">
               <span className="block font-mono text-[10px] text-muted uppercase">
@@ -612,14 +906,14 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                 );
                 const ctlPath = pts
                   .map((p, idx) => {
-                    const x = 16 + (idx / Math.max(1, pts.length - 1)) * 328;
+                    const x = 34 + (idx / Math.max(1, pts.length - 1)) * 314;
                     const y = 104 - (p.ctl / maxLoadVal) * 84;
                     return `${x.toFixed(1)},${y.toFixed(1)}`;
                   })
                   .join(" ");
                 const atlPath = pts
                   .map((p, idx) => {
-                    const x = 16 + (idx / Math.max(1, pts.length - 1)) * 328;
+                    const x = 34 + (idx / Math.max(1, pts.length - 1)) * 314;
                     const y = 104 - (p.atl / maxLoadVal) * 84;
                     return `${x.toFixed(1)},${y.toFixed(1)}`;
                   })
@@ -627,20 +921,45 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                 return (
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 360 120"
+                    viewBox="0 0 360 132"
                     role="img"
                     aria-label="Grafik perbandingan daya tahan dan rasa lelah selama 28 hari terakhir"
-                    className="h-32 w-full overflow-visible"
+                    className="h-36 w-full overflow-visible"
                   >
                     <title>Grafik Daya Tahan dan Rasa Lelah 28 Hari</title>
                     <line
-                      x1="16"
+                      x1="34"
+                      y1="20"
+                      x2="348"
+                      y2="20"
+                      className="stroke-border"
+                      strokeWidth="1"
+                      strokeDasharray="3 3"
+                    />
+                    <line
+                      x1="34"
                       y1="104"
-                      x2="344"
+                      x2="348"
                       y2="104"
                       className="stroke-border-strong/30"
                       strokeWidth="1"
                     />
+                    <text
+                      x="28"
+                      y="24"
+                      textAnchor="end"
+                      className="fill-muted font-mono text-[8.5px] tabular-nums"
+                    >
+                      {Math.round(maxLoadVal)}
+                    </text>
+                    <text
+                      x="28"
+                      y="108"
+                      textAnchor="end"
+                      className="fill-muted font-mono text-[8.5px] tabular-nums"
+                    >
+                      0
+                    </text>
                     <polyline
                       fill="none"
                       strokeWidth="2.5"
@@ -658,6 +977,22 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                       className="stroke-warning-strong dark:stroke-warning"
                       points={atlPath}
                     />
+                    <text
+                      x="34"
+                      y="122"
+                      textAnchor="start"
+                      className="fill-muted font-mono text-[8.5px]"
+                    >
+                      28 hari lalu
+                    </text>
+                    <text
+                      x="348"
+                      y="122"
+                      textAnchor="end"
+                      className="fill-muted font-mono text-[8.5px]"
+                    >
+                      Hari ini
+                    </text>
                   </svg>
                 );
               })()}
@@ -777,7 +1112,9 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                         />
                       </div>
                       <span className="font-mono text-[10px] text-muted tabular-nums">
-                        M{bar.weekIndex}
+                        {bar.weekIndex < 0
+                          ? `-${Math.abs(bar.weekIndex)}`
+                          : `M${bar.weekIndex}`}
                       </span>
                     </div>
                   );
@@ -1057,7 +1394,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                     </span>
                     <span className="font-mono text-[11px] text-muted tabular-nums">
                       {zone.minBpm}–{zone.maxBpm} denyut/menit · {zone.pct}% (
-                      {zone.minutes} mnt)
+                      {zone.minutes} menit)
                     </span>
                   </div>
                   <div className="h-2 w-full overflow-hidden rounded-full bg-surface-3">
@@ -1292,106 +1629,78 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
         </div>
       </BentoCard>
 
-      {/* FR-43: Post-Race Reports */}
-      {progress.raceReports.length > 0 ? (
-        <BentoCard className="space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Race Recap Gateway + Recent Preview */}
+      <BentoCard className="space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="space-y-0.5">
             <div className="flex items-center gap-2">
               <Flag className="h-4 w-4 text-secondary" aria-hidden="true" />
               <h2 className="font-mono text-xs font-bold tracking-wider text-muted uppercase">
-                Laporan Lomba
+                Rekap Lomba &amp; Riwayat Event
               </h2>
             </div>
-            {progress.raceReports.some((r) => r.isMainRace) ? (
-              <Link href="/onboarding">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  className="gap-1.5"
-                >
-                  <span>Mulai Blok Baru</span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </Button>
-              </Link>
-            ) : null}
+            <p className="text-xs leading-relaxed text-muted">
+              {progress.raceRecapStats.pbTrendSummary}
+            </p>
           </div>
+          <Link href="/progress/races" className="shrink-0">
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              className="min-h-[44px] gap-1.5"
+            >
+              <span>Buka Halaman Rekap Lomba</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+          </Link>
+        </div>
 
-          <div className="space-y-3">
-            {progress.raceReports.map((report) => (
+        {progress.raceReports.length > 0 ? (
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {progress.raceReports.slice(0, 2).map((report) => (
               <div
                 key={report.activityId}
-                className="space-y-2.5 rounded-xl border border-border bg-surface-2 p-3.5 text-xs"
+                className="space-y-1.5 rounded-xl border border-border bg-surface-2 p-3 text-xs"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <StickerChip variant="volt">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <StickerChip variant="volt" size="sm">
                       {report.distanceLabel}
                     </StickerChip>
-                    <span className="font-mono font-bold text-foreground">
-                      {report.dateIso}
-                    </span>
+                    {report.isPersonalBest ? (
+                      <StickerChip variant="easy" size="sm">
+                        Rekor Pribadi
+                      </StickerChip>
+                    ) : null}
                   </div>
-                  {report.hasLateHrDrift ? (
-                    <StickerChip variant="steady">
-                      Detak Jantung Naik di Akhir
-                    </StickerChip>
-                  ) : null}
+                  <span className="font-mono text-[11px] text-muted tabular-nums">
+                    {report.dateIso}
+                  </span>
                 </div>
-
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <div className="rounded-lg border border-border bg-surface p-2.5">
-                    <p className="text-[10px] font-bold tracking-wider text-muted uppercase">
-                      Waktu Resmi vs Prediksi Sebelum Lomba
-                    </p>
-                    <p className="mt-1 font-mono text-sm font-bold text-foreground tabular-nums">
-                      {report.officialTimeLabel}
-                      {report.predictedRangeLabel
-                        ? ` (prediksi ${report.predictedRangeLabel})`
-                        : ""}
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-border bg-surface p-2.5">
-                    <p className="text-[10px] font-bold tracking-wider text-muted uppercase">
-                      Paruh Pertama vs Paruh Kedua
-                    </p>
-                    <p className="mt-1 font-mono text-sm font-bold text-foreground tabular-nums">
-                      {report.firstHalfPaceLabel && report.secondHalfPaceLabel
-                        ? `${report.firstHalfPaceLabel} → ${report.secondHalfPaceLabel}`
-                        : "Data per-titik belum tersedia"}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-muted">
-                      {report.splitSummaryLabel}
-                    </p>
-                  </div>
-                </div>
-
-                {report.fiveKmSplits.length > 0 ? (
-                  <div className="space-y-1">
-                    <p className="font-mono text-[10px] font-bold tracking-wider text-muted uppercase">
-                      Pace per 5 km
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {report.fiveKmSplits.map((sp) => (
-                        <span
-                          key={sp.kmLabel}
-                          className="rounded-lg border border-border bg-surface px-2 py-1 font-mono text-[11px] text-foreground tabular-nums"
-                        >
-                          {sp.kmLabel}: {sp.paceLabel} ({sp.durationLabel})
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
-
-                <p className="leading-relaxed text-foreground">
-                  {report.nextBlockNote}
+                <p className="truncate font-sans text-sm font-bold text-foreground">
+                  {report.raceName ?? `Lomba ${report.distanceLabel}`}
                 </p>
+                <div className="flex flex-wrap items-baseline justify-between gap-2 font-mono tabular-nums">
+                  <span className="text-base font-extrabold text-foreground">
+                    {report.officialTimeLabel}
+                  </span>
+                  <span className="text-[11px] text-muted">
+                    {report.paceLabel}
+                  </span>
+                </div>
               </div>
             ))}
           </div>
-        </BentoCard>
-      ) : null}
+        ) : (
+          <div className="rounded-xl border border-border bg-surface-2 p-3.5 text-xs leading-relaxed text-muted">
+            Belum ada lomba yang ditandai. Di halaman{" "}
+            <strong className="text-foreground">Rekap Lomba</strong> kamu bisa
+            mencatat lomba baru atau menandai riwayat lari dari jam tanganmu
+            sebagai event resmi.
+          </div>
+        )}
+      </BentoCard>
 
       <Sheet
         open={raceOpen}
@@ -1409,16 +1718,34 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
             tanganmu.
           </p>
 
+          <div className="space-y-1.5">
+            <label
+              htmlFor="quick-race-name"
+              className="block text-xs font-semibold text-foreground"
+            >
+              Nama Lomba / Event (opsional)
+            </label>
+            <input
+              id="quick-race-name"
+              type="text"
+              maxLength={120}
+              value={raceName}
+              onChange={(e) => setRaceName(e.target.value)}
+              placeholder="Contoh: Jakarta Running Festival 10K"
+              className="min-h-[44px] w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+            />
+          </div>
+
           <div className="space-y-2">
             <span className="block text-xs font-semibold text-foreground">
               Jarak Lomba / Tes
             </span>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {[
-                { label: "5K", meters: 5_000, defaultMin: 30 },
-                { label: "10K", meters: 10_000, defaultMin: 60 },
-                { label: "Half Marathon", meters: 21_097, defaultMin: 135 },
-                { label: "Marathon", meters: 42_195, defaultMin: 285 },
+                { label: "5K", meters: 5_000, defaultSec: 1_800 },
+                { label: "10K", meters: 10_000, defaultSec: 3_600 },
+                { label: "Half Marathon", meters: 21_097, defaultSec: 8_100 },
+                { label: "Marathon", meters: 42_195, defaultSec: 17_100 },
               ].map((opt) => (
                 <button
                   key={opt.label}
@@ -1426,7 +1753,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                   aria-pressed={raceDistanceM === opt.meters}
                   onClick={() => {
                     setRaceDistanceM(opt.meters);
-                    setRaceMinutes(opt.defaultMin);
+                    setRaceSeconds(opt.defaultSec);
                   }}
                   className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
                     raceDistanceM === opt.meters
@@ -1441,21 +1768,14 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
           </div>
 
           <div className="space-y-1.5">
-            <label
-              htmlFor="race-result-minutes"
-              className="block text-xs font-semibold text-foreground"
-            >
-              Waktu Finis (menit)
-            </label>
-            <input
-              id="race-result-minutes"
-              type="number"
-              min={10}
-              max={600}
-              step={1}
-              value={raceMinutes}
-              onChange={(e) => setRaceMinutes(Number(e.target.value))}
-              className="min-h-[44px] w-full rounded-xl border border-border bg-surface-2 px-3 py-2 font-mono text-sm font-bold text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+            <span className="block text-xs font-semibold text-foreground">
+              Waktu Finis
+            </span>
+            <DurationInputs
+              idPrefix="race-result-time"
+              totalSeconds={raceSeconds}
+              onChange={(secs) => setRaceSeconds(Math.max(360, secs))}
+              labels={{ hours: "Jam", minutes: "Menit", seconds: "Detik" }}
             />
           </div>
 
@@ -1465,10 +1785,16 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
               variant="ghost"
               size="sm"
               onClick={() => setRaceOpen(false)}
+              className="min-h-[44px]"
             >
               Batal
             </Button>
-            <Button type="submit" variant="primary" disabled={savingRace}>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={savingRace}
+              className="min-h-[44px]"
+            >
               {savingRace ? "Menyimpan..." : "Simpan & Hitung Ulang"}
             </Button>
           </div>

@@ -1,3 +1,4 @@
+import { formatIsoDateShortId } from "@/lib/i18n/training-ui";
 import type {
   DbPlanWeekRow,
   DbSessionLogSummary,
@@ -47,6 +48,8 @@ export interface WeeklyVolumePoint {
   plannedKm: number;
   actualKm: number;
   adherencePct: number;
+  label?: string;
+  isHistorical?: boolean;
 }
 
 export interface EasyEfficiencyPoint {
@@ -122,12 +125,39 @@ export interface WeeklyCoachDigest {
   showEvaluationBadge: boolean;
 }
 
+export type EasyTrendVerdict =
+  "improving" | "steady" | "declining" | "insufficient";
+
+export interface ProgressSignalTile {
+  id: "volume" | "efficiency" | "endurance" | "readiness";
+  label: string;
+  value: string;
+  deltaText: string;
+  direction: "up" | "down" | "neutral";
+  tone: "positive" | "warning" | "neutral";
+}
+
+export interface ProgressOverallVerdict {
+  status: "improving" | "steady" | "recovering" | "starting";
+  badgeLabel: string;
+  headline: string;
+  explanation: string;
+  ctlDelta28d: number;
+  volume4wKm: number;
+  prevVolume4wKm: number;
+  volumeDeltaPct: number | null;
+  signals: ProgressSignalTile[];
+}
+
 export interface ProgressBundle {
   hasActivePlan: boolean;
+  overallVerdict: ProgressOverallVerdict;
   weeklyVolume: WeeklyVolumePoint[];
   volumeSummary: string;
   easyTrend: EasyEfficiencyPoint[];
   easyTrendSummary: string;
+  easyTrendVerdict: EasyTrendVerdict;
+  easyTrendVerdictLabel: string;
   banister: BanisterFitnessSnapshot;
   consistency: ConsistencyWeekPoint[];
   consistencyPctOverall: number;
@@ -211,14 +241,19 @@ export function computeWeeklyVolumeSeries(options: {
       }
     }
 
-    const series: WeeklyVolumePoint[] = bucketKm.map((km, idx) => ({
-      weekIndex: idx + 1,
-      phase: "base",
-      isCutback: false,
-      plannedKm: 0,
-      actualKm: Math.round(km * 10) / 10,
-      adherencePct: 0,
-    }));
+    const series: WeeklyVolumePoint[] = bucketKm.map((km, idx) => {
+      const weekMonday = addDaysIso(oldestMonday, idx * 7);
+      return {
+        weekIndex: idx + 1,
+        phase: "base",
+        isCutback: false,
+        plannedKm: 0,
+        actualKm: Math.round(km * 10) / 10,
+        adherencePct: 0,
+        label: formatIsoDateShortId(weekMonday),
+        isHistorical: true,
+      };
+    });
     const totalActual =
       Math.round(series.reduce((sum, p) => sum + p.actualKm, 0) * 10) / 10;
 
@@ -291,9 +326,44 @@ export function computeWeeklyVolumeSeries(options: {
       plannedKm,
       actualKm,
       adherencePct,
+      label: `M${w.weekIndex}`,
+      isHistorical: false,
     });
   }
 
+  // When a plan was recently started and watch history exists, prepend pre-plan Monday–Sunday weeks
+  const historicalPoints: WeeklyVolumePoint[] = [];
+  if (activities.length > 0 && series.length < 8) {
+    const maxHistorical = 8 - series.length;
+    const rawHistorical: WeeklyVolumePoint[] = [];
+    for (let offset = maxHistorical; offset >= 1; offset--) {
+      const weekMonday = addDaysIso(basePlanMonday, -offset * 7);
+      const weekSunday = addDaysIso(weekMonday, 6);
+      let weekM = 0;
+      for (const act of activities) {
+        const actIso = act.startedAt.slice(0, 10);
+        if (actIso >= weekMonday && actIso <= weekSunday) {
+          weekM += act.distanceM;
+        }
+      }
+      rawHistorical.push({
+        weekIndex: -offset,
+        phase: "base",
+        isCutback: false,
+        plannedKm: 0,
+        actualKm: Math.round((weekM / 1000) * 10) / 10,
+        adherencePct: 0,
+        label: formatIsoDateShortId(weekMonday),
+        isHistorical: true,
+      });
+    }
+    const firstNonZeroIdx = rawHistorical.findIndex((p) => p.actualKm > 0);
+    if (firstNonZeroIdx >= 0) {
+      historicalPoints.push(...rawHistorical.slice(firstNonZeroIdx));
+    }
+  }
+
+  const combinedSeries = [...historicalPoints, ...series];
   const activeSeries = series.filter((p) => p.plannedKm > 0);
   const avgActual =
     activeSeries.length > 0
@@ -311,20 +381,37 @@ export function computeWeeklyVolumeSeries(options: {
         )
       : 0;
 
-  const summary =
-    avgActual > 0
-      ? `Rata-rata jarak lari ${avgActual.toFixed(1).replace(".", ",")} km/minggu (${avgAdherence}% dari target).`
-      : "Selesaikan sesi lari minggu ini atau sinkronkan jam tangan untuk mengisi grafik jarak lari Anda.";
+  let summary =
+    "Selesaikan sesi lari minggu ini atau sinkronkan jam tangan untuk mengisi grafik jarak lari Anda.";
+  if (avgActual > 0) {
+    summary = `Rata-rata jarak lari ${avgActual.toFixed(1).replace(".", ",")} km/minggu (${avgAdherence}% dari target).`;
+  } else if (historicalPoints.length > 0) {
+    const recent4Hist = historicalPoints.slice(-4);
+    const histAvg =
+      Math.round(
+        (recent4Hist.reduce((sum, p) => sum + p.actualKm, 0) /
+          recent4Hist.length) *
+          10,
+      ) / 10;
+    summary = `Rata-rata riwayat ${recent4Hist.length} minggu terakhir sebelum rencana aktif: ${histAvg.toFixed(1).replace(".", ",")} km/minggu. Selesaikan sesi minggu ini untuk membandingkannya dengan target baru.`;
+  }
 
-  return { series, summary };
+  return { series: combinedSeries, summary };
 }
 
 export function computeEasyPaceHrTrend(options: {
   sessions: DbSessionRow[];
   logs: DbSessionLogSummary[];
   activities: ProgressActivityInput[];
-}): { points: EasyEfficiencyPoint[]; summary: string } {
-  const { sessions, logs, activities } = options;
+  hrMax?: number | null;
+  easyHrMaxBpm?: number | null;
+}): {
+  points: EasyEfficiencyPoint[];
+  summary: string;
+  verdict: EasyTrendVerdict;
+  verdictLabel: string;
+} {
+  const { sessions, logs, activities, hrMax, easyHrMaxBpm } = options;
 
   const activityBySession = new Map<string, ProgressActivityInput>();
   for (const act of activities) {
@@ -377,13 +464,23 @@ export function computeEasyPaceHrTrend(options: {
     });
   }
 
-  // Fallback: include unmatched running watch activities if user hasn't matched sessions yet
+  // Fallback: include unmatched easy/moderate watch activities (filtering high-HR races/intervals)
   if (points.length === 0 && activities.length > 0) {
-    const sorted = [...activities].sort((a, b) =>
-      a.startedAt.localeCompare(b.startedAt),
+    const sorted = [...activities]
+      .filter((act) => act.distanceM >= 1000 && act.movingTimeS >= 180)
+      .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+    const easyHrCap =
+      easyHrMaxBpm && easyHrMaxBpm > 100
+        ? easyHrMaxBpm + 14
+        : hrMax && hrMax > 130
+          ? Math.round(hrMax * 0.84)
+          : 172;
+    const easyFiltered = sorted.filter(
+      (act) => act.avgHr === null || act.avgHr <= easyHrCap,
     );
-    for (const act of sorted.slice(-10)) {
-      if (act.distanceM < 1000 || act.movingTimeS < 180) continue;
+    const sourceRuns = easyFiltered.length >= 2 ? easyFiltered : sorted;
+
+    for (const act of sourceRuns.slice(-12)) {
       const paceSecPerKm = Math.round(act.movingTimeS / (act.distanceM / 1000));
       const gapSecPerKm = computeGradeAdjustedPaceSecPerKm({
         distanceM: act.distanceM,
@@ -414,6 +511,8 @@ export function computeEasyPaceHrTrend(options: {
       points: [],
       summary:
         "Belum ada catatan lari santai dengan data kecepatan dan detak jantung untuk ditampilkan.",
+      verdict: "insufficient",
+      verdictLabel: "Data Awal",
     };
   }
 
@@ -422,23 +521,60 @@ export function computeEasyPaceHrTrend(options: {
     return {
       points,
       summary: `Catatan awal: kecepatan ${formatPaceSecPerKmId(p.paceSecPerKm)}${p.avgHr ? ` dengan detak jantung ${p.avgHr} denyut/menit` : ""}. Tambah minimal 2 lari lagi untuk melihat perkembangannya.`,
+      verdict: "insufficient",
+      verdictLabel: "Data Awal",
     };
   }
 
-  const first = points[0];
-  const latest = points[points.length - 1];
-  const paceDelta = first.paceSecPerKm - latest.paceSecPerKm; // positive => faster
-  const hrDelta =
-    first.avgHr && latest.avgHr ? first.avgHr - latest.avgHr : null; // positive => lower HR
+  const sliced = points.slice(-12);
+  const first = sliced[0];
+  const latest = sliced[sliced.length - 1];
 
-  let summary = `Terakhir tercatat ${formatPaceSecPerKmId(latest.paceSecPerKm)}${latest.avgHr ? ` (${latest.avgHr} denyut/menit)` : ""} dibanding awal ${formatPaceSecPerKmId(first.paceSecPerKm)}.`;
-  if (paceDelta > 3 && (hrDelta === null || hrDelta >= 0)) {
-    summary = `Lari santai makin cepat dan enteng: kecepatan membaik ${paceDelta} detik/km${hrDelta && hrDelta > 0 ? ` dengan detak jantung lebih tenang (turun ${hrDelta} denyut/menit)` : ""}.`;
-  } else if (hrDelta !== null && hrDelta >= 3) {
-    summary = `Jantung makin kuat dan hemat tenaga: detak jantung turun ${hrDelta} denyut/menit (${first.avgHr} → ${latest.avgHr}) saat lari santai.`;
+  let paceDelta = first.paceSecPerKm - latest.paceSecPerKm;
+  let hrDelta: number | null =
+    first.avgHr && latest.avgHr ? first.avgHr - latest.avgHr : null;
+
+  if (sliced.length >= 4) {
+    const mid = Math.floor(sliced.length / 2);
+    const early = sliced.slice(0, mid);
+    const recent = sliced.slice(mid);
+    const avgPace = (arr: EasyEfficiencyPoint[]) =>
+      Math.round(arr.reduce((s, p) => s + p.paceSecPerKm, 0) / arr.length);
+    const avgHrFn = (arr: EasyEfficiencyPoint[]) => {
+      const valid = arr.filter((p) => p.avgHr !== null);
+      if (valid.length === 0) return null;
+      return Math.round(
+        valid.reduce((s, p) => s + (p.avgHr ?? 0), 0) / valid.length,
+      );
+    };
+    paceDelta = avgPace(early) - avgPace(recent);
+    const earlyHr = avgHrFn(early);
+    const recentHr = avgHrFn(recent);
+    hrDelta = earlyHr !== null && recentHr !== null ? earlyHr - recentHr : null;
   }
 
-  return { points: points.slice(-12), summary };
+  let verdict: EasyTrendVerdict = "steady";
+  let verdictLabel = "Stabil";
+  let summary = `Terakhir tercatat ${formatPaceSecPerKmId(latest.paceSecPerKm)}${latest.avgHr ? ` (${latest.avgHr} denyut/menit)` : ""} dibanding awal ${formatPaceSecPerKmId(first.paceSecPerKm)}.`;
+
+  if (paceDelta > 3 && (hrDelta === null || hrDelta >= -2)) {
+    verdict = "improving";
+    verdictLabel = "Meningkat";
+    summary = `Lari santai makin cepat dan enteng: kecepatan membaik ${paceDelta} detik/km${hrDelta && hrDelta > 0 ? ` dengan detak jantung lebih tenang (turun ${hrDelta} denyut/menit)` : ""}.`;
+  } else if (hrDelta !== null && hrDelta >= 3 && paceDelta >= -5) {
+    verdict = "improving";
+    verdictLabel = "Meningkat";
+    summary = `Jantung makin kuat dan hemat tenaga: detak jantung rata-rata turun ${hrDelta} denyut/menit pada kecepatan santai.`;
+  } else if (
+    (paceDelta < -10 && (hrDelta === null || hrDelta <= 0)) ||
+    (hrDelta !== null && hrDelta <= -5 && paceDelta <= 0)
+  ) {
+    verdict = "declining";
+    verdictLabel = "Perlu Perhatian";
+    summary = `Detak jantung atau pace santai terasa sedikit lebih berat akhir-akhir ini (${formatPaceSecPerKmId(latest.paceSecPerKm)}${latest.avgHr ? `, ${latest.avgHr} denyut/menit` : ""}). Utamakan pemulihan dan jangan memaksakan kecepatan saat lari santai.`;
+  }
+
+  return { points: sliced, summary, verdict, verdictLabel };
 }
 
 /**
@@ -1091,6 +1227,186 @@ export function buildWeeklyCoachDigest(options: {
   };
 }
 
+/**
+ * Summarizes overall training direction over the last 28 days vs the previous 28 days
+ * into plain Bahasa Indonesia for immediate comprehension on /progress.
+ */
+export function computeProgressOverallVerdict(options: {
+  activities: ProgressActivityInput[];
+  easyTrend: EasyEfficiencyPoint[];
+  easyTrendVerdict: EasyTrendVerdict;
+  easyTrendVerdictLabel: string;
+  banister: BanisterFitnessSnapshot;
+  todayIso: string;
+}): ProgressOverallVerdict {
+  const {
+    activities,
+    easyTrend,
+    easyTrendVerdict,
+    easyTrendVerdictLabel,
+    banister,
+    todayIso,
+  } = options;
+
+  const recent28Start = addDaysIso(todayIso, -27);
+  const prev28Start = addDaysIso(todayIso, -55);
+  const prev28End = addDaysIso(todayIso, -28);
+
+  let recentM = 0;
+  let prevM = 0;
+  for (const act of activities) {
+    const iso = act.startedAt.slice(0, 10);
+    if (iso >= recent28Start && iso <= todayIso) {
+      recentM += act.distanceM;
+    } else if (iso >= prev28Start && iso <= prev28End) {
+      prevM += act.distanceM;
+    }
+  }
+
+  const volume4wKm = Math.round((recentM / 1000) * 10) / 10;
+  const prevVolume4wKm = Math.round((prevM / 1000) * 10) / 10;
+  const volumeDeltaPct =
+    prevVolume4wKm >= 3
+      ? Math.round(((volume4wKm - prevVolume4wKm) / prevVolume4wKm) * 100)
+      : null;
+
+  const startCtl = banister.series[0]?.ctl ?? banister.currentCtl;
+  const ctlDelta28d = Math.round((banister.currentCtl - startCtl) * 10) / 10;
+
+  const latestEasy = easyTrend[easyTrend.length - 1] ?? null;
+
+  const volumeSignal: ProgressSignalTile = {
+    id: "volume",
+    label: "Volume 4 Minggu",
+    value: `${volume4wKm.toFixed(1).replace(".", ",")} km`,
+    deltaText:
+      volumeDeltaPct !== null
+        ? `${volumeDeltaPct >= 0 ? "+" : ""}${volumeDeltaPct}% dibanding 4 minggu lalu`
+        : volume4wKm > 0
+          ? "Periode 4 minggu awal"
+          : "Belum ada jarak tercatat",
+    direction:
+      volumeDeltaPct === null
+        ? "neutral"
+        : volumeDeltaPct >= 5
+          ? "up"
+          : volumeDeltaPct <= -10
+            ? "down"
+            : "neutral",
+    tone:
+      volumeDeltaPct !== null && volumeDeltaPct >= 5 ? "positive" : "neutral",
+  };
+
+  const efficiencySignal: ProgressSignalTile = {
+    id: "efficiency",
+    label: "Efisiensi Lari Santai",
+    value: latestEasy ? formatPaceSecPerKmId(latestEasy.paceSecPerKm) : "—",
+    deltaText: latestEasy?.avgHr
+      ? `${latestEasy.avgHr} denyut/menit · ${easyTrendVerdictLabel}`
+      : easyTrendVerdictLabel,
+    direction:
+      easyTrendVerdict === "improving"
+        ? "up"
+        : easyTrendVerdict === "declining"
+          ? "down"
+          : "neutral",
+    tone:
+      easyTrendVerdict === "improving"
+        ? "positive"
+        : easyTrendVerdict === "declining"
+          ? "warning"
+          : "neutral",
+  };
+
+  const enduranceSignal: ProgressSignalTile = {
+    id: "endurance",
+    label: "Daya Tahan 6 Minggu",
+    value: banister.currentCtl.toFixed(1),
+    deltaText:
+      ctlDelta28d >= 0.5
+        ? `+${ctlDelta28d.toFixed(1)} dalam 28 hari`
+        : ctlDelta28d <= -0.5
+          ? `${ctlDelta28d.toFixed(1)} dalam 28 hari`
+          : "Stabil 28 hari terakhir",
+    direction:
+      ctlDelta28d >= 0.5 ? "up" : ctlDelta28d <= -0.5 ? "down" : "neutral",
+    tone: ctlDelta28d >= 0.5 ? "positive" : "neutral",
+  };
+
+  const readinessSignal: ProgressSignalTile = {
+    id: "readiness",
+    label: "Kesiapan Tubuh",
+    value:
+      banister.currentTsb >= 0
+        ? `+${banister.currentTsb.toFixed(1)}`
+        : banister.currentTsb.toFixed(1),
+    deltaText: banister.formLabel,
+    direction:
+      banister.formState === "fresh"
+        ? "up"
+        : banister.formState === "fatigued"
+          ? "down"
+          : "neutral",
+    tone:
+      banister.formState === "fresh"
+        ? "positive"
+        : banister.formState === "fatigued"
+          ? "warning"
+          : "neutral",
+  };
+
+  let status: ProgressOverallVerdict["status"] = "steady";
+  let badgeLabel = "Progres Stabil";
+  let headline = "Konsistensi latihanmu terjaga dengan baik.";
+  let explanation =
+    "Fondasi aerobik dan porsi latihan berjalan seimbang tanpa lonjakan kelelahan berlebih.";
+
+  if (activities.length === 0) {
+    status = "starting";
+    badgeLabel = "Mulai Mencatat";
+    headline = "Belum ada riwayat lari yang cukup untuk dianalisis.";
+    explanation =
+      "Selesaikan beberapa sesi atau sinkronkan jam tangan agar Cadenza dapat membaca perkembangan pace dan daya tahanmu.";
+  } else if (
+    banister.formState === "fatigued" ||
+    (easyTrendVerdict === "declining" && ctlDelta28d < 0)
+  ) {
+    status = "recovering";
+    badgeLabel = "Perlu Pemulihan";
+    headline = "Tubuh butuh sedikit jeda agar progres kembali naik.";
+    explanation =
+      banister.formState === "fatigued"
+        ? "Beban 7 hari terakhir lebih tinggi daripada daya tahan dasarmu. Pilih lari santai atau istirahat 1–2 hari sebelum sesi keras berikutnya."
+        : "Detak jantung saat lari santai sedikit naik akhir-akhir ini. Pertahankan pace lebih ringan hingga tubuh kembali segar.";
+  } else if (
+    easyTrendVerdict === "improving" ||
+    ctlDelta28d >= 1.5 ||
+    (volumeDeltaPct !== null && volumeDeltaPct >= 10)
+  ) {
+    status = "improving";
+    badgeLabel = "Progres Meningkat";
+    headline =
+      easyTrendVerdict === "improving"
+        ? "Kebugaranmu meningkat: lari santai makin efisien."
+        : "Daya tahan dasarmu bertumbuh positif dalam 4 minggu terakhir.";
+    explanation = `Volume 4 minggu tercatat ${volume4wKm.toFixed(1).replace(".", ",")} km dengan daya tahan ${
+      ctlDelta28d >= 0 ? `naik +${ctlDelta28d.toFixed(1)}` : "terjaga"
+    } dan status tubuh ${banister.formLabel.toLowerCase()}.`;
+  }
+
+  return {
+    status,
+    badgeLabel,
+    headline,
+    explanation,
+    ctlDelta28d,
+    volume4wKm,
+    prevVolume4wKm,
+    volumeDeltaPct,
+    signals: [volumeSignal, efficiencySignal, enduranceSignal, readinessSignal],
+  };
+}
+
 export function buildProgressBundle(options: {
   weeks: DbPlanWeekRow[];
   sessions: DbSessionRow[];
@@ -1115,12 +1431,18 @@ export function buildProgressBundle(options: {
       todayIso: options.todayIso,
     });
 
-  const { points: easyTrend, summary: easyTrendSummary } =
-    computeEasyPaceHrTrend({
-      sessions: options.sessions,
-      logs: options.logs,
-      activities: options.activities,
-    });
+  const {
+    points: easyTrend,
+    summary: easyTrendSummary,
+    verdict: easyTrendVerdict,
+    verdictLabel: easyTrendVerdictLabel,
+  } = computeEasyPaceHrTrend({
+    sessions: options.sessions,
+    logs: options.logs,
+    activities: options.activities,
+    hrMax: options.hrMax,
+    easyHrMaxBpm: options.hrZones?.easy.maxBpm ?? null,
+  });
 
   const banister = computeBanisterFitnessSeries({
     activities: options.activities,
@@ -1238,12 +1560,24 @@ export function buildProgressBundle(options: {
       (options.activities.reduce((acc, a) => acc + a.distanceM, 0) / 1000) * 10,
     ) / 10;
 
+  const overallVerdict = computeProgressOverallVerdict({
+    activities: options.activities,
+    easyTrend,
+    easyTrendVerdict,
+    easyTrendVerdictLabel,
+    banister,
+    todayIso: options.todayIso,
+  });
+
   return {
     hasActivePlan: options.weeks.length > 0,
+    overallVerdict,
     weeklyVolume,
     volumeSummary,
     easyTrend,
     easyTrendSummary,
+    easyTrendVerdict,
+    easyTrendVerdictLabel,
     banister,
     consistency,
     consistencyPctOverall,
