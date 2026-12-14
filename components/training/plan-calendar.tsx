@@ -963,21 +963,21 @@ export function PlanCalendar({
                             : "px-2"
                         }`}
                       >
-                        <div className="flex items-center gap-3">
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
                           <Coffee
                             className="h-4 w-4 shrink-0 text-muted"
                             aria-hidden="true"
                           />
-                          <div>
-                            <span className="font-semibold text-foreground">
+                          <div className="min-w-0">
+                            <span className="block font-semibold text-foreground sm:inline">
                               Hari Istirahat &amp; Pemulihan
                             </span>
-                            <span className="ml-2 text-muted tabular-nums">
+                            <span className="block text-muted tabular-nums sm:ml-2 sm:inline">
                               {dateLabel}
                             </span>
                           </div>
                         </div>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
                           {day.isToday ? (
                             <StickerChip variant="volt" size="sm">
                               Hari Ini

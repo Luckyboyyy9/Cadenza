@@ -666,7 +666,7 @@ export function RaceRecapView({
                   aria-label={`Grafik perkembangan waktu lomba ${chartSeries.label}`}
                   className="h-40 w-full overflow-visible"
                 >
-                  <title>Perkembangan Waktu Lomba {chartSeries.label}</title>
+                  <title>{`Perkembangan Waktu Lomba ${chartSeries.label}`}</title>
                   {[20, 62, 104].map((yPos, idx) => (
                     <line
                       key={yPos}
