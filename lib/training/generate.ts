@@ -892,6 +892,246 @@ function repairPlan(plan: GeneratedPlan, input: PlanInput): GeneratedPlan {
   return plan;
 }
 
+function updateSessionDistanceWithSteps(
+  session: PlannedSession,
+  newDistanceM: number,
+) {
+  const prevM = Math.max(1, session.plannedDistanceM);
+  const clampedNewM = Math.max(1_000, Math.round(newDistanceM));
+  if (clampedNewM === session.plannedDistanceM) return;
+
+  session.plannedDistanceM = clampedNewM;
+  session.plannedDurationS = Math.max(
+    300,
+    Math.round(session.plannedDurationS * (clampedNewM / prevM)),
+  );
+
+  if (session.structure.length === 0) return;
+
+  if (session.type === "long_run" && session.structure.length === 2) {
+    const finishM = session.structure[1]?.distanceM ?? 0;
+    if (clampedNewM > finishM + 1_000) {
+      session.structure[0]!.distanceM = clampedNewM - finishM;
+    } else {
+      const ratio = clampedNewM / prevM;
+      const firstM = Math.max(
+        1_000,
+        Math.round(((session.structure[0]?.distanceM ?? 0) * ratio) / 100) *
+          100,
+      );
+      session.structure[0]!.distanceM = firstM;
+      session.structure[1]!.distanceM = Math.max(500, clampedNewM - firstM);
+    }
+    return;
+  }
+
+  if (session.structure.length === 2 && session.structure[0]?.zone === "easy") {
+    const strideM = session.structure[1]?.distanceM ?? 600;
+    session.structure[0]!.distanceM = Math.max(1_000, clampedNewM - strideM);
+    return;
+  }
+
+  if (session.structure.length >= 3) {
+    let workM = 0;
+    for (let idx = 1; idx < session.structure.length - 1; idx++) {
+      const st = session.structure[idx]!;
+      workM += (st.distanceM ?? 0) * Math.max(1, st.repeats ?? 1);
+    }
+    const easyTotalM = Math.max(1_000, clampedNewM - workM);
+    const warmUpM = Math.max(500, Math.round((easyTotalM * 0.55) / 100) * 100);
+    const coolDownM = Math.max(500, easyTotalM - warmUpM);
+    session.structure[0]!.distanceM = warmUpM;
+    session.structure[session.structure.length - 1]!.distanceM = coolDownM;
+  }
+}
+
+/**
+ * Rounds scheduled training run distances cleanly to whole 1 km increments (e.g. 5,8 km -> 6 km)
+ * so daily targets and weekly mileage stay crisp while preserving 100% of the 12 safety rules.
+ */
+function snapPlanToWholeKm(
+  plan: GeneratedPlan,
+  input: PlanInput,
+): GeneratedPlan {
+  const baselineCheck = validatePlan(plan, input);
+  const candidate = structuredClone(plan);
+
+  const minRunFloorM = Math.max(1_000, input.prefs.minRunDistanceM ?? 0);
+  const minLongFloorM = Math.max(
+    minRunFloorM,
+    input.prefs.minLongRunDistanceM ?? 0,
+  );
+  const floorFor = (s: PlannedSession) =>
+    s.type === "long_run" ? minLongFloorM : minRunFloorM;
+
+  const origDistBySessionId = new Map<string, number>();
+  for (const w of plan.weeks) {
+    for (const s of w.sessions) {
+      origDistBySessionId.set(s.id, s.plannedDistanceM);
+    }
+  }
+
+  const refreshWeekTargets = (p: GeneratedPlan) => {
+    for (const w of p.weeks) {
+      const sumM = w.sessions
+        .filter((s) => isRunningSession(s) && s.type !== "race")
+        .reduce((acc, s) => acc + s.plannedDistanceM, 0);
+      if (sumM > 0) {
+        w.targetKm = roundKm(sumM / 1000);
+      }
+    }
+  };
+
+  for (const w of candidate.weeks) {
+    for (const s of w.sessions) {
+      if (!isRunningSession(s) || s.type === "race") continue;
+      const floorM = floorFor(s);
+      const nearestKmM = Math.max(
+        floorM,
+        Math.round(s.plannedDistanceM / 1_000) * 1_000,
+      );
+      const maxMin = input.availability.maxMinutesByDay[s.dayOfWeek];
+      let chosenM = nearestKmM;
+      if (typeof maxMin === "number" && s.plannedDistanceM > 0) {
+        const estPaceSecPerM = s.plannedDurationS / s.plannedDistanceM;
+        while (chosenM > floorM && chosenM * estPaceSecPerM > maxMin * 60) {
+          chosenM = Math.max(floorM, chosenM - 1_000);
+        }
+      }
+      updateSessionDistanceWithSteps(s, chosenM);
+    }
+  }
+  refreshWeekTargets(candidate);
+
+  const sessionMap = new Map<
+    string,
+    { week: (typeof candidate.weeks)[number]; session: PlannedSession }
+  >();
+  for (const w of candidate.weeks) {
+    for (const s of w.sessions) {
+      sessionMap.set(s.id, { week: w, session: s });
+    }
+  }
+
+  for (let pass = 0; pass < 24; pass++) {
+    const check = validatePlan(candidate, input);
+    if (
+      check.valid ||
+      check.violations.length <=
+        (baselineCheck.valid ? 0 : baselineCheck.violations.length)
+    ) {
+      if (check.valid) return candidate;
+    }
+
+    let changed = false;
+    for (const v of check.violations) {
+      if (
+        (v.ruleId === "RULE_08_AVAILABILITY_AND_MAX_MINUTES" ||
+          v.ruleId === "RULE_12_SINGLE_SESSION_SPIKE") &&
+        v.sessionId
+      ) {
+        const hit = sessionMap.get(v.sessionId);
+        if (hit) {
+          const s = hit.session;
+          const floorM = floorFor(s);
+          const origM = origDistBySessionId.get(s.id) ?? s.plannedDistanceM;
+          if (s.plannedDistanceM - 1_000 >= floorM) {
+            updateSessionDistanceWithSteps(s, s.plannedDistanceM - 1_000);
+            changed = true;
+          } else if (s.plannedDistanceM > origM) {
+            updateSessionDistanceWithSteps(s, origM);
+            changed = true;
+          }
+        }
+      } else if (v.ruleId === "RULE_05_LONG_RUN_CAP" && v.weekIndex) {
+        const w = candidate.weeks.find((wk) => wk.weekIndex === v.weekIndex);
+        const lr = v.sessionId
+          ? w?.sessions.find((s) => s.id === v.sessionId)
+          : undefined;
+        if (w && lr) {
+          const floorM = floorFor(lr);
+          const origM = origDistBySessionId.get(lr.id) ?? lr.plannedDistanceM;
+          if (
+            lr.plannedDistanceM - 1_000 >= floorM &&
+            lr.plannedDistanceM > origM - 500
+          ) {
+            updateSessionDistanceWithSteps(lr, lr.plannedDistanceM - 1_000);
+            changed = true;
+          } else {
+            const weekday = w.sessions
+              .filter(
+                (s) =>
+                  isRunningSession(s) &&
+                  s.type !== "race" &&
+                  s.type !== "long_run",
+              )
+              .sort((a, b) => a.plannedDistanceM - b.plannedDistanceM)[0];
+            if (weekday) {
+              updateSessionDistanceWithSteps(
+                weekday,
+                weekday.plannedDistanceM + 1_000,
+              );
+              changed = true;
+            }
+          }
+        }
+      } else if (
+        (v.ruleId === "RULE_01_WEEKLY_VOLUME_SPIKE" ||
+          v.ruleId === "RULE_10_TAPER_INTEGRITY") &&
+        v.weekIndex
+      ) {
+        const w = candidate.weeks.find((wk) => wk.weekIndex === v.weekIndex);
+        if (w) {
+          const trimmable = w.sessions
+            .filter(
+              (s) =>
+                isRunningSession(s) &&
+                s.type !== "race" &&
+                s.type !== "long_run" &&
+                s.plannedDistanceM > floorFor(s),
+            )
+            .sort((a, b) => {
+              const aGain =
+                a.plannedDistanceM -
+                (origDistBySessionId.get(a.id) ?? a.plannedDistanceM);
+              const bGain =
+                b.plannedDistanceM -
+                (origDistBySessionId.get(b.id) ?? b.plannedDistanceM);
+              if (bGain !== aGain) return bGain - aGain;
+              return b.plannedDistanceM - a.plannedDistanceM;
+            });
+          const target = trimmable[0];
+          if (target) {
+            const floorM = floorFor(target);
+            const nextM =
+              target.plannedDistanceM - 1_000 >= floorM
+                ? target.plannedDistanceM - 1_000
+                : target.plannedDistanceM - 500 >= floorM
+                  ? target.plannedDistanceM - 500
+                  : (origDistBySessionId.get(target.id) ?? floorM);
+            if (nextM !== target.plannedDistanceM) {
+              updateSessionDistanceWithSteps(target, nextM);
+              changed = true;
+            }
+          }
+        }
+      }
+    }
+
+    refreshWeekTargets(candidate);
+    if (!changed) break;
+  }
+
+  const finalCheck = validatePlan(candidate, input);
+  if (
+    finalCheck.violations.length <= baselineCheck.violations.length &&
+    (!baselineCheck.valid || finalCheck.valid)
+  ) {
+    return candidate;
+  }
+  return plan;
+}
+
 export interface PlanFeasibilityResult {
   feasible: boolean;
   reason?: string;
@@ -2139,5 +2379,5 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
     weeks,
   };
 
-  return repairPlan(rawPlan, input);
+  return snapPlanToWholeKm(repairPlan(rawPlan, input), input);
 }

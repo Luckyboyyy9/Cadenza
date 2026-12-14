@@ -292,4 +292,64 @@ describe("Prompt 1.3 — generatePlan() Matrix & Validation Guarantee", () => {
     }
     expect(validatePlan(plan, input).violations).toEqual([]);
   });
+
+  it("rounds non-race training sessions cleanly to whole 1 km increments (e.g. 6 km instead of 5,8 km) while staying 100% valid", () => {
+    const input: PlanInput = {
+      goal: { distanceM: 21_097 },
+      fitness: {
+        weeklyKm4w: 35,
+        longestRunM: 12_000,
+        hrMax: 216,
+        hrRest: 51,
+        guidanceMode: "heart_rate",
+        easyPaceSecPerKm: 533,
+      },
+      availability: {
+        daysAvailable: [0, 2, 3, 4, 5],
+        longRunDay: 0,
+        maxMinutesByDay: { 2: 65, 3: 65, 4: 65, 5: 65 },
+        runsPerWeek: 5,
+      },
+      prefs: {
+        riskTolerance: "normal",
+        strength: true,
+        mobility: true,
+        minRunDistanceM: 5_000,
+        minLongRunDistanceM: 10_000,
+      },
+      startDate: "2026-12-14",
+      blockWeeks: 12,
+    };
+
+    const plan = generatePlan(input);
+    expect(validatePlan(plan, input).violations).toEqual([]);
+
+    const runSessions = plan.weeks.flatMap((w) =>
+      w.sessions.filter(
+        (s) =>
+          s.type === "easy" ||
+          s.type === "tempo" ||
+          s.type === "interval" ||
+          s.type === "hill_strides" ||
+          s.type === "recovery" ||
+          s.type === "long_run",
+      ),
+    );
+    expect(runSessions.length).toBeGreaterThan(0);
+
+    for (const s of runSessions) {
+      expect(s.plannedDistanceM % 1_000).toBe(0);
+      if (s.structure.length > 0 && s.type !== "race") {
+        const stepSum = s.structure.reduce(
+          (acc, st) => acc + (st.distanceM ?? 0) * Math.max(1, st.repeats ?? 1),
+          0,
+        );
+        expect(Math.abs(stepSum - s.plannedDistanceM)).toBeLessThanOrEqual(300);
+      }
+    }
+
+    for (const w of plan.weeks) {
+      expect(Number.isInteger(w.targetKm)).toBe(true);
+    }
+  });
 });
