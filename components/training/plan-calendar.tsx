@@ -8,8 +8,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Coffee,
+  Crown,
   Loader2,
   Mountain,
+  Pencil,
   Plus,
   RotateCcw,
   Route,
@@ -64,6 +66,7 @@ import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { Sheet } from "@/components/ui/sheet";
 import { StickerChip } from "@/components/ui/sticker-chip";
 import { ToolbarButton } from "@/components/ui/toolbar-button";
+import { EditGoalSheet } from "./edit-goal-sheet";
 import { SessionCard } from "./session-card";
 
 interface PlanCalendarProps {
@@ -74,12 +77,16 @@ interface PlanCalendarProps {
   raceDate: string | null;
   trainingZones?: TrainingZones | null;
   goalMeta?: {
+    distanceM?: number;
+    targetTimeS?: number | null;
     surface: RaceSurface;
     eventName: string | null;
     elevationGainM: number | null;
+    maxAltitudeM?: number | null;
     secondaryRaces: SecondaryRaceInput[];
     planStartDate: string;
     planEndDate: string;
+    totalWeeks?: number;
   } | null;
 }
 
@@ -121,17 +128,30 @@ export function PlanCalendar({
   const copy = TRAINING_UI_COPY.plan;
   const [viewMode, setViewMode] = React.useState<"week" | "month">("week");
   const [weekFilter, setWeekFilter] = React.useState<WeekFilterKey>("all");
+  const [editGoalSheetOpen, setEditGoalSheetOpen] = React.useState(false);
   const [raceSheetOpen, setRaceSheetOpen] = React.useState(false);
   const [secEventPick, setSecEventPick] = React.useState("__custom__");
   const [secName, setSecName] = React.useState("");
   const [secDate, setSecDate] = React.useState(todayIso);
   const [secDistanceKm, setSecDistanceKm] = React.useState(10);
-  const [secPriority, setSecPriority] =
-    React.useState<SecondaryRacePriority>("tune_up");
+  const [secSurface, setSecSurface] = React.useState<RaceSurface>(
+    goalMeta?.surface ?? "road",
+  );
+  const [secRole, setSecRole] = React.useState<
+    SecondaryRacePriority | "promote_main"
+  >("tune_up");
+  const [secDemotePrevious, setSecDemotePrevious] = React.useState(true);
   const [secSaving, setSecSaving] = React.useState(false);
   const [secDeletingId, setSecDeletingId] = React.useState<string | null>(null);
+  const [secPromotingId, setSecPromotingId] = React.useState<string | null>(
+    null,
+  );
   const [cancelSheetOpen, setCancelSheetOpen] = React.useState(false);
   const [cancellingPlan, setCancellingPlan] = React.useState(false);
+  const minPromoDateIso = React.useMemo(
+    () => addDaysIso(todayIso, 14),
+    [todayIso],
+  );
 
   const allEventOptions: DropdownOption[] = React.useMemo(
     () => [
@@ -151,10 +171,56 @@ export function PlanCalendar({
     [],
   );
 
+  const handlePromoteSecondaryRace = async (
+    secondaryRaceId: string,
+    raceName: string,
+  ) => {
+    setSecPromotingId(secondaryRaceId);
+    try {
+      const res = await fetch("/api/plan/edit-goal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "promote_secondary_race",
+          secondaryRaceId,
+          demotePreviousTo: "tune_up",
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        demotedPreviousRace?: { name: string } | null;
+        demotionSkippedReason?: string | null;
+      };
+      if (!res.ok || !json.ok) {
+        toast.error(json.error ?? "Gagal menjadikan Lomba Utama.");
+        return;
+      }
+      const extra = json.demotedPreviousRace
+        ? ` Lomba sebelumnya (${json.demotedPreviousRace.name}) disesuaikan menjadi Lomba Uji Coba.`
+        : json.demotionSkippedReason
+          ? ` ${json.demotionSkippedReason}`
+          : "";
+      toast.success(`${raceName} kini menjadi Lomba Utama.${extra}`);
+      setRaceSheetOpen(false);
+      router.refresh();
+    } catch {
+      toast.error("Koneksi bermasalah saat memperbarui Lomba Utama.");
+    } finally {
+      setSecPromotingId(null);
+    }
+  };
+
   const handleAddSecondaryRace = async (e: React.FormEvent) => {
     e.preventDefault();
     if (secName.trim().length < 2) {
       toast.error("Masukkan nama lomba minimal 2 karakter.");
+      return;
+    }
+    if (secRole === "promote_main" && secDate < minPromoDateIso) {
+      toast.error(
+        `Tanggal Lomba Utama baru minimal 14 hari dari hari ini (${minPromoDateIso}).`,
+      );
       return;
     }
     setSecSaving(true);
@@ -163,16 +229,61 @@ export function PlanCalendar({
         secEventPick !== "__custom__"
           ? findIndonesianEventById(secEventPick)
           : undefined;
+      const distM = Math.round(
+        Math.min(170, Math.max(3, secDistanceKm)) * 1000,
+      );
+      const effectiveSurface = pickedEvent?.surface ?? secSurface;
+
+      if (secRole === "promote_main") {
+        const res = await fetch("/api/plan/edit-goal", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mode: "promote_secondary_race",
+            newMainRace: {
+              name: secName.trim(),
+              date: secDate,
+              distanceM: distM,
+              surface: effectiveSurface,
+              elevationGainM: pickedEvent?.distances[0]?.elevationGainM,
+              maxAltitudeM: pickedEvent?.maxAltitudeM,
+            },
+            demotePreviousTo: secDemotePrevious ? "tune_up" : "drop",
+          }),
+        });
+        const json = (await res.json()) as {
+          ok?: boolean;
+          error?: string;
+          demotedPreviousRace?: { name: string } | null;
+          demotionSkippedReason?: string | null;
+        };
+        if (!res.ok || !json.ok) {
+          toast.error(json.error ?? "Gagal menetapkan Lomba Utama baru.");
+          return;
+        }
+        const extra = json.demotedPreviousRace
+          ? ` ${json.demotedPreviousRace.name} otomatis dijadwalkan sebagai Lomba Uji Coba.`
+          : json.demotionSkippedReason
+            ? ` ${json.demotionSkippedReason}`
+            : "";
+        toast.success(
+          `${secName.trim()} ditetapkan sebagai Lomba Utama baru.${extra}`,
+        );
+        setSecName("");
+        setSecEventPick("__custom__");
+        setRaceSheetOpen(false);
+        router.refresh();
+        return;
+      }
+
       const res = await fetch("/api/plan/secondary-race", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: secName.trim(),
           date: secDate,
-          distanceM: Math.round(
-            Math.min(170, Math.max(3, secDistanceKm)) * 1000,
-          ),
-          priority: secPriority,
+          distanceM: distM,
+          priority: secRole,
           surface: pickedEvent?.surface ?? goalMeta?.surface ?? "road",
           elevationGainM: pickedEvent?.distances[0]?.elevationGainM,
           maxAltitudeM: pickedEvent?.maxAltitudeM,
@@ -193,7 +304,7 @@ export function PlanCalendar({
       setRaceSheetOpen(false);
       router.refresh();
     } catch {
-      toast.error("Koneksi bermasalah saat menyimpan lomba sisipan.");
+      toast.error("Koneksi bermasalah saat menyimpan lomba.");
     } finally {
       setSecSaving(false);
     }
@@ -464,18 +575,27 @@ export function PlanCalendar({
 
           <div className="flex flex-wrap items-center gap-2">
             {goalMeta ? (
-              <ToolbarButton onClick={() => setRaceSheetOpen(true)}>
-                <Trophy
-                  className="h-3.5 w-3.5 text-primary"
-                  aria-hidden="true"
-                />
-                <span>
-                  Lomba Sisipan
-                  {goalMeta.secondaryRaces.length > 0
-                    ? ` (${goalMeta.secondaryRaces.length})`
-                    : ""}
-                </span>
-              </ToolbarButton>
+              <>
+                <ToolbarButton onClick={() => setEditGoalSheetOpen(true)}>
+                  <Pencil
+                    className="h-3.5 w-3.5 text-primary"
+                    aria-hidden="true"
+                  />
+                  <span>Edit Target</span>
+                </ToolbarButton>
+                <ToolbarButton onClick={() => setRaceSheetOpen(true)}>
+                  <Trophy
+                    className="h-3.5 w-3.5 text-primary"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    Kelola Lomba
+                    {goalMeta.secondaryRaces.length > 0
+                      ? ` (${goalMeta.secondaryRaces.length})`
+                      : ""}
+                  </span>
+                </ToolbarButton>
+              </>
             ) : null}
 
             <ToolbarButton
@@ -818,33 +938,67 @@ export function PlanCalendar({
         <Sheet
           open={raceSheetOpen}
           onOpenChange={setRaceSheetOpen}
-          title="Kelola Lomba Sisipan (Multi-Race)"
+          title="Kelola Lomba Utama & Sisipan"
         >
           <div className="space-y-5">
             <div>
               <h2 className="flex items-center gap-2 font-display text-lg font-bold text-foreground">
                 <Trophy className="h-5 w-5 text-primary" aria-hidden="true" />
-                <span>Lomba Sisipan (Uji Coba / Lomba Santai)</span>
+                <span>Kelola Lomba Utama &amp; Multi-Race</span>
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-muted">
-                Tambahkan lomba uji coba atau lomba santai sebelum Lomba Utama.
-                Cadenza otomatis menyesuaikan beban minggu lomba dan hari
-                pemulihan tanpa menghapus catatan latihan yang sudah selesai.
+                Tiket lomba yang dibeli duluan tidak harus selamanya menjadi
+                Lomba Utama. Kamu bisa menambah lomba uji coba, mengubah Lomba
+                Sisipan menjadi Lomba Utama, atau menambah tiket puncak baru
+                tanpa menghapus sesi latihan yang sudah selesai.
               </p>
+            </div>
+
+            {/* Active Main Goal Summary */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface-2 px-3.5 py-3">
+              <div className="min-w-0">
+                <p className="font-mono text-[10px] font-bold tracking-wider text-primary uppercase">
+                  {raceDate ? "Lomba Utama Saat Ini" : "Blok Latihan Saat Ini"}
+                </p>
+                <p className="truncate text-sm font-semibold text-foreground">
+                  {goalMeta.eventName ||
+                    `Target ${Math.round(((goalMeta.distanceM ?? 10_000) / 1000) * 10) / 10} km`}
+                </p>
+                <p className="mt-0.5 text-xs text-muted tabular-nums">
+                  {Math.round(((goalMeta.distanceM ?? 10_000) / 1000) * 10) /
+                    10}{" "}
+                  km ·{" "}
+                  {raceDate
+                    ? formatIsoDateShortId(raceDate)
+                    : "Belum ada tanggal lomba"}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setRaceSheetOpen(false);
+                  setEditGoalSheetOpen(true);
+                }}
+                className="min-h-[40px] px-3 text-xs"
+              >
+                <Pencil className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                <span>{raceDate ? "Edit Target" : "Ubah ke Versi Lomba"}</span>
+              </Button>
             </div>
 
             {goalMeta.secondaryRaces.length > 0 ? (
               <div className="space-y-2">
                 <h3 className="font-mono text-[11px] font-bold tracking-wider text-muted uppercase">
-                  Terdaftar ({goalMeta.secondaryRaces.length}/3)
+                  Lomba Sisipan Terdaftar ({goalMeta.secondaryRaces.length}/3)
                 </h3>
                 <ul className="space-y-2">
                   {goalMeta.secondaryRaces.map((r) => (
                     <li
                       key={r.id}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-2 px-3.5 py-3"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface-2 px-3.5 py-3"
                     >
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold text-foreground">
                           {r.name}
                         </p>
@@ -856,185 +1010,320 @@ export function PlanCalendar({
                             : "Lomba Santai"}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        disabled={secDeletingId === r.id}
-                        aria-label={`Hapus ${r.name}`}
-                        onClick={() => handleDeleteSecondaryRace(r.id)}
-                        className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-muted hover:text-danger focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none disabled:opacity-40"
-                      >
-                        {secDeletingId === r.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-4 w-4" aria-hidden="true" />
-                        )}
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={
+                            secPromotingId === r.id || secDeletingId === r.id
+                          }
+                          onClick={() =>
+                            handlePromoteSecondaryRace(r.id, r.name)
+                          }
+                          className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-foreground transition-colors hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none disabled:opacity-40"
+                        >
+                          {secPromotingId === r.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Crown
+                              className="h-3.5 w-3.5 text-primary"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span>Jadikan Utama</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={
+                            secDeletingId === r.id || secPromotingId === r.id
+                          }
+                          aria-label={`Hapus ${r.name}`}
+                          onClick={() => handleDeleteSecondaryRace(r.id)}
+                          className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-muted hover:text-danger focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none disabled:opacity-40"
+                        >
+                          {secDeletingId === r.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
                     </li>
                   ))}
                 </ul>
               </div>
             ) : null}
 
-            {goalMeta.secondaryRaces.length < 3 ? (
-              <form
-                onSubmit={handleAddSecondaryRace}
-                className="space-y-4 rounded-2xl border border-border bg-surface-2 p-4"
-              >
+            <form
+              onSubmit={handleAddSecondaryRace}
+              className="space-y-4 rounded-2xl border border-border bg-surface-2 p-4"
+            >
+              <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
                   <Plus className="h-4 w-4 text-primary" aria-hidden="true" />
-                  <span>Tambah Lomba Baru</span>
+                  <span>Tambah Lomba / Tiket Baru</span>
                 </div>
+                {goalMeta.secondaryRaces.length >= 3 ? (
+                  <span className="text-[11px] font-medium text-muted">
+                    Sisipan 3/3 · hanya Lomba Utama Baru
+                  </span>
+                ) : null}
+              </div>
 
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-foreground">
-                    Pilih Event Lari Indonesia (opsional)
-                  </label>
-                  <CustomDropdown
-                    searchable
-                    searchPlaceholder="Cari Maybank, Borobudur, Rinjani..."
-                    placeholder="Pilih dari katalog atau input sendiri"
-                    value={secEventPick}
-                    options={allEventOptions}
-                    onChange={(val) => {
-                      setSecEventPick(val);
-                      if (val !== "__custom__") {
-                        const ev = findIndonesianEventById(val);
-                        if (ev) {
-                          const firstDist = ev.distances[0];
-                          setSecName(ev.name);
-                          setSecDistanceKm(
-                            firstDist
-                              ? Math.round((firstDist.distanceM / 1000) * 10) /
-                                  10
-                              : 10,
-                          );
-                          const resolved = resolveIndonesianEventRaceDate(
-                            ev,
-                            firstDist?.distanceM,
-                            todayIso,
-                          );
-                          if (
-                            resolved.raceDate &&
-                            resolved.raceDate <= goalMeta.planEndDate
-                          ) {
-                            setSecDate(resolved.raceDate);
-                          }
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-foreground">
+                  Pilih Event Lari Indonesia (opsional)
+                </label>
+                <CustomDropdown
+                  searchable
+                  searchPlaceholder="Cari Maybank, Borobudur, Rinjani..."
+                  placeholder="Pilih dari katalog atau input sendiri"
+                  value={secEventPick}
+                  options={allEventOptions}
+                  onChange={(val) => {
+                    setSecEventPick(val);
+                    if (val !== "__custom__") {
+                      const ev = findIndonesianEventById(val);
+                      if (ev) {
+                        const firstDist = ev.distances[0];
+                        setSecName(ev.name);
+                        setSecSurface(ev.surface);
+                        setSecDistanceKm(
+                          firstDist
+                            ? Math.round((firstDist.distanceM / 1000) * 10) / 10
+                            : 10,
+                        );
+                        const resolved = resolveIndonesianEventRaceDate(
+                          ev,
+                          firstDist?.distanceM,
+                          secRole === "promote_main"
+                            ? minPromoDateIso
+                            : todayIso,
+                        );
+                        if (
+                          resolved.raceDate &&
+                          (secRole === "promote_main" ||
+                            resolved.raceDate <= goalMeta.planEndDate)
+                        ) {
+                          setSecDate(resolved.raceDate);
                         }
                       }
-                    }}
-                    ariaLabel="Pilih event lari Indonesia"
-                  />
-                </div>
+                    }
+                  }}
+                  ariaLabel="Pilih event lari Indonesia"
+                />
+              </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label
-                      htmlFor="sheet-sec-name"
-                      className="mb-1 block text-xs font-semibold text-foreground"
-                    >
-                      Nama Lomba
-                    </label>
-                    <input
-                      id="sheet-sec-name"
-                      type="text"
-                      value={secName}
-                      onChange={(e) => setSecName(e.target.value)}
-                      placeholder="Mis. Semarang 10K"
-                      className="min-h-[44px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="sheet-sec-km"
-                      className="mb-1 block text-xs font-semibold text-foreground"
-                    >
-                      Jarak (km)
-                    </label>
-                    <input
-                      id="sheet-sec-km"
-                      type="number"
-                      min={3}
-                      max={170}
-                      step={0.5}
-                      value={secDistanceKm}
-                      onChange={(e) => setSecDistanceKm(Number(e.target.value))}
-                      className="min-h-[44px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-                    />
-                  </div>
-                </div>
-
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label
-                    htmlFor="sheet-sec-date"
+                    htmlFor="sheet-sec-name"
                     className="mb-1 block text-xs font-semibold text-foreground"
                   >
-                    Tanggal Lomba (rentang {formatIsoDateShortId(todayIso)} –{" "}
-                    {formatIsoDateShortId(goalMeta.planEndDate)})
+                    Nama Lomba
                   </label>
-                  <DatePicker
-                    id="sheet-sec-date"
-                    minDate={todayIso}
-                    maxDate={goalMeta.planEndDate}
-                    value={secDate}
-                    onChange={setSecDate}
+                  <input
+                    id="sheet-sec-name"
+                    type="text"
+                    value={secName}
+                    onChange={(e) => setSecName(e.target.value)}
+                    placeholder="Mis. Maybank Marathon atau Jakarta 10K"
+                    className="min-h-[44px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
                   />
                 </div>
+                <div>
+                  <label
+                    htmlFor="sheet-sec-km"
+                    className="mb-1 block text-xs font-semibold text-foreground"
+                  >
+                    Jarak (km)
+                  </label>
+                  <input
+                    id="sheet-sec-km"
+                    type="number"
+                    min={3}
+                    max={170}
+                    step={0.5}
+                    value={secDistanceKm}
+                    onChange={(e) => setSecDistanceKm(Number(e.target.value))}
+                    className="min-h-[44px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                  />
+                </div>
+              </div>
 
-                <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label
+                  htmlFor="sheet-sec-date"
+                  className="mb-1 block text-xs font-semibold text-foreground"
+                >
+                  {secRole === "promote_main"
+                    ? `Tanggal Lomba Utama Baru (minimal ${formatIsoDateShortId(minPromoDateIso)})`
+                    : `Tanggal Lomba (rentang ${formatIsoDateShortId(todayIso)} – ${formatIsoDateShortId(goalMeta.planEndDate)})`}
+                </label>
+                <DatePicker
+                  id="sheet-sec-date"
+                  minDate={
+                    secRole === "promote_main" ? minPromoDateIso : todayIso
+                  }
+                  maxDate={
+                    secRole === "promote_main"
+                      ? undefined
+                      : goalMeta.planEndDate
+                  }
+                  value={secDate}
+                  onChange={setSecDate}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-foreground">
+                  Peran Lomba Ini
+                </p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {goalMeta.secondaryRaces.length < 3 ? (
+                    <>
+                      <button
+                        type="button"
+                        aria-pressed={secRole === "tune_up"}
+                        onClick={() => setSecRole("tune_up")}
+                        className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-colors ${
+                          secRole === "tune_up"
+                            ? "border-primary bg-primary text-on-primary"
+                            : "border-border bg-surface text-foreground hover:bg-surface-3"
+                        }`}
+                      >
+                        Uji Coba (Pengurangan Beban Singkat)
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={secRole === "fun_run"}
+                        onClick={() => setSecRole("fun_run")}
+                        className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-colors ${
+                          secRole === "fun_run"
+                            ? "border-primary bg-primary text-on-primary"
+                            : "border-border bg-surface text-foreground hover:bg-surface-3"
+                        }`}
+                      >
+                        Lomba Santai
+                      </button>
+                    </>
+                  ) : null}
                   <button
                     type="button"
-                    aria-pressed={secPriority === "tune_up"}
-                    onClick={() => setSecPriority("tune_up")}
+                    aria-pressed={
+                      secRole === "promote_main" ||
+                      goalMeta.secondaryRaces.length >= 3
+                    }
+                    onClick={() => {
+                      setSecRole("promote_main");
+                      if (secDate < minPromoDateIso) {
+                        setSecDate(addDaysIso(todayIso, 56));
+                      }
+                    }}
                     className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-colors ${
-                      secPriority === "tune_up"
+                      secRole === "promote_main" ||
+                      goalMeta.secondaryRaces.length >= 3
                         ? "border-primary bg-primary text-on-primary"
                         : "border-border bg-surface text-foreground hover:bg-surface-3"
                     }`}
                   >
-                    Uji Coba (Pengurangan Beban Singkat)
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={secPriority === "fun_run"}
-                    onClick={() => setSecPriority("fun_run")}
-                    className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-colors ${
-                      secPriority === "fun_run"
-                        ? "border-primary bg-primary text-on-primary"
-                        : "border-border bg-surface text-foreground hover:bg-surface-3"
-                    }`}
-                  >
-                    Lomba Santai
+                    Jadikan Lomba Utama Baru
                   </button>
                 </div>
+              </div>
 
-                <div className="flex justify-end gap-2 pt-1">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => setRaceSheetOpen(false)}
-                    className="min-h-[44px]"
-                  >
-                    Tutup
-                  </Button>
-                  <Button
-                    type="submit"
-                    disabled={secSaving}
-                    className="min-h-[44px]"
-                  >
-                    {secSaving ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        <span>Menyesuaikan jadwal...</span>
-                      </>
-                    ) : (
-                      <span>Simpan & Sesuaikan Jadwal</span>
-                    )}
-                  </Button>
+              {secRole === "promote_main" ||
+              goalMeta.secondaryRaces.length >= 3 ? (
+                <div className="space-y-2.5 rounded-xl border border-border bg-surface p-3">
+                  {secEventPick === "__custom__" ? (
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSecSurface("road")}
+                        className={`min-h-[40px] cursor-pointer rounded-lg border px-2.5 text-xs font-semibold ${
+                          secSurface === "road"
+                            ? "border-primary bg-primary text-on-primary"
+                            : "border-border bg-surface-2 text-foreground"
+                        }`}
+                      >
+                        Road (Jalan Raya)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSecSurface("trail")}
+                        className={`min-h-[40px] cursor-pointer rounded-lg border px-2.5 text-xs font-semibold ${
+                          secSurface === "trail"
+                            ? "border-primary bg-primary text-on-primary"
+                            : "border-border bg-surface-2 text-foreground"
+                        }`}
+                      >
+                        Trail (Lintas Alam)
+                      </button>
+                    </div>
+                  ) : null}
+                  <label className="flex cursor-pointer items-start gap-2.5 text-xs text-foreground">
+                    <input
+                      type="checkbox"
+                      checked={secDemotePrevious}
+                      onChange={(e) => setSecDemotePrevious(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-primary"
+                    />
+                    <span>
+                      Simpan Lomba Utama sebelumnya sebagai Lomba Uji Coba (bila
+                      jaraknya lebih pendek dan berjarak aman &ge; 14/21 hari)
+                    </span>
+                  </label>
                 </div>
-              </form>
-            ) : null}
+              ) : null}
+
+              <div className="flex justify-end gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setRaceSheetOpen(false)}
+                  className="min-h-[44px]"
+                >
+                  Tutup
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={secSaving}
+                  className="min-h-[44px]"
+                >
+                  {secSaving ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      <span>Menyesuaikan jadwal...</span>
+                    </>
+                  ) : secRole === "promote_main" ||
+                    goalMeta.secondaryRaces.length >= 3 ? (
+                    <span>Tetapkan Lomba Utama Baru</span>
+                  ) : (
+                    <span>Simpan &amp; Sesuaikan Jadwal</span>
+                  )}
+                </Button>
+              </div>
+            </form>
           </div>
         </Sheet>
+      ) : null}
+
+      {goalMeta ? (
+        <EditGoalSheet
+          open={editGoalSheetOpen}
+          onOpenChange={setEditGoalSheetOpen}
+          todayIso={todayIso}
+          goalMeta={{
+            distanceM: goalMeta.distanceM ?? 10_000,
+            raceDate,
+            targetTimeS: goalMeta.targetTimeS ?? null,
+            surface: goalMeta.surface,
+            eventName: goalMeta.eventName,
+            elevationGainM: goalMeta.elevationGainM,
+            maxAltitudeM: goalMeta.maxAltitudeM ?? null,
+            totalWeeks: goalMeta.totalWeeks ?? weeks.length,
+            secondaryRaceCount: goalMeta.secondaryRaces.length,
+          }}
+        />
       ) : null}
 
       <Sheet

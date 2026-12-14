@@ -64,14 +64,15 @@ function captureSnapshot(
 function downgradeSessionToEasy(
   session: PlannedSession,
   plan: GeneratedPlan,
+  isTrail = false,
 ): void {
   session.type = "easy";
   session.title = "Easy Recovery Run (Adaptasi)";
   session.purpose =
     "Menurunkan beban intensitas sementara untuk memulihkan kelelahan.";
   session.isHard = false;
-  session.targetPaceLowS = plan.zones.zones.easy.fastSecPerKm;
-  session.targetPaceHighS = plan.zones.zones.easy.slowSecPerKm;
+  session.targetPaceLowS = isTrail ? null : plan.zones.zones.easy.fastSecPerKm;
+  session.targetPaceHighS = isTrail ? null : plan.zones.zones.easy.slowSecPerKm;
   session.targetRpe = 3;
   session.structure = [];
 }
@@ -242,16 +243,36 @@ export function adaptPlan(options: AdaptPlanOptions): AdaptationResult {
     }
   }
 
-  // 3. Recalibrate pace zones on new race/time-trial benchmark
+  // 3. Recalibrate pace zones on new road/non-trail race or time-trial benchmark
+  const isTrailPlan = input.goal.surface === "trail";
   const raceLog = logs.find(
     (l) => l.isRaceResult && l.actualDistanceM >= 800 && l.actualDurationS > 0,
   );
-  if (raceLog) {
+  if (raceLog && !isTrailPlan) {
     const newVdot = calculateVdot(
       raceLog.actualDistanceM,
       raceLog.actualDurationS,
     );
-    updatedPlan.zones = deriveTrainingZonesFromVdot(newVdot, "vdot");
+    const prevZones = updatedPlan.zones;
+    const recalibrated = deriveTrainingZonesFromVdot(newVdot, "vdot");
+    for (const key of [
+      "easy",
+      "marathon",
+      "threshold",
+      "interval",
+      "repetition",
+    ] as const) {
+      if (prevZones.zones[key].targetHr) {
+        recalibrated.zones[key].targetHr = prevZones.zones[key].targetHr;
+      }
+    }
+    updatedPlan.zones = {
+      ...recalibrated,
+      trainingMode: prevZones.trainingMode,
+      hrZonesSource: prevZones.hrZonesSource,
+      hrMax: prevZones.hrMax,
+      hrRest: prevZones.hrRest,
+    };
     for (const w of updatedPlan.weeks) {
       if (w.weekIndex < focusWeekIdx) continue;
       for (const s of w.sessions) {
@@ -270,7 +291,7 @@ export function adaptPlan(options: AdaptPlanOptions): AdaptationResult {
     }
     actions.push("recalibrate_zones");
     reasons.push(
-      `Zona pace dikalibrasi ulang ke VDOT ${newVdot} berdasarkan hasil lomba/tes terbaru.`,
+      `Zona pace dikalibrasi ulang ke Skor Kebugaran Lari ${newVdot} berdasarkan hasil lomba/tes terbaru.`,
     );
   }
 
@@ -338,13 +359,13 @@ export function adaptPlan(options: AdaptPlanOptions): AdaptationResult {
       (s) => s.isHard && s.type !== "race" && s.status === "scheduled",
     );
     if (nextHard) {
-      downgradeSessionToEasy(nextHard, updatedPlan);
+      downgradeSessionToEasy(nextHard, updatedPlan, isTrailPlan);
     }
     actions.push("downgrade_hard_to_easy");
     reasons.push(
       highRpeLogs.length >= 2
-        ? "RPE aktual lebih tinggi dari target pada 2+ sesi berturut-turut: 1 sesi keras diubah menjadi Easy. Evaluasi tidur, hidrasi, dan stres."
-        : `Aerobic decoupling (Pa:Hr) mencapai ${maxDecouplingPct}% (> 8%): 1 sesi keras diubah menjadi Easy untuk menjaga fondasi aerobik.`,
+        ? "Skala Usaha aktual lebih tinggi dari target pada 2+ sesi berturut-turut: 1 sesi keras diubah menjadi Lari Santai. Evaluasi tidur, hidrasi, dan stres."
+        : `Kenaikan detak jantung di paruh akhir lari mencapai ${maxDecouplingPct}% (> 8%): 1 sesi keras diubah menjadi Lari Santai untuk menjaga fondasi aerobik.`,
     );
   }
 
@@ -476,7 +497,7 @@ export function adaptPlan(options: AdaptPlanOptions): AdaptationResult {
         if (wk) {
           for (const s of wk.sessions) {
             if (s.isHard && s.type !== "race") {
-              downgradeSessionToEasy(s, updatedPlan);
+              downgradeSessionToEasy(s, updatedPlan, isTrailPlan);
               break;
             }
           }

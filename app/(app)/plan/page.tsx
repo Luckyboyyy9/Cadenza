@@ -76,12 +76,16 @@ export default async function PlanPage() {
               goalMeta={
                 bundle.goal
                   ? {
+                      distanceM: bundle.goal.distanceM,
+                      targetTimeS: bundle.goal.targetTimeS,
                       surface: bundle.goal.surface,
                       eventName: bundle.goal.eventName,
                       elevationGainM: bundle.goal.elevationGainM,
+                      maxAltitudeM: bundle.goal.maxAltitudeM,
                       secondaryRaces: bundle.goal.secondaryRaces,
                       planStartDate: bundle.plan.startDate,
                       planEndDate: bundle.plan.endDate,
+                      totalWeeks: bundle.weeks.length,
                     }
                   : null
               }

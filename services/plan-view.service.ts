@@ -451,6 +451,35 @@ export async function fetchSessionDetailBundle(
   };
 }
 
+const RUNNING_COUNT_TYPES = new Set([
+  "easy",
+  "long_run",
+  "tempo",
+  "interval",
+  "hill_strides",
+  "recovery",
+]);
+
+export function inferRunsPerWeekFromSessions(
+  sessions: ReadonlyArray<{
+    planWeekId: string;
+    type: string;
+    movedFrom: string | null;
+  }>,
+  daysAvailableCount: number,
+): number {
+  const weekCounts = new Map<string, number>();
+  for (const s of sessions) {
+    if (!RUNNING_COUNT_TYPES.has(s.type) || s.movedFrom !== null) continue;
+    weekCounts.set(s.planWeekId, (weekCounts.get(s.planWeekId) ?? 0) + 1);
+  }
+  const maxWeekRuns = Math.max(0, ...weekCounts.values());
+  if (maxWeekRuns <= 0) {
+    return Math.min(4, Math.max(2, daysAvailableCount));
+  }
+  return Math.min(daysAvailableCount, Math.max(2, maxWeekRuns));
+}
+
 /**
  * Loads reconstructed PlanInput & TrainingZones for validatePlan() during schedule edits.
  */
@@ -466,22 +495,28 @@ export async function fetchPlanValidationContext(
   const bundle = await fetchActivePlanBundle(supabase, userId);
   if (!bundle || !bundle.goal) return null;
 
-  const [{ data: fitness }, { data: availability }] = await Promise.all([
-    supabase
-      .from("fitness_snapshots")
-      .select(
-        "weekly_km_4w, longest_run_m, recent_race_distance_m, recent_race_time_s, vdot",
-      )
-      .eq("user_id", userId)
-      .order("captured_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-    supabase
-      .from("availability")
-      .select("*")
-      .eq("user_id", userId)
-      .maybeSingle(),
-  ]);
+  const [{ data: fitness }, { data: availability }, { data: profile }] =
+    await Promise.all([
+      supabase
+        .from("fitness_snapshots")
+        .select(
+          "weekly_km_4w, longest_run_m, recent_race_distance_m, recent_race_time_s, vdot, hr_max, hr_rest, hr_zones, hr_zones_source",
+        )
+        .eq("user_id", userId)
+        .order("captured_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      supabase
+        .from("availability")
+        .select("*")
+        .eq("user_id", userId)
+        .maybeSingle(),
+      supabase
+        .from("profiles")
+        .select("min_run_distance_m, min_long_run_distance_m")
+        .eq("user_id", userId)
+        .maybeSingle(),
+    ]);
 
   const rawMaxMap =
     availability?.max_minutes_by_day &&
@@ -503,6 +538,11 @@ export async function fetchPlanValidationContext(
     }
   }
 
+  const parsedCustomHrZones = parseCustomHeartRateZones(fitness?.hr_zones);
+  const hrZonesSource = (fitness?.hr_zones_source ??
+    (parsedCustomHrZones ? "custom" : "estimated")) as
+    "smartwatch_intervals" | "custom" | "estimated";
+
   const fitnessInput: PlanInput["fitness"] = {
     weeklyKm4w: Number(fitness?.weekly_km_4w ?? 15),
     longestRunM: fitness?.longest_run_m ?? 5_000,
@@ -513,9 +553,18 @@ export async function fetchPlanValidationContext(
             timeS: fitness.recent_race_time_s,
           }
         : undefined,
+    hrMax: fitness?.hr_max ?? undefined,
+    hrRest: fitness?.hr_rest ?? undefined,
+    customHrZones: parsedCustomHrZones,
+    hrZonesSource,
   };
 
   const daysAvailable = availability?.days_available ?? [1, 3, 5, 0];
+  const runsPerWeek = inferRunsPerWeekFromSessions(
+    bundle.sessions,
+    daysAvailable.length,
+  );
+
   const input: PlanInput = {
     goal: {
       distanceM: bundle.goal.distanceM,
@@ -532,22 +581,47 @@ export async function fetchPlanValidationContext(
       daysAvailable,
       longRunDay: availability?.long_run_day ?? 0,
       maxMinutesByDay,
-      runsPerWeek: Math.min(4, daysAvailable.length),
+      runsPerWeek,
     },
     prefs: {
       riskTolerance: (availability?.risk_tolerance ??
         "normal") as RiskTolerance,
       strength: availability?.include_strength ?? true,
       mobility: availability?.include_mobility ?? true,
+      minRunDistanceM: profile?.min_run_distance_m ?? undefined,
+      minLongRunDistanceM: profile?.min_long_run_distance_m ?? undefined,
     },
     startDate: bundle.plan.startDate,
+    blockWeeks:
+      !bundle.goal.raceDate && bundle.weeks.length > 0
+        ? bundle.weeks.length
+        : undefined,
   };
 
   const zones = fitness?.vdot
-    ? deriveTrainingZonesFromVdot(Number(fitness.vdot), "vdot")
+    ? (() => {
+        const base = deriveTrainingZonesFromVdot(Number(fitness.vdot), "vdot");
+        if (parsedCustomHrZones) {
+          base.zones.easy.targetHr = parsedCustomHrZones.easy;
+          base.zones.marathon.targetHr = parsedCustomHrZones.marathon;
+          base.zones.threshold.targetHr = parsedCustomHrZones.threshold;
+          base.zones.interval.targetHr = parsedCustomHrZones.interval;
+          if (parsedCustomHrZones.repetition) {
+            base.zones.repetition.targetHr = parsedCustomHrZones.repetition;
+          }
+        }
+        base.hrZonesSource = hrZonesSource;
+        base.hrMax = fitnessInput.hrMax;
+        base.hrRest = fitnessInput.hrRest;
+        return base;
+      })()
     : resolveTrainingZones({
         recentRace: fitnessInput.recentRace,
         goal: input.goal,
+        hrMax: fitnessInput.hrMax,
+        hrRest: fitnessInput.hrRest,
+        customHrZones: parsedCustomHrZones,
+        hrZonesSource,
       });
 
   return {

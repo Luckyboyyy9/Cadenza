@@ -13,7 +13,22 @@ import type {
   SessionType,
 } from "@/types/training";
 
-const HARD_TYPES = new Set<SessionType>(["tempo", "interval", "race"]);
+const HARD_TYPES = new Set<SessionType>([
+  "tempo",
+  "interval",
+  "hill_strides",
+  "race",
+]);
+
+function isSessionConsideredHard(
+  type: SessionType,
+  targetRpe?: number | null,
+): boolean {
+  if (type === "race") {
+    return (targetRpe ?? 8) >= 7;
+  }
+  return HARD_TYPES.has(type);
+}
 
 const sessionBackupSchema = z.object({
   id: z.string().uuid(),
@@ -82,7 +97,7 @@ function toGeneratedPlan(
         targetPaceLowS: s.targetPaceLowS,
         targetPaceHighS: s.targetPaceHighS,
         targetRpe: s.targetRpe,
-        isHard: HARD_TYPES.has(s.type),
+        isHard: isSessionConsideredHard(s.type, s.targetRpe),
         status: s.status,
         movedFrom: s.movedFrom,
       }));

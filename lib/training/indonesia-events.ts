@@ -765,6 +765,17 @@ export function findIndonesianEventById(
   return INDONESIA_RUNNING_EVENTS.find((ev) => ev.id === id);
 }
 
+export function findIndonesianEventByName(
+  name: string | undefined | null,
+): IndonesiaRunningEvent | undefined {
+  if (!name) return undefined;
+  const normalized = name.trim().toLowerCase();
+  if (!normalized) return undefined;
+  return INDONESIA_RUNNING_EVENTS.find(
+    (ev) => ev.name.trim().toLowerCase() === normalized,
+  );
+}
+
 /**
  * Resolves the upcoming official/estimated race date for an event (and optional category).
  * Returns null when the organizer has not published a future date or when the date

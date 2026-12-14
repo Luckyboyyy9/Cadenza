@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  adaptPlan,
   checkPlanFeasibility,
   generatePlan,
   validatePlan,
@@ -11,6 +12,7 @@ import {
 } from "@/lib/training/indonesia-cities";
 import {
   findIndonesianEventById,
+  findIndonesianEventByName,
   getIndonesianEventsBySurface,
   INDONESIA_RUNNING_EVENTS,
   resolveIndonesianEventRaceDate,
@@ -22,12 +24,17 @@ import {
   type OnboardingPayload,
 } from "@/lib/training/onboarding-schema";
 import {
+  computePlanResyncDiff,
+  promoteRaceToMainGoal,
+} from "@/lib/training/plan-edit";
+import {
   buildProgressBundle,
   buildWeeklyCoachDigest,
 } from "@/lib/training/progress";
 import { buildRaceReports } from "@/lib/training/progress-v5";
 import { buildRaceDayPlan } from "@/lib/training/race-planner";
 import { archiveActivePlanAndGoal } from "@/services/onboarding.service";
+import { inferRunsPerWeekFromSessions } from "@/services/plan-view.service";
 import type { PlanInput } from "@/types/training";
 
 function createBasePlanInput(overrides?: Partial<PlanInput>): PlanInput {
@@ -695,5 +702,302 @@ describe("FR-49b, FR-48b, FR-36, FR-51 & FR-52 Safety & Planner Rules (v0.7)", (
         ["status", "active"],
       ],
     });
+  });
+});
+
+describe("FR-54: Goal edit, Main A-Race promotion & domain logic audit", () => {
+  it("promotes a later bigger ticket to Main A-Race and demotes the earlier shorter race to Lomba Uji Coba", () => {
+    const res = promoteRaceToMainGoal({
+      todayIso: "2027-01-05",
+      currentGoal: {
+        distanceM: 10_000,
+        raceDate: "2027-02-21",
+        targetTimeS: 3_300,
+        surface: "road",
+        eventName: "Tiket Pertama 10K",
+        secondaryRaces: [],
+      },
+      candidate: {
+        name: "Maybank Marathon Half",
+        date: "2027-08-22",
+        distanceM: 21_097,
+        surface: "road",
+      },
+      demotePreviousTo: "tune_up",
+      makeNewId: () => "demoted-10k-id",
+    });
+
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.nextGoal.eventName).toBe("Maybank Marathon Half");
+    expect(res.nextGoal.distanceM).toBe(21_097);
+    expect(res.nextGoal.raceDate).toBe("2027-08-22");
+    expect(res.demotedPreviousRace).not.toBeNull();
+    expect(res.demotedPreviousRace?.priority).toBe("tune_up");
+    expect(res.nextGoal.secondaryRaces).toHaveLength(1);
+    expect(res.nextGoal.secondaryRaces[0].distanceM).toBe(10_000);
+  });
+
+  it("promotes an existing secondary race and explains cleanly why a longer previous race cannot be demoted", () => {
+    const res = promoteRaceToMainGoal({
+      todayIso: "2027-01-05",
+      currentGoal: {
+        distanceM: 21_097,
+        raceDate: "2027-08-22",
+        surface: "road",
+        eventName: "Half Marathon Awal",
+        secondaryRaces: [
+          {
+            id: "sec-10k",
+            name: "10K Kota",
+            date: "2027-03-14",
+            distanceM: 10_000,
+            surface: "road",
+            priority: "tune_up",
+          },
+        ],
+      },
+      candidate: {
+        name: "10K Kota",
+        date: "2027-03-14",
+        distanceM: 10_000,
+        surface: "road",
+      },
+      existingSecondaryRaceId: "sec-10k",
+      demotePreviousTo: "tune_up",
+      makeNewId: () => "unused-id",
+    });
+
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.nextGoal.distanceM).toBe(10_000);
+    expect(res.nextGoal.secondaryRaces).toHaveLength(0);
+    expect(res.demotedPreviousRace).toBeNull();
+    expect(res.demotionSkippedReason).toBeTruthy();
+  });
+
+  it("clears targetTimeS when promoting a Trail or Ultra target per FR-49b", () => {
+    const res = promoteRaceToMainGoal({
+      todayIso: "2027-01-05",
+      currentGoal: {
+        distanceM: 10_000,
+        raceDate: "2027-02-21",
+        targetTimeS: 3_200,
+        surface: "road",
+        eventName: "Road 10K",
+        secondaryRaces: [],
+      },
+      candidate: {
+        name: "Rinjani 100",
+        date: "2027-05-15",
+        distanceM: 60_000,
+        surface: "trail",
+        elevationGainM: 3_200,
+        maxAltitudeM: 3_000,
+        targetTimeS: 28_800,
+      },
+      demotePreviousTo: "tune_up",
+      makeNewId: () => "demoted-10k",
+    });
+
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.nextGoal.targetTimeS).toBeUndefined();
+    expect(res.nextGoal.surface).toBe("trail");
+    expect(res.nextGoal.maxAltitudeM).toBe(3_000);
+  });
+
+  it("computePlanResyncDiff extends weeks cleanly and preserves past/completed/logged sessions", () => {
+    const baseInput = createBasePlanInput({
+      startDate: "2027-01-04",
+      goal: {
+        distanceM: 10_000,
+        surface: "road",
+      },
+      blockWeeks: 8,
+    });
+    const shortPlan = generatePlan(baseInput);
+    const extendedPlan = generatePlan(
+      createBasePlanInput({
+        startDate: "2027-01-04",
+        goal: {
+          distanceM: 10_000,
+          raceDate: "2027-04-25",
+          surface: "road",
+        },
+      }),
+    );
+
+    expect(extendedPlan.weeks.length).toBeGreaterThan(shortPlan.weeks.length);
+
+    const dbWeeks = shortPlan.weeks.map((w, idx) => ({
+      id: `db-week-${idx + 1}`,
+      weekIndex: w.weekIndex,
+      phase: w.phase,
+      targetKm: w.targetKm,
+      isCutback: w.isCutback,
+    }));
+    const dbSessions = shortPlan.weeks.flatMap((w, idx) =>
+      w.sessions.map((s) => ({
+        id: `db-${s.id}`,
+        planWeekId: `db-week-${idx + 1}`,
+        date: s.date,
+        status: s.date === "2027-01-25" ? "completed" : "scheduled",
+      })),
+    );
+    const todayIso = "2027-01-25";
+    const diff = computePlanResyncDiff({
+      todayIso,
+      dbWeeks,
+      dbSessions,
+      loggedSessionIds: new Set<string>(),
+      generatedWeeks: extendedPlan.weeks,
+    });
+
+    // Week 1..3 ended before 2027-01-25 so they stay untouched; Week 4..8 update; Week 9+ insert
+    expect(diff.weeksToInsert.length).toBe(
+      extendedPlan.weeks.length - shortPlan.weeks.length,
+    );
+    expect(diff.protectedDates.has("2027-01-25")).toBe(true);
+    expect(
+      diff.deletableSessionIds.every((id) => {
+        const match = dbSessions.find((s) => s.id === id);
+        return match
+          ? match.date >= todayIso && match.status !== "completed"
+          : false;
+      }),
+    ).toBe(true);
+    expect(
+      diff.sessionsToInsert.some((item) => item.session.date === "2027-01-25"),
+    ).toBe(false);
+    expect(diff.weekIdsToDelete).toHaveLength(0);
+  });
+
+  it("computePlanResyncDiff drops unused excess future weeks when plan shortens", () => {
+    const longPlan = generatePlan(
+      createBasePlanInput({
+        startDate: "2027-01-04",
+        goal: { distanceM: 21_097, raceDate: "2027-04-25", surface: "road" },
+      }),
+    );
+    const shorterPlan = generatePlan(
+      createBasePlanInput({
+        startDate: "2027-01-04",
+        goal: { distanceM: 10_000, raceDate: "2027-03-07", surface: "road" },
+      }),
+    );
+
+    const dbWeeks = longPlan.weeks.map((w, idx) => ({
+      id: `db-w-${idx + 1}`,
+      weekIndex: w.weekIndex,
+      phase: w.phase,
+      targetKm: w.targetKm,
+      isCutback: w.isCutback,
+    }));
+    const dbSessions = longPlan.weeks.flatMap((w, idx) =>
+      w.sessions.map((s) => ({
+        id: `db-${s.id}`,
+        planWeekId: `db-w-${idx + 1}`,
+        date: s.date,
+        status: "scheduled",
+      })),
+    );
+
+    const diff = computePlanResyncDiff({
+      todayIso: "2027-01-11",
+      dbWeeks,
+      dbSessions,
+      loggedSessionIds: new Set<string>(),
+      generatedWeeks: shorterPlan.weeks,
+    });
+
+    expect(diff.weekIdsToDelete.length).toBe(
+      longPlan.weeks.length - shorterPlan.weeks.length,
+    );
+  });
+
+  it("inferRunsPerWeekFromSessions preserves 5 and 6 runs per week without capping at 4", () => {
+    const sessionsFive = Array.from({ length: 5 }, (_, i) => ({
+      planWeekId: "w-1",
+      type: i === 4 ? "long_run" : "easy",
+      movedFrom: null,
+    }));
+    expect(inferRunsPerWeekFromSessions(sessionsFive, 6)).toBe(5);
+
+    const sessionsSixWithMoved = [
+      ...Array.from({ length: 6 }, (_, i) => ({
+        planWeekId: "w-2",
+        type: i === 5 ? "long_run" : "easy",
+        movedFrom: null,
+      })),
+      { planWeekId: "w-2", type: "easy", movedFrom: "2027-01-01" },
+    ];
+    expect(inferRunsPerWeekFromSessions(sessionsSixWithMoved, 6)).toBe(6);
+  });
+
+  it("keeps Trail sessions pace-free during adaptation and uses beginner-friendly Indonesian terms", () => {
+    const trailInput = createBasePlanInput({
+      goal: {
+        distanceM: 25_000,
+        raceDate: "2027-05-02",
+        surface: "trail",
+        elevationGainM: 1_200,
+      },
+      fitness: {
+        weeklyKm4w: 32,
+        longestRunM: 14_000,
+      },
+      availability: {
+        daysAvailable: [1, 2, 3, 5, 0],
+        longRunDay: 0,
+        maxMinutesByDay: {},
+        runsPerWeek: 4,
+      },
+    });
+    const trailPlan = generatePlan(trailInput);
+    const week1 = trailPlan.weeks[0];
+
+    const adapted = adaptPlan({
+      plan: trailPlan,
+      input: trailInput,
+      currentWeekIndex: 1,
+      evaluationDateIso: week1.startDate,
+      logs: [
+        {
+          sessionId: week1.sessions[0]?.id ?? "s-1",
+          date: week1.startDate,
+          actualDistanceM: 8_000,
+          actualDurationS: 2_700,
+          rpe: 9,
+          feeling: "tired",
+          isRaceResult: true,
+          source: "manual",
+        },
+        {
+          sessionId: week1.sessions[1]?.id ?? "s-2",
+          date: week1.startDate,
+          actualDistanceM: 7_000,
+          actualDurationS: 2_500,
+          rpe: 9,
+          feeling: "tired",
+          source: "manual",
+        },
+      ],
+    });
+
+    expect(adapted.actions).not.toContain("recalibrate_zones");
+    expect(adapted.reason).not.toMatch(/\b(VDOT|RPE|Pa:Hr)\b/);
+    const downgraded = adapted.updatedPlan.weeks
+      .flatMap((w) => w.sessions)
+      .filter((s) => s.title.includes("Adaptasi"));
+    for (const s of downgraded) {
+      expect(s.targetPaceLowS).toBeNull();
+      expect(s.targetPaceHighS).toBeNull();
+    }
+  });
+
+  it("findIndonesianEventByName matches events case-insensitively", () => {
+    const found = findIndonesianEventByName("  maybank marathon ");
+    expect(found?.id).toBe("maybank-marathon");
   });
 });
