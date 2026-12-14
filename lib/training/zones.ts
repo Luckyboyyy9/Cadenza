@@ -603,7 +603,7 @@ export function adjustPaceForTropicalWeather(
       slowdownPctHigh: 7.0,
       recommendedMode: "rpe_priority",
       guidance:
-        "Lembap tropis. Prioritaskan RPE/detak jantung dan perlambat pace 5–7%.",
+        "Lembap tropis. Prioritaskan Skala Usaha dan detak jantung, lalu perlambat pace 5–7%.",
     };
   }
   if (heatIndexSumF <= 160) {
@@ -627,7 +627,7 @@ export function adjustPaceForTropicalWeather(
     slowdownPctHigh: 15.0,
     recommendedMode: "rpe_priority",
     guidance:
-      "Peringatan panas tropis ekstrem. Pindah jam lari ke pagi/malam, perbanyak cairan, dan ikuti RPE (perlambatan 10–15%+).",
+      "Peringatan panas tropis ekstrem. Pindah jam lari ke pagi/malam, perbanyak cairan, dan ikuti Skala Usaha (perlambatan 10–15%+).",
   };
 }
 

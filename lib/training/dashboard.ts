@@ -264,7 +264,7 @@ export function buildCoachBubbleLines(options: {
 
   return [
     "Santai aja hari ini. Pace ngobrol, bangun fondasi aerobik tanpa bikin kaki tegang.",
-    "Kalau terasa lebih panas dari biasanya, patokannya cukup skala RPE ringan.",
+    "Kalau terasa lebih panas dari biasanya, patokannya cukup Skala Usaha ringan.",
   ];
 }
 

@@ -265,7 +265,7 @@ export function formatPaceWindowId(
   fastSecPerKm: number | null | undefined,
   slowSecPerKm: number | null | undefined,
 ): string {
-  if (!fastSecPerKm && !slowSecPerKm) return "Sesuai RPE";
+  if (!fastSecPerKm && !slowSecPerKm) return "Sesuai Skala Usaha";
   const formatOne = (sec: number) => {
     const safe = Math.max(120, Math.round(sec));
     const m = Math.floor(safe / 60);

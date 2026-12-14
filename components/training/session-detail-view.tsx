@@ -458,7 +458,7 @@ export function SessionDetailView({
                       className="h-3.5 w-3.5 text-primary"
                       aria-hidden="true"
                     />
-                    <span>Target Detak Jantung</span>
+                    <span>Detak Jantung</span>
                   </span>
                   <div>
                     <span className="block font-mono text-base font-extrabold text-foreground tabular-nums">
@@ -609,9 +609,6 @@ export function SessionDetailView({
             initialCoachNote={session.coachNote ?? null}
             initialTips={session.tips ?? []}
           />
-
-          {/* Phase 5.1 Runner Strength & Mobility Exercise Library */}
-          <SessionExercisesSection bundle={bundle.exercisesBundle} />
         </div>
 
         <div className="space-y-4 lg:col-span-5">
@@ -636,18 +633,21 @@ export function SessionDetailView({
               <Button
                 type="button"
                 variant={isCompleted ? "secondary" : "primary"}
-                size="lg"
+                size="sm"
                 disabled={isBusy || isCompleted}
                 onClick={handleQuickComplete}
-                className="min-h-[44px] gap-2"
+                className="min-h-[44px] gap-1.5 px-3 text-xs whitespace-nowrap sm:text-sm"
               >
                 {isBusy ? (
                   <Loader2
-                    className="h-4 w-4 animate-spin"
+                    className="h-4 w-4 shrink-0 animate-spin"
                     aria-hidden="true"
                   />
                 ) : (
-                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  <CheckCircle2
+                    className="h-4 w-4 shrink-0"
+                    aria-hidden="true"
+                  />
                 )}
                 <span>
                   {isCompleted ? copy.alreadyCompleted : copy.markComplete}
@@ -657,31 +657,34 @@ export function SessionDetailView({
               <Button
                 type="button"
                 variant="secondary"
-                size="lg"
+                size="sm"
                 disabled={isBusy}
                 onClick={() => setLogOpen(true)}
-                className="min-h-[44px] gap-2"
+                className="min-h-[44px] gap-1.5 px-3 text-xs whitespace-nowrap sm:text-sm"
               >
-                <ClipboardEdit className="h-4 w-4" aria-hidden="true" />
+                <ClipboardEdit
+                  className="h-4 w-4 shrink-0"
+                  aria-hidden="true"
+                />
                 <span>{copy.manualLogBtn}</span>
               </Button>
             </div>
 
             {!isRace ? (
-              <div className="grid grid-cols-3 gap-2 border-t border-border pt-3">
+              <div className="flex flex-wrap gap-2 border-t border-border pt-3">
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
                   disabled={isBusy}
                   onClick={() => setMoveOpen(true)}
-                  className="min-h-[44px] gap-1.5 border border-border bg-surface-2 px-2 hover:bg-surface-3"
+                  className="min-h-[44px] min-w-[100px] flex-1 gap-1.5 border border-border bg-surface-2 px-2.5 whitespace-nowrap hover:bg-surface-3"
                 >
                   <CalendarClock
                     className="h-3.5 w-3.5 shrink-0"
                     aria-hidden="true"
                   />
-                  <span className="truncate">{copy.moveBtn}</span>
+                  <span>{copy.moveBtn}</span>
                 </Button>
                 <Button
                   type="button"
@@ -689,13 +692,13 @@ export function SessionDetailView({
                   size="sm"
                   disabled={isBusy || swapCandidates.length === 0}
                   onClick={() => setSwapOpen(true)}
-                  className="min-h-[44px] gap-1.5 border border-border bg-surface-2 px-2 hover:bg-surface-3"
+                  className="min-h-[44px] min-w-[100px] flex-1 gap-1.5 border border-border bg-surface-2 px-2.5 whitespace-nowrap hover:bg-surface-3"
                 >
                   <ArrowRightLeft
                     className="h-3.5 w-3.5 shrink-0"
                     aria-hidden="true"
                   />
-                  <span className="truncate">{copy.swapBtn}</span>
+                  <span>{copy.swapBtn}</span>
                 </Button>
                 <Button
                   type="button"
@@ -703,13 +706,13 @@ export function SessionDetailView({
                   size="sm"
                   disabled={isBusy || optimisticStatus === "skipped"}
                   onClick={() => setSkipOpen(true)}
-                  className="min-h-[44px] gap-1.5 border border-border bg-surface-2 px-2 hover:bg-surface-3"
+                  className="min-h-[44px] min-w-[100px] flex-1 gap-1.5 border border-border bg-surface-2 px-2.5 whitespace-nowrap hover:bg-surface-3"
                 >
                   <SkipForward
                     className="h-3.5 w-3.5 shrink-0"
                     aria-hidden="true"
                   />
-                  <span className="truncate">{copy.skipBtn}</span>
+                  <span>{copy.skipBtn}</span>
                 </Button>
               </div>
             ) : null}
@@ -943,6 +946,9 @@ export function SessionDetailView({
           <QuickQuestionsCard sessionId={session.id} />
         </div>
       </div>
+
+      {/* Full-Width Runner Strength & Mobility Exercise Library */}
+      <SessionExercisesSection bundle={bundle.exercisesBundle} columns={4} />
 
       {/* Sheet 1: Manual Log */}
       <Sheet

@@ -28,6 +28,7 @@ import { StickerChip } from "@/components/ui/sticker-chip";
 
 interface SessionExercisesSectionProps {
   bundle: SessionExercisesBundle;
+  columns?: 2 | 4;
 }
 
 const CATEGORIES = [
@@ -216,6 +217,7 @@ function ExerciseCatalogRow({ exercise }: { exercise: ExerciseItem }) {
 
 export function SessionExercisesSection({
   bundle,
+  columns = 2,
 }: SessionExercisesSectionProps) {
   const copy = COACH_UI_COPY.exerciseSection;
   const [sheetOpen, setSheetOpen] = React.useState(false);
@@ -265,7 +267,11 @@ export function SessionExercisesSection({
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div
+        className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${
+          columns === 4 ? "lg:grid-cols-4" : ""
+        }`}
+      >
         {bundle.recommended.map((exercise) => (
           <ExerciseGridCard
             key={exercise.id}
