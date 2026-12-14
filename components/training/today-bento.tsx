@@ -35,7 +35,6 @@ import type {
   HrZonesSource,
   MorningWellnessSnapshot,
 } from "@/types/training";
-import { BentoCard } from "@/components/ui/bento-card";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { StickerChip } from "@/components/ui/sticker-chip";
@@ -194,9 +193,13 @@ export function TodayBento({
 
       {/* Top Row: Focal Session Hero (7 cols) + Calm Hairline Side Column (5 cols) */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10">
-        <BentoCard
-          variant={isRestDay ? "default" : "accent"}
-          className="flex flex-col justify-between gap-6 p-6 sm:p-7 lg:col-span-7"
+        <section
+          aria-label="Sesi hari ini"
+          className={`flex flex-col justify-between gap-6 rounded-3xl border border-border bg-surface p-6 sm:p-8 lg:col-span-7 ${
+            isRestDay
+              ? ""
+              : "bg-[radial-gradient(at_0_0,color-mix(in_srgb,var(--accent)_9%,transparent),transparent_62%)]"
+          }`}
         >
           {isRestDay ? (
             <>
@@ -207,7 +210,7 @@ export function TodayBento({
                     {copy.restDayBadge}
                   </StickerChip>
                   {dashboard.currentWeek ? (
-                    <span className="text-xs font-medium text-muted">
+                    <span className="text-xs font-semibold text-accent">
                       {PHASE_LABELS[dashboard.currentWeek.phase]} · Minggu{" "}
                       {dashboard.currentWeek.weekIndex}
                     </span>
@@ -215,10 +218,10 @@ export function TodayBento({
                 </div>
 
                 <div>
-                  <h2 className="text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
+                  <h2 className="max-w-[16ch] font-display text-3xl leading-[1.08] font-extrabold tracking-tight text-foreground sm:text-4xl">
                     {copy.restDayTitle}
                   </h2>
-                  <p className="mt-2 text-sm leading-relaxed text-muted">
+                  <p className="mt-2.5 max-w-[48ch] text-sm leading-relaxed text-muted">
                     {copy.restDayBody}
                   </p>
                 </div>
@@ -265,7 +268,7 @@ export function TodayBento({
                       Selesai
                     </span>
                   ) : dashboard.currentWeek ? (
-                    <span className="text-xs font-medium text-muted">
+                    <span className="text-xs font-semibold text-accent">
                       {PHASE_LABELS[dashboard.currentWeek.phase]} · Minggu{" "}
                       {dashboard.currentWeek.weekIndex}
                     </span>
@@ -275,7 +278,7 @@ export function TodayBento({
                 {/* Big Hero Metric: Target Distance first, then title & duration */}
                 <div>
                   <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <span className="text-5xl leading-none font-extrabold tracking-tight text-foreground tabular-nums sm:text-6xl">
+                    <span className="font-display text-5xl leading-[0.95] font-extrabold tracking-tighter text-foreground tabular-nums sm:text-6xl">
                       {session.plannedDistanceM && session.plannedDistanceM > 0
                         ? formatMetersAsKmId(session.plannedDistanceM)
                         : formatDurationMinutesId(session.plannedDurationS)}
@@ -295,42 +298,44 @@ export function TodayBento({
                 </div>
 
                 {/* Target Summary Strip */}
-                <div className="grid grid-cols-1 gap-4 border-y border-border py-4 sm:grid-cols-3">
+                <dl className="grid grid-cols-1 gap-4 border-y border-border py-4 tabular-nums sm:grid-cols-3">
                   {todayHrTarget ? (
                     <div>
-                      <p className="text-lg font-extrabold text-foreground tabular-nums">
+                      <dd className="text-lg font-extrabold text-foreground">
                         {todayHrTarget.minBpm}–{todayHrTarget.maxBpm}
-                      </p>
-                      <p className="text-xs text-muted">
+                      </dd>
+                      <dt className="text-xs text-muted">
                         Zona {todayHrTarget.zoneNumber} · denyut/menit
                         {hrZonesSource === "smartwatch_intervals"
                           ? " (Jam Tangan)"
                           : ""}
-                      </p>
+                      </dt>
                     </div>
                   ) : null}
 
                   {session.targetPaceLowS !== null ? (
                     <div>
-                      <p className="text-lg font-extrabold text-foreground tabular-nums">
+                      <dd className="text-lg font-extrabold text-foreground">
                         {formatPaceWindowId(
                           session.targetPaceLowS,
                           session.targetPaceHighS,
                         )}
-                      </p>
-                      <p className="text-xs text-muted">Acuan kecepatan</p>
+                      </dd>
+                      <dt className="text-xs text-muted">Acuan kecepatan</dt>
                     </div>
                   ) : null}
 
                   {session.targetRpe ? (
                     <div>
-                      <p className="text-lg font-extrabold text-foreground tabular-nums">
+                      <dd className="text-lg font-extrabold text-foreground">
                         {session.targetRpe}/10
-                      </p>
-                      <p className="text-xs text-muted">Skala Usaha dari 10</p>
+                      </dd>
+                      <dt className="text-xs text-muted">
+                        Skala Usaha dari 10
+                      </dt>
                     </div>
                   ) : null}
-                </div>
+                </dl>
 
                 <IntensityBar
                   sessionType={session.type}
@@ -340,12 +345,15 @@ export function TodayBento({
               </div>
 
               <div className="pt-1">
-                <Link href={`/plan/${session.id}`} className="block">
+                <Link
+                  href={`/plan/${session.id}`}
+                  className="block sm:inline-block"
+                >
                   <Button
                     type="button"
                     variant={isCompleted ? "secondary" : "primary"}
                     size="lg"
-                    className="w-full gap-2"
+                    className="min-h-[44px] w-full gap-2 sm:w-auto"
                   >
                     <span>
                       {isCompleted ? copy.heroCompletedCta : copy.heroCta}
@@ -356,7 +364,7 @@ export function TodayBento({
               </div>
             </>
           )}
-        </BentoCard>
+        </section>
 
         {/* Right Side List: Coach Notes, Optimal Window, Morning Wellness, Zone Recheck, Weekly Consistency */}
         <aside className="divide-y divide-border lg:col-span-5">
@@ -411,41 +419,41 @@ export function TodayBento({
                   Pemulihan pagi ({morningWellness.wellnessDate})
                 </h3>
               </div>
-              <div className="grid grid-cols-3 gap-3 text-xs tabular-nums">
+              <dl className="grid grid-cols-3 gap-3 text-xs tabular-nums">
                 {morningWellness.sleepSecs !== null &&
                 morningWellness.sleepSecs > 0 ? (
                   <div>
-                    <p className="text-base font-bold text-foreground">
+                    <dd className="text-base font-bold text-foreground">
                       {(morningWellness.sleepSecs / 3600).toFixed(1)} jam
-                    </p>
-                    <p className="mt-0.5 inline-flex items-center gap-1 text-muted">
+                    </dd>
+                    <dt className="mt-0.5 inline-flex items-center gap-1 text-muted">
                       <Moon className="h-3 w-3" aria-hidden="true" />
                       Durasi tidur
-                    </p>
+                    </dt>
                   </div>
                 ) : null}
                 {morningWellness.restingHrLatest !== null ? (
                   <div>
-                    <p className="text-base font-bold text-foreground">
+                    <dd className="text-base font-bold text-foreground">
                       {morningWellness.restingHrLatest}
-                    </p>
-                    <p className="mt-0.5 text-muted">
+                    </dd>
+                    <dt className="mt-0.5 text-muted">
                       Detak istirahat
                       {morningWellness.restingHrBaseline !== null
                         ? ` (rata ${morningWellness.restingHrBaseline})`
                         : ""}
-                    </p>
+                    </dt>
                   </div>
                 ) : null}
                 {morningWellness.hrvRmssd !== null ? (
                   <div>
-                    <p className="text-base font-bold text-foreground">
+                    <dd className="text-base font-bold text-foreground">
                       {Math.round(morningWellness.hrvRmssd)} ms
-                    </p>
-                    <p className="mt-0.5 text-muted">Variabilitas jantung</p>
+                    </dd>
+                    <dt className="mt-0.5 text-muted">Variabilitas jantung</dt>
                   </div>
                 ) : null}
-              </div>
+              </dl>
             </section>
           ) : null}
 
@@ -466,7 +474,7 @@ export function TodayBento({
               </p>
               <Link
                 href="/progress"
-                className="inline-flex min-h-[36px] items-center gap-1 text-xs font-semibold text-accent hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                className="inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-accent hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
               >
                 <span>Catat Hasil Tes / Lomba</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -512,7 +520,7 @@ export function TodayBento({
 
             <Link
               href="/progress"
-              className="inline-flex min-h-[36px] items-center gap-1 text-xs font-semibold text-accent hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+              className="inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-accent hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
             >
               <span>Lihat analitik &amp; tren detak jantung</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -521,10 +529,10 @@ export function TodayBento({
         </aside>
       </div>
 
-      {/* Bottom Editorial Strip: 7-Day Schedule (8 cols) + Weekly Volume Ring (4 cols) */}
-      <section className="grid grid-cols-1 gap-8 border-t border-border pt-7 lg:grid-cols-12 lg:gap-10">
-        <div className="space-y-4 lg:col-span-8">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Bottom Editorial Strip: Full-Width 7-Day Schedule + Inline Weekly Volume Ring */}
+      <section className="space-y-4 border-t border-border pt-7">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-3">
             <div>
               <h2 className="text-lg font-bold tracking-tight text-foreground">
                 {copy.weekStripTitle}
@@ -547,38 +555,37 @@ export function TodayBento({
             ) : !raceDate ? (
               <Link
                 href="/plan"
-                className="text-xs font-semibold text-accent hover:underline"
+                className="inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-accent hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
               >
-                Punya event lomba? Atur di Jadwal →
+                <span>Punya event lomba? Atur di Jadwal</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             ) : null}
           </div>
 
-          <WeekStrip days={dashboard.weekStrip} />
-        </div>
-
-        <div className="flex items-center justify-between gap-5 border-t border-border pt-5 lg:col-span-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
-          <div>
-            <h2 className="text-sm font-bold text-foreground">
-              {copy.weekVolumeTitle}
-            </h2>
-            <p className="mt-1 text-xl font-extrabold text-foreground tabular-nums">
-              {formatKmId(dashboard.weekCompletedKm)}{" "}
-              <span className="text-sm font-medium text-muted">
-                dari {formatKmId(dashboard.weekTargetKm)} km
-              </span>
-            </p>
+          <div className="flex items-center gap-3.5">
+            <ProgressRing
+              valuePct={dashboard.weekProgressPct}
+              size={68}
+              strokeWidth={7}
+              label="Progres jarak minggu ini"
+              centerTop={`${dashboard.weekProgressPct}%`}
+            />
+            <div>
+              <p className="text-xs font-medium text-muted">
+                {copy.weekVolumeTitle}
+              </p>
+              <p className="text-base font-extrabold text-foreground tabular-nums">
+                {formatKmId(dashboard.weekCompletedKm)}{" "}
+                <span className="text-xs font-medium text-muted">
+                  / {formatKmId(dashboard.weekTargetKm)} km
+                </span>
+              </p>
+            </div>
           </div>
-
-          <ProgressRing
-            valuePct={dashboard.weekProgressPct}
-            size={84}
-            strokeWidth={7}
-            label="Progres jarak minggu ini"
-            centerTop={`${dashboard.weekProgressPct}%`}
-            centerBottom="minggu"
-          />
         </div>
+
+        <WeekStrip days={dashboard.weekStrip} />
       </section>
 
       {/* Utility Action Strip: Watch Import + Sync + Sick/Injury Mode */}

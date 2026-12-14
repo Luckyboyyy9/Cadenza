@@ -24,7 +24,6 @@ import type { FullProgressBundle } from "@/services/progress.service";
 import { DurationInputs } from "@/components/onboarding/onboarding-fields";
 import { ProgressSubnav } from "@/components/progress/progress-subnav";
 import { ProgressRing } from "@/components/training/progress-ring";
-import { BentoCard } from "@/components/ui/bento-card";
 import { Button } from "@/components/ui/button";
 import { CustomDropdown } from "@/components/ui/custom-dropdown";
 import { Sheet } from "@/components/ui/sheet";
@@ -163,10 +162,13 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
         raceCount={progress.raceReports.length}
       />
 
-      {/* Hero Verdict: single elevated surface establishing visual hierarchy */}
-      <BentoCard variant="accent" className="space-y-6 p-6 sm:p-7">
-        <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-start">
-          <div className="max-w-2xl space-y-2.5">
+      {/* Hero Verdict: single radial-accent editorial surface establishing visual hierarchy */}
+      <section
+        aria-label="Ringkasan progres"
+        className="space-y-6 rounded-3xl border border-border bg-surface bg-[radial-gradient(at_0_0,color-mix(in_srgb,var(--accent)_9%,transparent),transparent_62%)] p-6 sm:p-8"
+      >
+        <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr] lg:items-end">
+          <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2.5">
               <StickerChip variant={verdictChipVariant}>
                 {progress.overallVerdict.badgeLabel}
@@ -176,27 +178,34 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
               </span>
             </div>
 
-            <h2 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+            <h2 className="max-w-[18ch] font-display text-3xl leading-[1.08] font-extrabold tracking-tight text-foreground sm:text-4xl">
               {progress.overallVerdict.headline}
             </h2>
 
-            <p className="text-sm leading-relaxed text-muted">
+            <p className="max-w-[52ch] text-sm leading-relaxed text-muted">
               {progress.overallVerdict.explanation}
             </p>
+
+            <div className="pt-1">
+              <Link href="/progress/races" className="inline-block">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="min-h-[44px] gap-1.5"
+                >
+                  <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Rekap Lomba</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Button>
+              </Link>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-4 sm:shrink-0 sm:flex-col sm:items-end sm:gap-3">
-            <div className="flex items-center gap-3.5">
-              <div className="sm:text-right">
-                <p className="text-xs font-medium text-muted">
-                  {progress.hasActivePlan ? "Kepatuhan jadwal" : "Minggu aktif"}
-                </p>
-                <p className="text-sm font-semibold text-foreground tabular-nums">
-                  {progress.consistencyPctOverall}% tercapai
-                </p>
-              </div>
+          <dl className="flex flex-wrap items-center gap-x-7 gap-y-4 tabular-nums lg:justify-end">
+            <div className="flex items-center gap-3">
               <ProgressRing
-                size={84}
+                size={72}
                 strokeWidth={7}
                 valuePct={progress.consistencyPctOverall}
                 label={
@@ -207,43 +216,42 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                 centerTop={`${progress.consistencyPctOverall}%`}
                 centerBottom={progress.hasActivePlan ? "Patuh" : "Aktif"}
               />
+              <div>
+                <dd className="sr-only">{progress.consistencyPctOverall}%</dd>
+                <dt className="text-xs font-medium text-muted">
+                  {progress.hasActivePlan ? "Kepatuhan jadwal" : "Minggu aktif"}
+                </dt>
+              </div>
             </div>
 
-            <Link href="/progress/races" className="shrink-0">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="min-h-[44px] gap-1.5"
-              >
-                <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Rekap Lomba</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Button>
-            </Link>
-          </div>
+            <div>
+              <dd className="font-display text-2xl leading-none font-extrabold text-foreground sm:text-3xl">
+                {progress.totalActivitiesSynced}
+                <span className="ml-1 text-sm font-semibold text-muted">
+                  kali
+                </span>
+              </dd>
+              <dt className="mt-1 text-xs font-medium text-muted">
+                Total Lari
+              </dt>
+            </div>
+
+            <div>
+              <dd className="font-display text-2xl leading-none font-extrabold text-foreground sm:text-3xl">
+                {progress.totalRunKm.toFixed(1).replace(".", ",")}
+                <span className="ml-1 text-sm font-semibold text-muted">
+                  km
+                </span>
+              </dd>
+              <dt className="mt-1 text-xs font-medium text-muted">
+                Total Jarak
+              </dt>
+            </div>
+          </dl>
         </div>
 
-        {/* Headline totals + 4 verdict signals without box-inside-box clutter */}
-        <div className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border pt-5 sm:grid-cols-6">
-          <div>
-            <p className="text-xs font-medium text-muted">Total Lari</p>
-            <p className="mt-1 text-2xl font-extrabold tracking-tight text-foreground tabular-nums sm:text-3xl">
-              {progress.totalActivitiesSynced}
-              <span className="ml-1 text-sm font-semibold text-muted">
-                kali
-              </span>
-            </p>
-          </div>
-
-          <div>
-            <p className="text-xs font-medium text-muted">Total Jarak</p>
-            <p className="mt-1 text-2xl font-extrabold tracking-tight text-foreground tabular-nums sm:text-3xl">
-              {progress.totalRunKm.toFixed(1).replace(".", ",")}
-              <span className="ml-1 text-sm font-semibold text-muted">km</span>
-            </p>
-          </div>
-
+        {/* 4 verdict signals separated cleanly by hairline */}
+        <ul className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border pt-6 lg:grid-cols-4">
           {progress.overallVerdict.signals.map((sig) => {
             const IconComp =
               sig.direction === "up"
@@ -258,7 +266,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                   ? "text-warning-strong dark:text-warning"
                   : "text-muted";
             return (
-              <div key={sig.id} className="space-y-1">
+              <li key={sig.id} className="space-y-1">
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs font-medium text-muted">
                     {sig.label}
@@ -274,11 +282,11 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                 <p className="text-[11px] leading-snug text-muted tabular-nums">
                   {sig.deltaText}
                 </p>
-              </div>
+              </li>
             );
           })}
-        </div>
-      </BentoCard>
+        </ul>
+      </section>
 
       {/* FR-17b Planless Watch Analytics CTA */}
       {!progress.hasActivePlan ? (

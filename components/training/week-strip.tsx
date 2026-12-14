@@ -23,7 +23,7 @@ export function WeekStrip({ days }: WeekStripProps) {
         const dateLabel = formatIsoDateShortId(day.date);
         const sessionLabel = day.sessionType
           ? SESSION_TYPE_LABELS[day.sessionType]
-          : "Rest Day";
+          : "Istirahat";
         const statusText =
           day.isToday && day.status !== "completed"
             ? "Hari ini"
@@ -95,6 +95,7 @@ export function WeekStrip({ days }: WeekStripProps) {
               <Link
                 href={`/plan/${day.sessionId}`}
                 aria-label={ariaLabel}
+                aria-current={day.isToday ? "date" : undefined}
                 className="flex min-h-[44px] flex-col items-center justify-center rounded-xl hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
               >
                 {content}
