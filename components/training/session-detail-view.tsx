@@ -690,7 +690,7 @@ export function SessionDetailView({
                   {isCompleted
                     ? copy.alreadyCompleted
                     : intervalsConnected && isRunSession && !matchedActivity
-                      ? "Tandai Manual (Tanpa Jam)"
+                      ? "Tandai Manual"
                       : copy.markComplete}
                 </span>
               </Button>
