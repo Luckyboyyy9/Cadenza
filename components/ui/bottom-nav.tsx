@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutGroup, m, useReducedMotion } from "framer-motion";
-import { Activity, Calendar, Home, type LucideIcon, User } from "lucide-react";
+import { Activity, Calendar, type LucideIcon, Sun, User } from "lucide-react";
 import {
   isCadenzaNavActive,
   NAV_ICON_SPRING,
@@ -13,7 +13,7 @@ import {
 } from "@/lib/ui/nav-motion";
 
 const NAV_ITEMS = [
-  { label: "Hari Ini", href: "/today", icon: Home },
+  { label: "Hari Ini", href: "/today", icon: Sun },
   { label: "Rencana", href: "/plan", icon: Calendar },
   { label: "Progres", href: "/progress", icon: Activity },
   { label: "Profil", href: "/profile", icon: User },

@@ -2,13 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import {
-  AlertCircle,
-  ChevronLeft,
-  ChevronRight,
-  Loader2,
-  Wind,
-} from "lucide-react";
+import { AlertCircle, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { CadenzaLogo } from "@/components/ui/cadenza-logo";
 import type { CustomHeartRateZones, HrZonesSource } from "@/types/training";
 import { ONBOARDING_COPY } from "@/lib/i18n/onboarding";
 import {
@@ -294,14 +289,7 @@ export function OnboardingWizard({
       </div>
 
       <header className="relative z-10 mx-auto flex w-full max-w-2xl items-center justify-between px-4 pt-5 pb-3">
-        <div className="flex items-center gap-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-on-accent shadow-sm">
-            <Wind className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
-          </div>
-          <span className="font-display text-sm font-bold tracking-tight">
-            {ONBOARDING_COPY.header.brand}
-          </span>
-        </div>
+        <CadenzaLogo size={28} />
 
         <div className="flex items-center gap-3">
           <span className="text-xs font-semibold text-muted tabular-nums">

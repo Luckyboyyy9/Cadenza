@@ -4,7 +4,8 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutGroup, m, useReducedMotion } from "framer-motion";
-import { Activity, Calendar, Home, User } from "lucide-react";
+import { Activity, Calendar, Sun, User } from "lucide-react";
+import { CadenzaLogo } from "@/components/ui/cadenza-logo";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import {
   isCadenzaNavActive,
@@ -13,7 +14,7 @@ import {
 } from "@/lib/ui/nav-motion";
 
 const DESKTOP_NAV_LINKS = [
-  { label: "Hari Ini", href: "/today", icon: Home },
+  { label: "Hari Ini", href: "/today", icon: Sun },
   { label: "Rencana", href: "/plan", icon: Calendar },
   { label: "Progres", href: "/progress", icon: Activity },
   { label: "Profil", href: "/profile", icon: User },
@@ -33,14 +34,7 @@ export function TopNav() {
           href="/today"
           className="flex items-center gap-2 rounded-lg px-1 py-0.5 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
         >
-          <span className="font-display text-base font-bold tracking-tight text-foreground lowercase">
-            cadenza
-          </span>
-          <span className="flex h-3.5 items-end gap-0.5" aria-hidden="true">
-            <span className="h-1.5 w-[3px] rounded-full bg-secondary" />
-            <span className="h-3.5 w-[3px] rounded-full bg-accent ring-1 ring-ink/15" />
-            <span className="h-2.5 w-[3px] rounded-full bg-secondary" />
-          </span>
+          <CadenzaLogo size={28} />
         </Link>
 
         <LayoutGroup id="cadenza-desktop-nav">

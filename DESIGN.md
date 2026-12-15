@@ -90,9 +90,10 @@ Untuk menjaga anggaran performa (JS awal `< 200 KB` & unduhan font minimal), **s
 - **R-13 · Disiplin Glow:** Pendaran cahaya (_glow_) dicadangkan hanya untuk CTA fokus kritis; kartu dan tombol reguler memakai elevasi bayangan halus (`--shadow-card`, `--shadow-elevated`).
 - **Gerak & `prefers-reduced-motion`:** Animasi transisi kapsul navbar memakai fisika _spring_ lembut (`NAV_INDICATOR_SPRING`) via `LazyMotion` (`domAnimation`) pada compositor; seluruh gerak spasial otomatis dinonaktifkan saat `prefers-reduced-motion: reduce` aktif, dan animasi gerakan latihan (`ExerciseIllustration`) menyediakan tombol Jeda/Putar manual. Tidak ada confetti atau animasi dekoratif berulang.
 
-### 2.6 Ikon & Aset Gerakan Latihan
+### 2.6 Logo, Ikon & Aset Gerakan Latihan
 
-- **Ikon:** `lucide-react` saja; **dilarang keras** menggunakan emoji atau emoticon di komponen, toast, copy Coach, atau placeholder.
+- **Logo & Tanda Merek (`CadenzaMark`, `CadenzaLogo`):** Tersedia di `components/ui/cadenza-logo.tsx`. Tanda berupa huruf `C` dari dua lajur lintasan (`stroke-foreground` penuh + `opacity-50`) dan satu titik detak beraksen (`fill-accent`), dipasangkan dengan wordmark huruf kecil `"cadenza"` dalam `Plus Jakarta Sans` bobot `800` (`font-extrabold`, `tracking-[-0.045em]`). Dilarang mengganti kembali dengan logo batang lama atau menaruh hex literal di komponen.
+- **Ikon Navigasi & UI:** `lucide-react` saja (`Sun` untuk tab **Hari Ini**, `CalendarDays` untuk **Rencana**, `TrendingUp` untuk **Progres**, `User` untuk **Profil**); **dilarang keras** menggunakan emoji atau emoticon di komponen, toast, copy Coach, atau placeholder.
 - **Demonstrasi Gerakan:** Foto/visual atlet manusia berurutan posisi awal ↔ posisi puncak di `public/exercises/*` (bukan gambar stickman). Dimuat eager (`unoptimized`, `loading="eager"`) pada [exercise-illustration.tsx](./components/exercises/exercise-illustration.tsx) agar langsung terlihat di dalam drawer maupun kartu sesi.
 
 ---
@@ -100,7 +101,7 @@ Untuk menjaga anggaran performa (JS awal `< 200 KB` & unduhan font minimal), **s
 ## 3. Komponen Dasar & Pola Layar Utama
 
 - **Komponen UI Inti (Reusable di `components/ui/`):**
-  - `TopNav` (sticky floating desktop nav ber-animasi kapsul geser `layoutId` memakai `--accent`), `BottomNav` (dock kapsul melayang 4 tab sejajar), `AppHeader` (tajuk halaman)
+  - `TopNav` (sticky floating desktop nav memakai `<CadenzaLogo size={28} />` + tab ber-animasi kapsul geser `layoutId` memakai `--accent`), `BottomNav` (dock kapsul melayang 4 tab sejajar dengan ikon `Sun` untuk Hari Ini), `AppHeader` (tajuk halaman dengan `<CadenzaLogo size={20} />` di mobile), `CadenzaMark` / `CadenzaLogo` (identitas merek)
   - `HeroSpotlight` (kartu fokus utama radial-accent `rounded-3xl` tunggal per layar), `TelemetrySection` (bagian terbuka berpemisah garis tipis `border-t` dengan tajuk _sentence case_), `CalloutNote` (catatan panduan bergaris kiri `border-l-2`)
   - `Button` (`primary` netral tinta, `focus-visible:ring-accent`), `ToolbarButton` (`h-[44px] rounded-xl`), `SegmentedTabs` (`h-[44px] rounded-xl`), `ChoicePill` (`rounded-full`, `min-h-[44px]`, `aria-pressed` untuk filter & pilihan opsi), `CustomDropdown` (dropdown seragam ber-pencarian & pilihan aktif `--accent`), `DatePicker`, `Input`, `Textarea`
   - `MetricRowList` (daftar metrik berpemisah garis `<dl>`), `BentoCard` (untuk hero sekunder, keadaan kosong, atau media berbingkai), `StickerChip` (`rounded-full`), `ProgressRing` (`--accent`), `Sheet` (Vaul / Radix Dialog dengan Esc & focus trap), `Toast` (Sonner), `Skeleton`
@@ -118,7 +119,7 @@ Untuk menjaga anggaran performa (JS awal `< 200 KB` & unduhan font minimal), **s
 
 ## 4. PWA & Anti-Pola
 
-- **PWA Visual:** `theme_color` = `#000000` dan `background_color` = `#000000` (`lib/pwa/constants.ts`, disamakan dengan kanvas `--background` mode gelap agar tidak terjadi kilatan warna saat splash), ikon maskable 80% safe-zone di `public/icons/`.
+- **PWA Visual & Favicon:** `theme_color` = `#000000` dan `background_color` = `#000000` (`lib/pwa/constants.ts`, disamakan dengan kanvas `--background` mode gelap agar tidak terjadi kilatan warna saat splash). Ikon PWA (`icon-192.png`, `icon-512.png`, `icon-maskable-512.png` dengan safe-zone 80%, `cadenza-icon.svg`, `icon-light.svg`, `icon-maskable.svg`) disimpan di `public/icons/`, dan favicon Next.js berada di `app/icon.svg`.
 - **Anti-Pola (Dilarang):**
   - Menulis nilai hex di komponen JSX/TSX di luar `app/globals.css`.
   - Memakai teks terang/Volt di atas latar terang, atau memakai `--primary` sebagai warna fokus/aksen aktif menggantikan `--accent`.

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { CadenzaLogo } from "@/components/ui/cadenza-logo";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 interface AppHeaderProps {
@@ -13,16 +14,7 @@ export function AppHeader({ title, subtitle, rightSlot }: AppHeaderProps) {
   return (
     <header className="mb-6">
       <div className="mb-2 flex items-center justify-between gap-2 md:hidden">
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] font-bold tracking-widest text-muted uppercase">
-            cadenza
-          </span>
-          <span className="flex h-3 items-end gap-0.5" aria-hidden="true">
-            <span className="h-1.5 w-[3px] rounded-full bg-secondary" />
-            <span className="h-3 w-[3px] rounded-full bg-accent ring-1 ring-ink/15" />
-            <span className="h-2 w-[3px] rounded-full bg-secondary" />
-          </span>
-        </div>
+        <CadenzaLogo size={20} />
 
         <ThemeToggle />
       </div>

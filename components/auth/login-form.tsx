@@ -26,6 +26,7 @@ import {
 } from "@/lib/auth/security";
 import { BentoCard } from "@/components/ui/bento-card";
 import { Button } from "@/components/ui/button";
+import { CadenzaLogo } from "@/components/ui/cadenza-logo";
 import {
   SegmentedTabs,
   type SegmentedTabOption,
@@ -321,16 +322,7 @@ export function LoginForm({
           aria-label="Pratinjau Ritme Latihan Cadenza"
           className="hidden space-y-6 lg:col-span-6 lg:block"
         >
-          <div className="flex items-center gap-2">
-            <span className="font-display text-2xl font-bold tracking-tight lowercase">
-              cadenza
-            </span>
-            <span className="flex h-4 items-end gap-0.5" aria-hidden="true">
-              <span className="h-2 w-1 rounded-full bg-secondary" />
-              <span className="h-4 w-1 rounded-full bg-volt" />
-              <span className="h-3 w-1 rounded-full bg-secondary" />
-            </span>
-          </div>
+          <CadenzaLogo size={32} />
 
           <div className="space-y-3">
             <h1 className="font-display text-3xl leading-tight font-bold tracking-tight">
@@ -404,16 +396,7 @@ export function LoginForm({
         {/* Right authentication card */}
         <section className="mx-auto w-full max-w-md lg:col-span-6">
           <div className="mb-6 flex items-center justify-between lg:hidden">
-            <div className="flex items-center gap-2">
-              <span className="font-display text-xl font-bold tracking-tight lowercase">
-                cadenza
-              </span>
-              <span className="flex h-3.5 items-end gap-0.5" aria-hidden="true">
-                <span className="h-1.5 w-[3px] rounded-full bg-secondary" />
-                <span className="h-3.5 w-[3px] rounded-full bg-volt" />
-                <span className="h-2.5 w-[3px] rounded-full bg-secondary" />
-              </span>
-            </div>
+            <CadenzaLogo size={28} />
             <span className="rounded-lg bg-surface-2 px-2.5 py-1 font-mono text-xs text-muted">
               ID · km
             </span>
