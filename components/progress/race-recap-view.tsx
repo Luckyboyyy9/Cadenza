@@ -499,28 +499,30 @@ export function RaceRecapView({
           </div>
 
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-x-8 gap-y-4 border-t border-border pt-5 sm:grid-cols-3">
-              <div>
-                <p className="text-xs font-semibold text-muted">Total Lomba</p>
-                <p className="mt-0.5 font-display text-3xl font-extrabold tracking-tight whitespace-nowrap text-foreground tabular-nums sm:text-4xl">
+            <div className="grid grid-cols-3 gap-x-3 gap-y-4 border-t border-border pt-5 sm:gap-x-8">
+              <div className="flex flex-col justify-between gap-1">
+                <p className="text-xs leading-snug font-semibold text-muted">
+                  Total Lomba
+                </p>
+                <p className="mt-0.5 font-display text-2xl font-extrabold tracking-tight whitespace-nowrap text-foreground tabular-nums sm:text-4xl">
                   {raceRecapStats.totalRaces}
                 </p>
               </div>
-              <div>
-                <p className="text-xs font-semibold text-muted">
+              <div className="flex flex-col justify-between gap-1">
+                <p className="text-xs leading-snug font-semibold text-muted">
                   Jarak Terjauh
                 </p>
-                <p className="mt-0.5 font-display text-3xl font-extrabold tracking-tight whitespace-nowrap text-foreground tabular-nums sm:text-4xl">
+                <p className="mt-0.5 font-display text-2xl font-extrabold tracking-tight whitespace-nowrap text-foreground tabular-nums sm:text-4xl">
                   {raceRecapStats.furthestKm > 0
                     ? `${raceRecapStats.furthestKm.toFixed(1).replace(".", ",")} km`
                     : "0 km"}
                 </p>
               </div>
-              <div className="col-span-2 sm:col-span-1">
-                <p className="text-xs font-semibold text-muted">
+              <div className="flex flex-col justify-between gap-1">
+                <p className="text-xs leading-snug font-semibold text-muted">
                   Dari Jam Tangan
                 </p>
-                <p className="mt-0.5 font-display text-3xl font-extrabold tracking-tight whitespace-nowrap text-foreground tabular-nums sm:text-4xl">
+                <p className="mt-0.5 font-display text-2xl font-extrabold tracking-tight whitespace-nowrap text-foreground tabular-nums sm:text-4xl">
                   {raceReports.filter((r) => r.provider !== "manual").length}
                 </p>
               </div>
@@ -657,18 +659,18 @@ export function RaceRecapView({
               <div className="space-y-2.5 rounded-xl border border-border bg-surface-2 p-3">
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 360 150"
+                  viewBox="0 0 600 165"
                   role="img"
                   aria-label={`Grafik perkembangan waktu lomba ${chartSeries.label}`}
-                  className="h-40 w-full overflow-visible"
+                  className="h-auto max-h-56 w-full overflow-visible"
                 >
                   <title>{`Perkembangan Waktu Lomba ${chartSeries.label}`}</title>
-                  {[20, 62, 104].map((yPos, idx) => (
+                  {[24, 72, 120].map((yPos, idx) => (
                     <line
                       key={yPos}
-                      x1="54"
+                      x1="64"
                       y1={yPos}
-                      x2="338"
+                      x2="572"
                       y2={yPos}
                       className={
                         idx === 2 ? "stroke-border-strong/30" : "stroke-border"
@@ -678,18 +680,18 @@ export function RaceRecapView({
                     />
                   ))}
                   <text
-                    x="48"
-                    y="24"
+                    x="56"
+                    y="28"
                     textAnchor="end"
-                    className="fill-accent font-mono text-[8.5px] font-semibold tabular-nums"
+                    className="fill-accent font-mono text-[11px] font-semibold tabular-nums"
                   >
                     {formatTimeHmsId(minT)}
                   </text>
                   <text
-                    x="48"
-                    y="108"
+                    x="56"
+                    y="124"
                     textAnchor="end"
-                    className="fill-muted font-mono text-[8.5px] tabular-nums"
+                    className="fill-muted font-mono text-[11px] tabular-nums"
                   >
                     {formatTimeHmsId(maxT)}
                   </text>
@@ -703,18 +705,18 @@ export function RaceRecapView({
                     points={pts
                       .map((p, idx) => {
                         const x =
-                          60 + (idx / Math.max(1, pts.length - 1)) * 272;
+                          74 + (idx / Math.max(1, pts.length - 1)) * 488;
                         const norm = 1 - (p.officialTimeS - minT) / span;
-                        const y = 104 - norm * 84;
+                        const y = 120 - norm * 96;
                         return `${x.toFixed(1)},${y.toFixed(1)}`;
                       })
                       .join(" ")}
                   />
 
                   {pts.map((p, idx) => {
-                    const x = 60 + (idx / Math.max(1, pts.length - 1)) * 272;
+                    const x = 74 + (idx / Math.max(1, pts.length - 1)) * 488;
                     const norm = 1 - (p.officialTimeS - minT) / span;
-                    const y = 104 - norm * 84;
+                    const y = 120 - norm * 96;
                     return (
                       <g
                         key={p.activityId}
@@ -724,15 +726,15 @@ export function RaceRecapView({
                         <circle
                           cx={x}
                           cy={y}
-                          r={p.isPersonalBest ? "5.5" : "4"}
+                          r={p.isPersonalBest ? "6" : "4.5"}
                           className="fill-accent stroke-surface"
                           strokeWidth="2"
                         />
                         <text
                           x={x}
-                          y="128"
+                          y="146"
                           textAnchor="middle"
-                          className="fill-muted font-mono text-[8px]"
+                          className="fill-muted font-mono text-[10.5px]"
                         >
                           {formatIsoDateShortId(p.dateIso)}
                         </text>
@@ -813,16 +815,18 @@ export function RaceRecapView({
                       <h3 className="font-display text-lg leading-tight font-extrabold tracking-tight text-foreground sm:text-xl">
                         {titleText}
                       </h3>
-                      <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-xs text-muted tabular-nums">
-                        <span className="inline-flex items-center gap-1">
+                      <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono text-xs text-muted tabular-nums">
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap">
                           <Calendar
                             className="h-3.5 w-3.5"
                             aria-hidden="true"
                           />
                           <span>{formatDateMediumId(report.dateIso)}</span>
                         </span>
-                        <span>·</span>
-                        <span>
+                        <span className="hidden sm:inline" aria-hidden="true">
+                          ·
+                        </span>
+                        <span className="whitespace-nowrap">
                           Sumber:{" "}
                           {INTEGRATIONS_UI_COPY.providerLabels[
                             report.provider
@@ -942,8 +946,17 @@ export function RaceRecapView({
                       />
                       <span>Detak Jantung</span>
                     </span>
-                    <p className="mt-1 font-display text-lg font-extrabold text-foreground tabular-nums">
-                      {report.avgHr ? `${report.avgHr} denyut/menit` : "—"}
+                    <p className="mt-1 font-display text-base font-extrabold whitespace-nowrap text-foreground tabular-nums sm:text-lg">
+                      {report.avgHr ? (
+                        <>
+                          {report.avgHr}{" "}
+                          <span className="text-xs font-semibold text-muted">
+                            denyut/menit
+                          </span>
+                        </>
+                      ) : (
+                        "—"
+                      )}
                     </p>
                   </div>
                   <div>

@@ -46,7 +46,7 @@ export function EmptyPlanHero({
       >
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-on-primary shadow-xs">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-on-accent shadow-xs">
               <Compass className="h-5 w-5" aria-hidden="true" />
             </span>
             <StickerChip variant="volt">Program Lari Adaptif</StickerChip>
@@ -71,7 +71,7 @@ export function EmptyPlanHero({
 
           <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
             <li className="rounded-xl border border-border bg-surface-2 p-3">
-              <Activity className="h-4 w-4 text-primary" aria-hidden="true" />
+              <Activity className="h-4 w-4 text-accent" aria-hidden="true" />
               <p className="mt-2 font-sans text-xs font-bold text-foreground">
                 Target Pace Presisi
               </p>

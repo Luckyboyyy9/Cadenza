@@ -23,6 +23,7 @@ import {
   getSuggestedTargetSeconds,
 } from "@/components/training/target-finish-time-card";
 import { Button } from "@/components/ui/button";
+import { ChoicePill } from "@/components/ui/choice-pill";
 import {
   CustomDropdown,
   type DropdownOption,
@@ -371,7 +372,7 @@ function EditGoalSheetForm({
       <div className="rounded-xl border border-border bg-surface-2 p-3 text-xs leading-relaxed text-muted">
         <div className="flex items-start gap-2">
           <Pencil
-            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary"
+            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent"
             aria-hidden="true"
           />
           <p>
@@ -442,9 +443,10 @@ function EditGoalSheetForm({
                 const active =
                   Math.abs(effectiveDistanceM - opt.distanceM) <= 600;
                 return (
-                  <button
+                  <ChoicePill
                     key={opt.label}
-                    type="button"
+                    active={active}
+                    size="sm"
                     onClick={() => {
                       applyDistanceM(opt.distanceM);
                       if (opt.elevationGainM !== undefined) {
@@ -461,14 +463,10 @@ function EditGoalSheetForm({
                         setRaceDate(dRes.raceDate);
                       }
                     }}
-                    className={`min-h-[36px] cursor-pointer rounded-lg border px-2.5 text-xs font-bold tabular-nums transition-colors ${
-                      active
-                        ? "border-primary bg-primary text-on-primary"
-                        : "border-border bg-surface-2 text-foreground hover:bg-surface-3"
-                    }`}
+                    className="tabular-nums"
                   >
                     {opt.label}
-                  </button>
+                  </ChoicePill>
                 );
               })}
             </div>
@@ -590,7 +588,7 @@ function EditGoalSheetForm({
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-foreground">
                 <span className="inline-flex items-center gap-1.5 font-medium">
                   <CheckCircle2
-                    className="h-3.5 w-3.5 text-primary"
+                    className="h-3.5 w-3.5 text-accent"
                     aria-hidden="true"
                   />
                   Tanggal resmi: {formatDateId(resolvedEventDate.raceDate)}
@@ -599,7 +597,7 @@ function EditGoalSheetForm({
                   <button
                     type="button"
                     onClick={() => setRaceDate(resolvedEventDate.raceDate!)}
-                    className="font-semibold text-primary hover:underline"
+                    className="inline-flex min-h-[44px] items-center font-semibold text-accent hover:underline"
                   >
                     Pakai tanggal resmi
                   </button>

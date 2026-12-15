@@ -195,7 +195,7 @@ export function ActivityImportSheet({
                     <Link
                       href={`/plan/${item.matchedSessionId}`}
                       onClick={() => onOpenChange(false)}
-                      className="inline-flex min-h-[32px] items-center rounded-lg bg-surface px-2.5 py-1 font-sans text-[11px] font-bold text-secondary hover:underline"
+                      className="inline-flex min-h-[44px] items-center rounded-lg bg-surface px-2.5 py-1 font-sans text-[11px] font-bold text-secondary hover:underline"
                     >
                       Lihat Sesi
                     </Link>

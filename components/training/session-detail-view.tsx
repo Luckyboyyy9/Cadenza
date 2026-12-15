@@ -1039,6 +1039,8 @@ export function SessionDetailView({
                   aria-pressed={feeling === opt.value}
                   onClick={() => setFeeling(opt.value)}
                   className={`min-h-[48px] cursor-pointer rounded-xl border px-3 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
+                    opt.value === "pain" ? "sm:col-span-2" : ""
+                  } ${
                     feeling === opt.value
                       ? "border-accent bg-surface-2 shadow-sm"
                       : "border-border bg-surface hover:bg-surface-2"

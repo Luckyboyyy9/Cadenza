@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Globe2, Loader2, MapPin } from "lucide-react";
+import { Check, Globe2, Loader2, MapPin } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
   findIndonesianCityByKey,
@@ -196,9 +196,14 @@ export function TimezoneSelectorCard({
           >
             {saving ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : !isDirty ? (
+              <Check
+                className="h-4 w-4 text-zone-easy-strong dark:text-zone-easy"
+                aria-hidden="true"
+              />
             ) : null}
             <span>
-              {saving ? "Menyimpan..." : isDirty ? "Simpan" : "Aktif"}
+              {saving ? "Menyimpan..." : isDirty ? "Simpan" : "Tersimpan"}
             </span>
           </Button>
         </div>

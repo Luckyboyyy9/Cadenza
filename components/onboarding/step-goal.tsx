@@ -545,7 +545,7 @@ export function StepGoal({
                             : {}),
                         });
                       }}
-                      className={`min-h-[38px] cursor-pointer rounded-lg border px-2.5 text-xs font-semibold tabular-nums transition-colors ${
+                      className={`min-h-[44px] cursor-pointer rounded-lg border px-3 text-xs font-semibold tabular-nums transition-colors ${
                         active
                           ? "border-primary bg-primary text-on-primary"
                           : "border-border bg-surface text-foreground hover:bg-surface-3"
@@ -724,7 +724,7 @@ export function StepGoal({
                     raceDate: resolvedEventDate.raceDate!,
                   });
                 }}
-                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-lg border border-border bg-surface-2 px-2.5 text-xs font-semibold text-foreground hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-lg border border-border bg-surface-2 px-3 text-xs font-semibold text-foreground hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
               >
                 <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                 <span>Pakai tanggal resmi</span>

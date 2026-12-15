@@ -275,22 +275,27 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                   ? "text-warning-strong dark:text-warning"
                   : "text-muted";
             return (
-              <li key={sig.id} className="space-y-1">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-medium text-muted">
+              <li
+                key={sig.id}
+                className="flex flex-col justify-between gap-1.5"
+              >
+                <div className="flex min-h-[2rem] items-start gap-1.5 sm:min-h-0 sm:items-center">
+                  <span className="text-xs leading-4 font-medium text-muted">
                     {sig.label}
                   </span>
                   <IconComp
-                    className={`h-3.5 w-3.5 shrink-0 ${iconTone}`}
+                    className={`mt-0.5 h-3.5 w-3.5 shrink-0 sm:mt-0 ${iconTone}`}
                     aria-hidden="true"
                   />
                 </div>
-                <p className="text-lg font-bold text-foreground tabular-nums">
-                  {sig.value}
-                </p>
-                <p className="text-[11px] leading-snug text-muted tabular-nums">
-                  {sig.deltaText}
-                </p>
+                <div className="space-y-0.5">
+                  <p className="text-lg font-bold text-foreground tabular-nums">
+                    {sig.value}
+                  </p>
+                  <p className="text-[11px] leading-snug text-muted tabular-nums">
+                    {sig.deltaText}
+                  </p>
+                </div>
               </li>
             );
           })}
@@ -360,8 +365,8 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
       <div className="grid grid-cols-1 gap-8 border-t border-border pt-7 lg:grid-cols-2 lg:gap-10">
         {/* Section 1: Weekly Volume (Dual-bar editorial layout) */}
         <section className="space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0 flex-1">
               <h2 className="text-lg font-bold tracking-tight text-foreground">
                 {progress.hasActivePlan
                   ? "Jarak lari mingguan"
@@ -603,8 +608,8 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
 
         {/* Section 2: Easy Pace & Heart Rate Efficiency Trend */}
         <section className="space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-lg font-bold tracking-tight text-foreground">
                   Kecepatan &amp; detak jantung lari santai
@@ -868,8 +873,8 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
       <div className="grid grid-cols-1 gap-8 border-t border-border pt-7 lg:grid-cols-2 lg:gap-10">
         {/* Section 3: Banister Fitness / Fatigue / Form */}
         <section className="space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-lg font-bold tracking-tight text-foreground">
                   Kondisi tubuh &amp; kesiapan
@@ -908,36 +913,48 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
           </div>
 
           <div className="grid grid-cols-3 divide-x divide-border border-y border-border py-3">
-            <div className="pr-3">
-              <span className="block text-xs text-muted">Daya Tahan</span>
-              <span className="mt-0.5 block text-xl font-bold text-foreground tabular-nums">
-                {progress.banister.currentCtl.toFixed(1)}
+            <div className="flex flex-col justify-between pr-3">
+              <span className="block min-h-[2rem] text-xs leading-4 text-muted sm:min-h-0">
+                Daya Tahan
               </span>
-              <span className="block text-[11px] text-muted tabular-nums">
-                {progress.overallVerdict.ctlDelta28d >= 0.5
-                  ? `+${progress.overallVerdict.ctlDelta28d.toFixed(1)} vs 28 hari`
-                  : progress.overallVerdict.ctlDelta28d <= -0.5
-                    ? `${progress.overallVerdict.ctlDelta28d.toFixed(1)} vs 28 hari`
-                    : "6 minggu"}
-              </span>
+              <div className="mt-1">
+                <span className="block text-xl font-bold text-foreground tabular-nums">
+                  {progress.banister.currentCtl.toFixed(1)}
+                </span>
+                <span className="block text-[11px] text-muted tabular-nums">
+                  {progress.overallVerdict.ctlDelta28d >= 0.5
+                    ? `+${progress.overallVerdict.ctlDelta28d.toFixed(1)} vs 28 hari`
+                    : progress.overallVerdict.ctlDelta28d <= -0.5
+                      ? `${progress.overallVerdict.ctlDelta28d.toFixed(1)} vs 28 hari`
+                      : "6 minggu"}
+                </span>
+              </div>
             </div>
-            <div className="px-3">
-              <span className="block text-xs text-muted">Beban Mingguan</span>
-              <span className="mt-0.5 block text-xl font-bold text-foreground tabular-nums">
-                {progress.banister.currentAtl.toFixed(1)}
+            <div className="flex flex-col justify-between px-3">
+              <span className="block min-h-[2rem] text-xs leading-4 text-muted sm:min-h-0">
+                Beban Mingguan
               </span>
-              <span className="block text-[11px] text-muted">7 hari</span>
+              <div className="mt-1">
+                <span className="block text-xl font-bold text-foreground tabular-nums">
+                  {progress.banister.currentAtl.toFixed(1)}
+                </span>
+                <span className="block text-[11px] text-muted">7 hari</span>
+              </div>
             </div>
-            <div className="pl-3">
-              <span className="block text-xs text-muted">Kesiapan Tubuh</span>
-              <span className="mt-0.5 block text-xl font-bold text-foreground tabular-nums">
-                {progress.banister.currentTsb >= 0
-                  ? `+${progress.banister.currentTsb.toFixed(1)}`
-                  : progress.banister.currentTsb.toFixed(1)}
+            <div className="flex flex-col justify-between pl-3">
+              <span className="block min-h-[2rem] text-xs leading-4 text-muted sm:min-h-0">
+                Kesiapan Tubuh
               </span>
-              <span className="block text-[11px] text-muted">
-                {progress.banister.formLabel}
-              </span>
+              <div className="mt-1">
+                <span className="block text-xl font-bold text-foreground tabular-nums">
+                  {progress.banister.currentTsb >= 0
+                    ? `+${progress.banister.currentTsb.toFixed(1)}`
+                    : progress.banister.currentTsb.toFixed(1)}
+                </span>
+                <span className="block text-[11px] text-muted">
+                  {progress.banister.formLabel}
+                </span>
+              </div>
             </div>
           </div>
 

@@ -7,6 +7,7 @@ import {
   Activity,
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
   Copy,
   FileUp,
   KeyRound,
@@ -420,10 +421,14 @@ export function IntegrationsHub({
       {/* 2. Personal Auto-Sync Token (Shortcuts / Watch Bridge) */}
       <details
         open={Boolean(freshWatchToken)}
-        className="border-t border-border pt-4"
+        className="group border-t border-border pt-4"
       >
-        <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-bold text-foreground select-none">
-          Pengaturan lanjutan: sinkron Apple Watch &amp; Shortcut
+        <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-3 rounded-xl border border-border bg-surface-2/60 px-3.5 py-2.5 text-sm font-bold text-foreground transition-colors select-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+          <span>Pengaturan lanjutan: sinkron Apple Watch &amp; Shortcut</span>
+          <ChevronDown
+            className="h-4 w-4 shrink-0 text-muted transition-transform duration-150 group-open:rotate-180"
+            aria-hidden="true"
+          />
         </summary>
         <div className="space-y-3.5 pt-3">
           <div className="flex flex-wrap items-center justify-between gap-2">

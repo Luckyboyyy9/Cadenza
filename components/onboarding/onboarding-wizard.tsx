@@ -289,13 +289,13 @@ export function OnboardingWizard({
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 overflow-hidden"
       >
-        <div className="absolute -top-28 -right-24 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
+        <div className="absolute -top-28 -right-24 h-72 w-72 rounded-full bg-accent/10 blur-3xl" />
         <div className="absolute -bottom-28 -left-24 h-72 w-72 rounded-full bg-secondary/10 blur-3xl" />
       </div>
 
       <header className="relative z-10 mx-auto flex w-full max-w-2xl items-center justify-between px-4 pt-5 pb-3">
         <div className="flex items-center gap-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-on-primary shadow-sm">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-on-accent shadow-sm">
             <Wind className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
           </div>
           <span className="font-display text-sm font-bold tracking-tight">

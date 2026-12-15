@@ -82,7 +82,7 @@ function BpmNumberInput({
             setDraft(null);
           }
         }}
-        className="mt-1 min-h-[38px] w-full rounded-lg border border-border bg-surface-2 px-2.5 text-xs font-semibold text-foreground tabular-nums focus:border-accent focus:outline-none"
+        className="mt-1 min-h-[44px] w-full rounded-lg border border-border bg-surface-2 px-2.5 text-xs font-semibold text-foreground tabular-nums focus:border-accent focus:outline-none"
       />
     </label>
   );
@@ -400,7 +400,7 @@ export function StepFitness({
               <button
                 type="button"
                 onClick={() => setShowCustomZones((prev) => !prev)}
-                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-[11px] font-semibold text-foreground hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1 text-[11px] font-semibold text-foreground hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>
@@ -422,7 +422,7 @@ export function StepFitness({
                     <button
                       type="button"
                       onClick={resetToEstimatedZones}
-                      className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1 text-[11px] font-semibold text-muted hover:text-foreground"
+                      className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1 text-[11px] font-semibold text-muted hover:text-foreground"
                     >
                       <RotateCcw className="h-3 w-3" aria-hidden="true" />
                       <span>Reset ke Estimasi</span>

@@ -438,9 +438,11 @@ export function TodayBento({
                     </dd>
                     <dt className="mt-0.5 text-muted">
                       Detak istirahat
-                      {morningWellness.restingHrBaseline !== null
-                        ? ` (rata ${morningWellness.restingHrBaseline})`
-                        : ""}
+                      {morningWellness.restingHrBaseline !== null ? (
+                        <span className="block text-[11px]">
+                          rata {morningWellness.restingHrBaseline}
+                        </span>
+                      ) : null}
                     </dt>
                   </div>
                 ) : null}
