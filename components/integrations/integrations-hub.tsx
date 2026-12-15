@@ -26,6 +26,8 @@ import {
 } from "@/lib/i18n/training-ui";
 import type { IntegrationOverviewData } from "@/services/activity-import.service";
 import { Button } from "@/components/ui/button";
+import { CalloutNote } from "@/components/ui/callout-note";
+import { HeroSpotlight } from "@/components/ui/hero-spotlight";
 import { Input } from "@/components/ui/input";
 import { StickerChip } from "@/components/ui/sticker-chip";
 import { Toaster, toast } from "@/components/ui/toast";
@@ -165,7 +167,7 @@ export function IntegrationsHub({
     e.preventDefault();
     if (isBusy) return;
     if (intervalsApiKey.trim().length < 6) {
-      toast.error("Masukkan API Key Intervals.icu minimal 6 karakter.");
+      toast.error("Masukkan kode akses Intervals.icu minimal 6 karakter.");
       return;
     }
     setIsBusy(true);
@@ -283,9 +285,9 @@ export function IntegrationsHub({
       <Toaster />
 
       {/* 1. Primary Smartwatch File Import (.fit / .gpx / .tcx) */}
-      <section
+      <HeroSpotlight
         aria-label="Impor aktivitas jam tangan"
-        className="space-y-3.5 rounded-3xl border border-border bg-surface bg-[radial-gradient(at_0_0,color-mix(in_srgb,var(--accent)_9%,transparent),transparent_62%)] p-6 sm:p-7"
+        className="space-y-3.5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <StickerChip variant="volt" className="gap-1.5">
@@ -312,7 +314,7 @@ export function IntegrationsHub({
           <FileUp className="h-4 w-4" aria-hidden="true" />
           <span>{copy.importCard.cta}</span>
         </Button>
-      </section>
+      </HeroSpotlight>
 
       {/* 1B. Automatic Watch Sync via Intervals.icu (Garmin / COROS / Suunto - Free) */}
       <section className="space-y-3.5 border-t border-border pt-6">
@@ -321,10 +323,10 @@ export function IntegrationsHub({
             <Watch className="h-3.5 w-3.5" aria-hidden="true" />
             {copy.intervals.badge}
           </StickerChip>
-          {overview.intervalsConnected && overview.intervalsAthleteId ? (
+          {overview.intervalsConnected ? (
             <StickerChip variant="success" size="sm">
               <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-              {copy.intervals.connectedStatus(overview.intervalsAthleteId)}
+              {copy.intervals.connectedStatus()}
             </StickerChip>
           ) : null}
         </div>
@@ -377,14 +379,14 @@ export function IntegrationsHub({
           </div>
         ) : (
           <form onSubmit={handleIntervalsConnect} className="space-y-3">
-            <p className="border-l-2 border-border pl-3 text-[11px] leading-relaxed text-muted">
+            <CalloutNote tone="neutral" className="text-[11px]">
               {copy.intervals.guideHint}
-            </p>
+            </CalloutNote>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <Input
                 type="password"
                 label={copy.intervals.apiKeyLabel}
-                placeholder="Tempel API Key Intervals.icu"
+                placeholder="Tempel kode akses Intervals.icu"
                 value={intervalsApiKey}
                 onChange={(e) => setIntervalsApiKey(e.target.value)}
                 autoComplete="off"
@@ -561,10 +563,10 @@ export function IntegrationsHub({
             <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
             {copy.strava.badge}
           </StickerChip>
-          {overview.stravaConnected && overview.stravaAthleteId ? (
+          {overview.stravaConnected ? (
             <StickerChip variant="success" size="sm">
               <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-              {copy.strava.connectedStatus(overview.stravaAthleteId)}
+              {copy.strava.connectedStatus()}
             </StickerChip>
           ) : null}
         </div>
@@ -578,22 +580,28 @@ export function IntegrationsHub({
           </p>
         </div>
 
-        <div className="flex items-start gap-2 border-l-2 border-border pl-3 text-[11px] leading-relaxed text-muted">
+        <CalloutNote
+          tone="neutral"
+          className="flex items-start gap-2 text-[11px]"
+        >
           <ShieldCheck
             className="mt-0.5 h-4 w-4 shrink-0 text-zone-easy-strong dark:text-zone-easy"
             aria-hidden="true"
           />
           <span>{copy.strava.complianceNote}</span>
-        </div>
+        </CalloutNote>
 
         {!stravaServerConfigured && !overview.stravaConnected ? (
-          <div className="flex items-start gap-2 border-l-2 border-accent pl-3 text-xs text-foreground">
+          <CalloutNote
+            tone="warning"
+            className="flex items-start gap-2 text-foreground"
+          >
             <AlertCircle
               className="mt-0.5 h-4 w-4 shrink-0 text-warning-strong dark:text-warning"
               aria-hidden="true"
             />
             <span>{copy.strava.notConfiguredNotice}</span>
-          </div>
+          </CalloutNote>
         ) : null}
 
         {overview.stravaConnected ? (
@@ -675,7 +683,7 @@ export function IntegrationsHub({
                 {act.matchedSessionId ? (
                   <Link
                     href={`/plan/${act.matchedSessionId}`}
-                    className="inline-flex min-h-[36px] items-center rounded-lg bg-zone-easy px-2.5 py-1 font-mono text-[11px] font-bold text-ink hover:opacity-90"
+                    className="inline-flex min-h-[44px] items-center rounded-lg bg-zone-easy px-3 py-1 font-mono text-[11px] font-bold text-ink hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                   >
                     Lihat Sesi
                   </Link>

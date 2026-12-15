@@ -2,12 +2,18 @@
 
 import * as React from "react";
 import { Moon, Sun } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { BentoCard } from "@/components/ui/bento-card";
-import { StickerChip } from "@/components/ui/sticker-chip";
-import { StatBlock } from "@/components/ui/stat-block";
+import { Button } from "@/components/ui/button";
+import { CalloutNote } from "@/components/ui/callout-note";
+import { ChoicePill } from "@/components/ui/choice-pill";
+import { HeroSpotlight } from "@/components/ui/hero-spotlight";
+import { MetricRowList } from "@/components/ui/metric-row-list";
 import { Sheet } from "@/components/ui/sheet";
 import { CardSkeleton, ListSkeleton, Skeleton } from "@/components/ui/skeleton";
+import { StatBlock } from "@/components/ui/stat-block";
+import { StickerChip } from "@/components/ui/sticker-chip";
+import { TelemetrySection } from "@/components/ui/telemetry-section";
+import { Textarea } from "@/components/ui/textarea";
 import { Toaster, toast } from "@/components/ui/toast";
 
 function subscribeTheme(callback: () => void) {
@@ -58,7 +64,7 @@ export default function StyleguidePage() {
               </span>
             </div>
             <p className="mt-1 font-mono text-xs text-muted">
-              Palet 1B · Volt × Azure KORA
+              Fajar Telemetri · Aksen Langit &amp; Samudra
             </p>
           </div>
           <Button
@@ -199,6 +205,44 @@ export default function StyleguidePage() {
             </div>
           </Sheet>
         </section>
+
+        <TelemetrySection
+          title="Komponen Reusable Editorial"
+          className="space-y-4"
+        >
+          <HeroSpotlight padding="compact" className="space-y-3">
+            <p className="text-sm font-bold text-foreground">
+              HeroSpotlight &amp; CalloutNote
+            </p>
+            <CalloutNote tone="accent" title="Catatan Pelatih">
+              Gunakan komponen reusable agar hierarki warna dan jarak konsisten
+              di setiap halaman Cadenza.
+            </CalloutNote>
+            <div className="flex flex-wrap gap-2">
+              <ChoicePill active onClick={() => undefined}>
+                Semua Sesi
+              </ChoicePill>
+              <ChoicePill active={false} onClick={() => undefined}>
+                Lari Santai
+              </ChoicePill>
+            </div>
+            <MetricRowList
+              rows={[
+                {
+                  id: "z2",
+                  label: "Zona 2 · Santai",
+                  value: "155–171 denyut/menit",
+                },
+                { id: "vol", label: "Target Mingguan", value: "32 km" },
+              ]}
+            />
+            <Textarea
+              label="Catatan Latihan"
+              placeholder="Tulis refleksi singkat setelah lari..."
+              rows={2}
+            />
+          </HeroSpotlight>
+        </TelemetrySection>
 
         <section className="space-y-4">
           <h2 className="border-b border-border pb-2 font-sans text-sm font-bold text-foreground">

@@ -7,7 +7,10 @@ import {
   type QuickCoachQuestionKey,
   type QuickQuestionAnswer,
 } from "@/lib/coach/quick-questions";
+import { CalloutNote } from "@/components/ui/callout-note";
+import { ChoicePill } from "@/components/ui/choice-pill";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TelemetrySection } from "@/components/ui/telemetry-section";
 import { toast } from "@/components/ui/toast";
 
 interface QuickQuestionsCardProps {
@@ -62,30 +65,22 @@ export function QuickQuestionsCard({ sessionId }: QuickQuestionsCardProps) {
   }
 
   return (
-    <section className="space-y-3 border-t border-border pt-6">
-      <div className="flex items-center gap-2">
-        <HelpCircle className="h-4 w-4 text-accent" aria-hidden="true" />
-        <h3 className="text-base font-bold tracking-tight text-foreground">
-          Pertanyaan Cepat Coach
-        </h3>
-      </div>
-
+    <TelemetrySection
+      className="space-y-3"
+      icon={<HelpCircle className="h-4 w-4" />}
+      title="Pertanyaan Cepat Coach"
+    >
       <div className="flex flex-wrap gap-2">
         {QUICK_COACH_QUESTIONS.map((q) => {
           const active = answer?.questionKey === q.key;
           const isLoading = loadingKey === q.key;
           return (
-            <button
+            <ChoicePill
               key={q.key}
-              type="button"
+              active={active}
+              size="sm"
               disabled={loadingKey !== null}
-              aria-pressed={active}
               onClick={() => handleAsk(q.key)}
-              className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
-                active
-                  ? "border-primary bg-primary text-on-primary"
-                  : "border-border bg-surface-2 text-foreground hover:bg-surface-3"
-              }`}
             >
               {isLoading ? (
                 <Loader2
@@ -94,7 +89,7 @@ export function QuickQuestionsCard({ sessionId }: QuickQuestionsCardProps) {
                 />
               ) : null}
               <span>{q.label}</span>
-            </button>
+            </ChoicePill>
           );
         })}
       </div>
@@ -110,7 +105,7 @@ export function QuickQuestionsCard({ sessionId }: QuickQuestionsCardProps) {
           <Skeleton className="h-3.5 w-5/6" />
         </div>
       ) : answer ? (
-        <div className="border-l-2 border-accent pl-3.5 text-xs">
+        <CalloutNote tone="accent" className="pl-3.5">
           <p className="inline-flex items-center gap-1.5 font-semibold text-foreground">
             <MessageSquareText
               className="h-3.5 w-3.5 shrink-0 text-accent"
@@ -121,8 +116,8 @@ export function QuickQuestionsCard({ sessionId }: QuickQuestionsCardProps) {
           <p className="mt-1.5 leading-relaxed text-foreground">
             {answer.answer}
           </p>
-        </div>
+        </CalloutNote>
       ) : null}
-    </section>
+    </TelemetrySection>
   );
 }

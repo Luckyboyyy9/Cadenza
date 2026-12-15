@@ -19,6 +19,8 @@ import { AppShell } from "@/components/pwa/app-shell";
 import { InstallPromptCard } from "@/components/pwa/install-prompt-card";
 import { NotificationPermissionCard } from "@/components/pwa/notification-permission-card";
 import { AppHeader } from "@/components/ui/app-header";
+import { CalloutNote } from "@/components/ui/callout-note";
+import { MetricRowList } from "@/components/ui/metric-row-list";
 
 export const dynamic = "force-dynamic";
 
@@ -109,19 +111,14 @@ export default async function ProfilePage(props: {
               </span>
             </div>
 
-            <dl className="mt-3">
-              {zoneRows.map((row) => (
-                <div
-                  key={row.label}
-                  className="flex items-baseline justify-between gap-3 border-t border-border py-2.5 text-sm"
-                >
-                  <dt className="text-muted">{row.label}</dt>
-                  <dd className="font-bold text-foreground tabular-nums">
-                    {row.range.minBpm}–{row.range.maxBpm} denyut/menit
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            <MetricRowList
+              className="mt-3 border-t border-border"
+              rows={zoneRows.map((row) => ({
+                id: row.label,
+                label: row.label,
+                value: `${row.range.minBpm}–${row.range.maxBpm} denyut/menit`,
+              }))}
+            />
 
             <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="text-muted tabular-nums">
@@ -137,9 +134,9 @@ export default async function ProfilePage(props: {
               </Link>
             </div>
             {zoneRecheck.shouldRecheck ? (
-              <p className="mt-1 border-l-2 border-accent pl-3 text-xs leading-relaxed text-foreground">
+              <CalloutNote tone="accent" className="mt-1 text-foreground">
                 {zoneRecheck.message}
-              </p>
+              </CalloutNote>
             ) : null}
           </section>
 

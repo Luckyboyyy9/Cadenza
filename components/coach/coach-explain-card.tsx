@@ -11,7 +11,9 @@ import {
 import type { CoachExplanation } from "@/lib/coach/explain-schema";
 import { COACH_UI_COPY } from "@/lib/i18n/coach-exercises";
 import { Button } from "@/components/ui/button";
+import { CalloutNote } from "@/components/ui/callout-note";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TelemetrySection } from "@/components/ui/telemetry-section";
 import { toast } from "@/components/ui/toast";
 
 interface CoachExplainCardProps {
@@ -75,19 +77,16 @@ export function CoachExplainCard({
   }
 
   return (
-    <section className="space-y-3.5 border-t border-border pt-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-accent" aria-hidden="true" />
-          <h3 className="text-base font-bold tracking-tight text-foreground">
-            {copy.title}
-          </h3>
-        </div>
+    <TelemetrySection
+      className="space-y-3.5"
+      icon={<Sparkles className="h-4 w-4" />}
+      title={copy.title}
+      action={
         <span className="rounded-full border border-border bg-surface-2 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-muted">
           {source === "llm" ? copy.sourceLlmBadge : copy.sourceTemplateBadge}
         </span>
-      </div>
-
+      }
+    >
       {isLoading ? (
         <div
           aria-busy="true"
@@ -107,19 +106,17 @@ export function CoachExplainCard({
         </div>
       ) : explanation ? (
         <div className="space-y-3.5">
-          <div className="border-l-2 border-border pl-3.5">
-            <p className="text-xs font-semibold text-muted">{copy.whyLabel}</p>
+          <CalloutNote tone="neutral" title={copy.whyLabel} className="pl-3.5">
             <p className="mt-1 text-sm leading-relaxed text-foreground">
               {explanation.purpose}
             </p>
-          </div>
+          </CalloutNote>
 
-          <div className="border-l-2 border-accent pl-3.5">
-            <p className="text-xs font-semibold text-muted">{copy.noteLabel}</p>
+          <CalloutNote tone="accent" title={copy.noteLabel} className="pl-3.5">
             <p className="mt-1 text-sm leading-relaxed text-foreground">
               {explanation.coachNote}
             </p>
-          </div>
+          </CalloutNote>
 
           <div className="space-y-1.5">
             <p className="text-xs font-semibold text-muted">{copy.tipsLabel}</p>
@@ -174,6 +171,6 @@ export function CoachExplainCard({
           <span>{copy.firewallNote}</span>
         </span>
       </div>
-    </section>
+    </TelemetrySection>
   );
 }

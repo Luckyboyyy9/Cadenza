@@ -4,7 +4,7 @@ export const INTEGRATIONS_UI_COPY = {
     badge: "SEMUA JAM TANGAN",
     title: "Impor File .FIT / .GPX / .TCX",
     subtitle:
-      "Jalur utama bebas batas AI untuk Garmin, COROS, Polar, Suunto, dan Apple Watch. Sistem otomatis mencocokkan ke sesi terdekat & menghitung TRIMP.",
+      "Jalur utama bebas batas kecerdasan buatan (AI) untuk Garmin, COROS, Polar, Suunto, dan Apple Watch. Sistem otomatis mencocokkan ke sesi terdekat & menghitung beban latihan.",
     cta: "Pilih File Latihan",
     sheetTitle: "Unggah Aktivitas Jam Tangan",
     sheetHint:
@@ -26,7 +26,7 @@ export const INTEGRATIONS_UI_COPY = {
     revokeBtn: "Cabut Token",
     tokenNotice:
       "Salin token ini sekarang. Demi keamanan, token polos hanya ditampilkan sekali.",
-    endpointLabel: "Endpoint POST",
+    endpointLabel: "Alamat Tujuan Sinkron",
     iphoneGuideSummary: "Cara pasang di iPhone (HealthFit & Shortcuts)",
   },
   intervals: {
@@ -35,28 +35,28 @@ export const INTEGRATIONS_UI_COPY = {
     subtitle:
       "Jalur otomatis 100% gratis tanpa langganan Strava: sinkronisasi lari dari Garmin Connect, COROS, Polar, & Suunto langsung masuk dan jadwal terstruktur bisa dikirim ke jam.",
     guideHint:
-      "Cara hubungkan jam Garmin / COROS: (1) Buat akun gratis di intervals.icu/settings. (2) Hubungkan Garmin Connect / COROS di menu Connections. (3) Gulir ke bagian Developer Settings paling bawah, salin API Key Anda lalu tempel di bawah ini (Athlete ID boleh dikosongkan).",
-    apiKeyLabel: "API Key Intervals.icu",
-    athleteIdLabel: "Athlete ID (opsional, default 0)",
+      "Cara hubungkan jam Garmin / COROS: (1) Buat akun gratis di intervals.icu/settings. (2) Hubungkan Garmin Connect / COROS di menu Connections. (3) Gulir ke bagian Developer Settings paling bawah, salin kode akses Anda lalu tempel di bawah ini (ID atlet boleh dikosongkan).",
+    apiKeyLabel: "Kode Akses Intervals.icu",
+    athleteIdLabel: "ID Atlet (opsional, boleh kosong)",
     connectBtn: "Hubungkan Intervals.icu",
     syncNowBtn: "Sinkronkan Sekarang",
     fullBackfillBtn: "Tarik Riwayat 3 Tahun",
     disconnectBtn: "Putuskan Intervals.icu",
-    connectedStatus: (athleteId: string) => `Aktif (Atlet ${athleteId})`,
+    connectedStatus: () => "Terhubung",
   },
   strava: {
     badge: "STRAVA OTOMATIS",
     title: "Sambungkan Akun Strava",
     subtitle:
-      "Setiap aktivitas dari Garmin/COROS yang masuk ke Strava otomatis tersinkron ke Cadenza via webhook & backfill 8 minggu.",
+      "Setiap aktivitas dari Garmin/COROS yang masuk ke Strava otomatis tersinkron ke Cadenza hingga 8 minggu ke belakang.",
     complianceNote:
-      "Patuh Strava API Agreement: aktivitas Strava hanya diolah mesin latihan deterministik (TRIMP, pencocokan sesi, progres) dan tidak pernah dikirim ke model AI/LLM.",
+      "Patuh kebijakan Strava: aktivitas Strava hanya diolah mesin latihan (beban latihan, pencocokan sesi, progres) dan tidak pernah dikirim ke kecerdasan buatan (AI).",
     connectBtn: "Hubungkan Strava",
     syncNowBtn: "Sinkronkan 8 Minggu",
     disconnectBtn: "Putuskan Strava",
-    connectedStatus: (athleteId: string) => `Terhubung (ID ${athleteId})`,
+    connectedStatus: () => "Terhubung",
     notConfiguredNotice:
-      "Kunci API Strava (STRAVA_CLIENT_ID) belum diisi di pengaturan server. Gunakan fitur Impor .FIT/.GPX/.TCX atau Auto-Sync Jam yang sudah langsung siap pakai.",
+      "Integrasi Strava belum diaktifkan di server ini. Gunakan fitur Impor .FIT/.GPX/.TCX atau Sinkronisasi Otomatis Jam yang sudah langsung siap pakai.",
     connectedToast: (imported: number, matched: number) =>
       `Strava terhubung! ${imported} lari disinkronkan (${matched} cocok ke jadwal).`,
     errorMessages: {

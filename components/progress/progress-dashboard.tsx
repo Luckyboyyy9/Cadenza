@@ -25,7 +25,9 @@ import { DurationInputs } from "@/components/onboarding/onboarding-fields";
 import { ProgressSubnav } from "@/components/progress/progress-subnav";
 import { ProgressRing } from "@/components/training/progress-ring";
 import { Button } from "@/components/ui/button";
+import { ChoicePill } from "@/components/ui/choice-pill";
 import { CustomDropdown } from "@/components/ui/custom-dropdown";
+import { HeroSpotlight } from "@/components/ui/hero-spotlight";
 import { Sheet } from "@/components/ui/sheet";
 import { StickerChip } from "@/components/ui/sticker-chip";
 import { Toaster, toast } from "@/components/ui/toast";
@@ -163,9 +165,10 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
       />
 
       {/* Hero Verdict: single radial-accent editorial surface establishing visual hierarchy */}
-      <section
+      <HeroSpotlight
         aria-label="Ringkasan progres"
-        className="space-y-6 rounded-3xl border border-border bg-surface bg-[radial-gradient(at_0_0,color-mix(in_srgb,var(--accent)_9%,transparent),transparent_62%)] p-6 sm:p-8"
+        padding="spacious"
+        className="space-y-6"
       >
         <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr] lg:items-end">
           <div className="space-y-3">
@@ -286,7 +289,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
             );
           })}
         </ul>
-      </section>
+      </HeroSpotlight>
 
       {/* FR-17b Planless Watch Analytics CTA */}
       {!progress.hasActivePlan ? (
@@ -1819,22 +1822,17 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                 { label: "Half Marathon", meters: 21_097, defaultSec: 8_100 },
                 { label: "Marathon", meters: 42_195, defaultSec: 17_100 },
               ].map((opt) => (
-                <button
+                <ChoicePill
                   key={opt.label}
-                  type="button"
-                  aria-pressed={raceDistanceM === opt.meters}
+                  active={raceDistanceM === opt.meters}
+                  size="sm"
                   onClick={() => {
                     setRaceDistanceM(opt.meters);
                     setRaceSeconds(opt.defaultSec);
                   }}
-                  className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
-                    raceDistanceM === opt.meters
-                      ? "border-primary bg-primary text-on-primary"
-                      : "border-border bg-surface-2 text-foreground hover:bg-surface-3"
-                  }`}
                 >
                   {opt.label}
-                </button>
+                </ChoicePill>
               ))}
             </div>
           </div>

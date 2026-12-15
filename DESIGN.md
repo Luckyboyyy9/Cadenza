@@ -99,7 +99,11 @@ Untuk menjaga anggaran performa (JS awal `< 200 KB` & unduhan font minimal), **s
 
 ## 3. Komponen Dasar & Pola Layar Utama
 
-- **Komponen UI Inti (Reusable):** `TopNav` (sticky floating desktop nav ber-animasi kapsul geser `layoutId` memakai `--accent`), `BottomNav` (dock kapsul melayang 4 tab sejajar), `AppHeader` (tajuk halaman), `Button` (`primary` netral tinta, `focus-visible:ring-accent`), `ToolbarButton` (`h-[44px] rounded-xl`), `SegmentedTabs` (`h-[44px] rounded-xl` aksen telemetri), `BentoCard` (hanya untuk hero/keadaan khusus atau media berbingkai), `StickerChip` (`rounded-full`), `ProgressRing` (`--accent`), `Sheet` (Vaul / Radix Dialog dengan Esc & focus trap), `Toast` (Sonner), `Skeleton`, `CustomDropdown` (pilihan aktif `--accent`), `DatePicker`.
+- **Komponen UI Inti (Reusable di `components/ui/`):**
+  - `TopNav` (sticky floating desktop nav ber-animasi kapsul geser `layoutId` memakai `--accent`), `BottomNav` (dock kapsul melayang 4 tab sejajar), `AppHeader` (tajuk halaman)
+  - `HeroSpotlight` (kartu fokus utama radial-accent `rounded-3xl` tunggal per layar), `TelemetrySection` (bagian terbuka berpemisah garis tipis `border-t` dengan tajuk _sentence case_), `CalloutNote` (catatan panduan bergaris kiri `border-l-2`)
+  - `Button` (`primary` netral tinta, `focus-visible:ring-accent`), `ToolbarButton` (`h-[44px] rounded-xl`), `SegmentedTabs` (`h-[44px] rounded-xl`), `ChoicePill` (`rounded-full`, `min-h-[44px]`, `aria-pressed` untuk filter & pilihan opsi), `CustomDropdown` (dropdown seragam ber-pencarian & pilihan aktif `--accent`), `DatePicker`, `Input`, `Textarea`
+  - `MetricRowList` (daftar metrik berpemisah garis `<dl>`), `BentoCard` (untuk hero sekunder, keadaan kosong, atau media berbingkai), `StickerChip` (`rounded-full`), `ProgressRing` (`--accent`), `Sheet` (Vaul / Radix Dialog dengan Esc & focus trap), `Toast` (Sonner), `Skeleton`
 - **Layar Aplikasi:**
   - `/login`: Form autentikasi Email + Sandi / Tautan Ajaib + pratinjau ritme beban mingguan bebas singkatan.
   - `/onboarding`: Wizard 5 langkah satu fokus per layar, kartu pilihan berbingkai `--accent` saat aktif, indikator 5 segmen `--accent`, pemilih zona HR jam tangan maupun mode Kecepatan murni, dan ringkasan 12 aturan.
@@ -107,7 +111,7 @@ Untuk menjaga anggaran performa (JS awal `< 200 KB` & unduhan font minimal), **s
   - `/plan`: Kepala minggu menonjol (`Minggu N`), bar progres `--accent`, agenda 7-hari Senin–Minggu berpemisah garis dengan bingkai aksen hari ini, panel kanan hitung mundur Lomba Utama & Kelola Multi-Race, serta kalender bulan penuh.
   - `/plan/[sessionId]`: Hero Sesi focal radial + angka jarak besar + target terbuka berpemisah garis, timeline langkah tanpa kotak (`StepList`), `IntensityBar`, Perencana Hari Lomba (`FR-51`/`FR-52`), Penjelasan Coach, Pertanyaan Cepat Coach, Kalkulator Cuaca Tropis, ekspor `.FIT`/`.ZWO` & push Intervals, serta pustaka latihan gerak atlet manusia.
   - `/progress`: Satu Hero Verdict radial dengan `ProgressRing`, Total Lari/Jarak (`<dl>`), 4 sinyal evaluasi berpemisah garis, grafik batang ganda & tren Kecepatan vs Detak Jantung dengan alternatif tabel aksesibel, Peta Kalender 12 Minggu, dan gerbang Rekap Lomba.
-  - `/progress/races`: Hero perjalanan lomba radial dengan statistik terbuka `text-4xl`, daftar Rekor Pribadi (`5K · 10K · 21K`) berpemisah garis, filter kategori, grafik perkembangan waktu lomba SVG (`<title>` tunggal), dan lini masa tiap lomba tanpa kotak bertumpuk.
+  - `/progress/races`: Hero perjalanan lomba radial (`HeroSpotlight`) dengan statistik terbuka `text-3xl sm:text-4xl whitespace-nowrap`, daftar Rekor Pribadi (`5K · 10K · 21K`) berpemisah garis, filter kategori (`ChoicePill`), grafik perkembangan waktu lomba SVG (`<title>` tunggal), dan lini masa tiap lomba tanpa kotak bertumpuk.
   - `/profile`: Kolom kiri berpemisah garis berisi Zona Detak Jantung `<dl>` 4 baris, Domisili & Zona Waktu, Izin Notifikasi Web Push, Instal PWA, serta baris footer ringkas akun & keluar (tanpa kartu Sesi Aktif berlebih); kolom kanan berisi Impor `.fit/.gpx/.tcx` sebagai spotlight utama, hub Intervals.icu, pengaturan lanjutan terlipat (`<details>`) untuk sinkronisasi Apple Watch & Shortcuts, Strava opsional, dan daftar aktivitas terakhir berpemisah garis.
 
 ---

@@ -36,6 +36,7 @@ import type {
   MorningWellnessSnapshot,
 } from "@/types/training";
 import { Button } from "@/components/ui/button";
+import { HeroSpotlight } from "@/components/ui/hero-spotlight";
 import { Sheet } from "@/components/ui/sheet";
 import { StickerChip } from "@/components/ui/sticker-chip";
 import { Toaster, toast } from "@/components/ui/toast";
@@ -193,13 +194,11 @@ export function TodayBento({
 
       {/* Top Row: Focal Session Hero (7 cols) + Calm Hairline Side Column (5 cols) */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10">
-        <section
+        <HeroSpotlight
           aria-label="Sesi hari ini"
-          className={`flex flex-col justify-between gap-6 rounded-3xl border border-border bg-surface p-6 sm:p-8 lg:col-span-7 ${
-            isRestDay
-              ? ""
-              : "bg-[radial-gradient(at_0_0,color-mix(in_srgb,var(--accent)_9%,transparent),transparent_62%)]"
-          }`}
+          variant={isRestDay ? "plain" : "accent"}
+          padding="spacious"
+          className="flex flex-col justify-between gap-6 lg:col-span-7"
         >
           {isRestDay ? (
             <>
@@ -364,7 +363,7 @@ export function TodayBento({
               </div>
             </>
           )}
-        </section>
+        </HeroSpotlight>
 
         {/* Right Side List: Coach Notes, Optimal Window, Morning Wellness, Zone Recheck, Weekly Consistency */}
         <aside className="divide-y divide-border lg:col-span-5">

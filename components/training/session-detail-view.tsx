@@ -55,9 +55,12 @@ import {
 } from "@/app/(app)/plan/[sessionId]/actions";
 import { BentoCard } from "@/components/ui/bento-card";
 import { Button } from "@/components/ui/button";
+import { CalloutNote } from "@/components/ui/callout-note";
 import { DatePicker } from "@/components/ui/date-picker";
+import { HeroSpotlight } from "@/components/ui/hero-spotlight";
 import { Sheet } from "@/components/ui/sheet";
 import { StickerChip } from "@/components/ui/sticker-chip";
+import { Textarea } from "@/components/ui/textarea";
 import { Toaster, toast } from "@/components/ui/toast";
 import { IntensityBar } from "./intensity-bar";
 import { StepList } from "./step-list";
@@ -406,10 +409,7 @@ export function SessionDetailView({
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-7">
           {/* Main Session Hero */}
-          <section
-            aria-label="Ringkasan sesi"
-            className="space-y-5 rounded-3xl border border-border bg-surface bg-[radial-gradient(at_0_0,color-mix(in_srgb,var(--accent)_9%,transparent),transparent_62%)] p-6 sm:p-7"
-          >
+          <HeroSpotlight aria-label="Ringkasan sesi" className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <StickerChip variant={SESSION_TYPE_ZONE_VARIANT[session.type]}>
                 {SESSION_TYPE_LABELS[session.type]}
@@ -536,16 +536,17 @@ export function SessionDetailView({
             ) : null}
 
             {session.purpose ? (
-              <div className="border-l-2 border-accent pl-3.5">
-                <p className="text-xs font-semibold text-muted">
-                  {copy.whyTitle}
-                </p>
+              <CalloutNote
+                tone="accent"
+                title={copy.whyTitle}
+                className="pl-3.5"
+              >
                 <p className="mt-1 text-sm leading-relaxed text-foreground">
                   {session.purpose}
                 </p>
-              </div>
+              </CalloutNote>
             ) : null}
-          </section>
+          </HeroSpotlight>
 
           {/* Structured workout steps */}
           {session.structure.length > 0 ? (
@@ -1068,23 +1069,15 @@ export function SessionDetailView({
             </div>
           ) : null}
 
-          <div>
-            <label
-              htmlFor="log-notes"
-              className="mb-1 block font-sans text-xs font-semibold text-muted"
-            >
-              Catatan singkat (opsional)
-            </label>
-            <textarea
-              id="log-notes"
-              rows={2}
-              maxLength={500}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Contoh: cuaca lembap, kaki terasa ringan di 3 km akhir"
-              className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
-            />
-          </div>
+          <Textarea
+            id="log-notes"
+            label="Catatan singkat (opsional)"
+            rows={2}
+            maxLength={500}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Contoh: cuaca lembap, kaki terasa ringan di 3 km akhir"
+          />
 
           <Button
             type="submit"

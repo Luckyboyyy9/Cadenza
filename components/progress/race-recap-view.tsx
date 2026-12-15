@@ -40,13 +40,16 @@ import { DurationInputs } from "@/components/onboarding/onboarding-fields";
 import { ProgressSubnav } from "@/components/progress/progress-subnav";
 import { BentoCard } from "@/components/ui/bento-card";
 import { Button } from "@/components/ui/button";
+import { ChoicePill } from "@/components/ui/choice-pill";
 import {
   CustomDropdown,
   type DropdownOption,
 } from "@/components/ui/custom-dropdown";
 import { DatePicker } from "@/components/ui/date-picker";
+import { HeroSpotlight } from "@/components/ui/hero-spotlight";
 import { Sheet } from "@/components/ui/sheet";
 import { StickerChip } from "@/components/ui/sticker-chip";
+import { Textarea } from "@/components/ui/textarea";
 import { Toaster, toast } from "@/components/ui/toast";
 
 interface RaceRecapViewProps {
@@ -468,9 +471,9 @@ export function RaceRecapView({
 
       {/* Editorial Hero Summary & Personal Records */}
       <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
-        <section
+        <HeroSpotlight
           aria-label="Ringkasan perjalanan lomba"
-          className="flex flex-col justify-between gap-5 rounded-3xl border border-border bg-surface bg-[radial-gradient(at_0_0,color-mix(in_srgb,var(--accent)_9%,transparent),transparent_62%)] p-6 sm:p-7 lg:col-span-7"
+          className="flex flex-col justify-between gap-5 lg:col-span-7"
         >
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -499,7 +502,7 @@ export function RaceRecapView({
             <div className="grid grid-cols-2 gap-x-8 gap-y-4 border-t border-border pt-5 sm:grid-cols-3">
               <div>
                 <p className="text-xs font-semibold text-muted">Total Lomba</p>
-                <p className="mt-0.5 font-display text-4xl font-extrabold tracking-tight text-foreground tabular-nums">
+                <p className="mt-0.5 font-display text-3xl font-extrabold tracking-tight whitespace-nowrap text-foreground tabular-nums sm:text-4xl">
                   {raceRecapStats.totalRaces}
                 </p>
               </div>
@@ -507,7 +510,7 @@ export function RaceRecapView({
                 <p className="text-xs font-semibold text-muted">
                   Jarak Terjauh
                 </p>
-                <p className="mt-0.5 font-display text-4xl font-extrabold tracking-tight text-foreground tabular-nums">
+                <p className="mt-0.5 font-display text-3xl font-extrabold tracking-tight whitespace-nowrap text-foreground tabular-nums sm:text-4xl">
                   {raceRecapStats.furthestKm > 0
                     ? `${raceRecapStats.furthestKm.toFixed(1).replace(".", ",")} km`
                     : "0 km"}
@@ -517,7 +520,7 @@ export function RaceRecapView({
                 <p className="text-xs font-semibold text-muted">
                   Dari Jam Tangan
                 </p>
-                <p className="mt-0.5 font-display text-4xl font-extrabold tracking-tight text-foreground tabular-nums">
+                <p className="mt-0.5 font-display text-3xl font-extrabold tracking-tight whitespace-nowrap text-foreground tabular-nums sm:text-4xl">
                   {raceReports.filter((r) => r.provider !== "manual").length}
                 </p>
               </div>
@@ -550,7 +553,7 @@ export function RaceRecapView({
               ) : null}
             </div>
           </div>
-        </section>
+        </HeroSpotlight>
 
         {/* Personal Records Column (5K / 10K / 21K - Single Consolidated Source) */}
         <section className="flex flex-col justify-between gap-3 border-t border-border pt-6 lg:col-span-5 lg:border-t-0 lg:pt-2">
@@ -605,22 +608,17 @@ export function RaceRecapView({
           {filterChips.map((chip) => {
             const active = categoryFilter === chip.id;
             return (
-              <button
+              <ChoicePill
                 key={chip.id}
-                type="button"
-                aria-pressed={active}
+                active={active}
+                size="sm"
                 onClick={() => {
                   setCategoryFilter(chip.id);
                   setSelectedChartIdx(null);
                 }}
-                className={`min-h-[44px] cursor-pointer rounded-xl border px-3.5 py-2 font-sans text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
-                  active
-                    ? "border-primary bg-primary text-on-primary"
-                    : "border-border bg-surface text-foreground hover:bg-surface-2"
-                }`}
               >
                 {chip.label}
-              </button>
+              </ChoicePill>
             );
           })}
         </div>
@@ -1286,23 +1284,15 @@ export function RaceRecapView({
             </>
           ) : null}
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="recap-race-notes"
-              className="block text-xs font-semibold text-foreground"
-            >
-              Catatan Refleksi Singkat (opsional)
-            </label>
-            <textarea
-              id="recap-race-notes"
-              rows={2}
-              maxLength={500}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Contoh: cuaca cerah, pace terkontrol sampai km 15"
-              className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
-            />
-          </div>
+          <Textarea
+            id="recap-race-notes"
+            label="Catatan Refleksi Singkat (opsional)"
+            rows={2}
+            maxLength={500}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Contoh: cuaca cerah, pace terkontrol sampai km 15"
+          />
 
           <div className="flex items-center justify-end gap-2 pt-1">
             <Button

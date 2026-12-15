@@ -60,14 +60,17 @@ import type {
 } from "@/types/training";
 import { BentoCard } from "@/components/ui/bento-card";
 import { Button } from "@/components/ui/button";
+import { ChoicePill } from "@/components/ui/choice-pill";
 import {
   CustomDropdown,
   type DropdownOption,
 } from "@/components/ui/custom-dropdown";
 import { DatePicker } from "@/components/ui/date-picker";
+import { MetricRowList } from "@/components/ui/metric-row-list";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { Sheet } from "@/components/ui/sheet";
 import { StickerChip } from "@/components/ui/sticker-chip";
+import { TelemetrySection } from "@/components/ui/telemetry-section";
 import { ToolbarButton } from "@/components/ui/toolbar-button";
 import { EditGoalSheet } from "./edit-goal-sheet";
 import { SessionCard } from "./session-card";
@@ -924,19 +927,14 @@ export function PlanCalendar({
                   ).map((item) => {
                     const active = weekFilter === item.id;
                     return (
-                      <button
+                      <ChoicePill
                         key={item.id}
-                        type="button"
-                        aria-pressed={active}
+                        active={active}
+                        size="sm"
                         onClick={() => setWeekFilter(item.id)}
-                        className={`min-h-[36px] cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
-                          active
-                            ? "border-primary bg-primary text-on-primary"
-                            : "border-border bg-surface text-muted hover:text-foreground"
-                        }`}
                       >
                         {item.label}
-                      </button>
+                      </ChoicePill>
                     );
                   })}
                 </div>
@@ -1252,60 +1250,56 @@ export function PlanCalendar({
 
           {/* Ringkasan Minggu Ini (hairline rows, zero nested cards) */}
           {activeWeek ? (
-            <section className="space-y-3 border-t border-border pt-5">
-              <h3 className="text-sm font-bold text-foreground">
-                Ringkasan minggu ini
-              </h3>
-              <dl className="divide-y divide-border text-xs">
-                <div className="flex items-center justify-between py-2.5">
-                  <dt className="text-muted">Target jarak lari</dt>
-                  <dd className="font-bold text-foreground tabular-nums">
-                    {activeWeek.targetKm} km
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between py-2.5">
-                  <dt className="text-muted">Sesi lari</dt>
-                  <dd className="font-bold text-foreground tabular-nums">
-                    {weekRunSessions.length} sesi
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between py-2.5">
-                  <dt className="text-muted">Sesi pendukung</dt>
-                  <dd className="font-bold text-foreground tabular-nums">
-                    {weekSupportSummary.count} ({weekSupportSummary.labelText})
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between py-2.5">
-                  <dt className="text-muted">Hari istirahat</dt>
-                  <dd className="font-bold text-foreground tabular-nums">
-                    {filterCounts.rest}
-                  </dd>
-                </div>
-                {activeWeek.targetElevationM &&
-                activeWeek.targetElevationM > 0 ? (
-                  <div className="flex items-center justify-between py-2.5">
-                    <dt className="text-muted">Total Tanjakan</dt>
-                    <dd className="font-bold text-foreground tabular-nums">
-                      +{activeWeek.targetElevationM.toLocaleString("id-ID")} m
-                    </dd>
-                  </div>
-                ) : null}
-              </dl>
-            </section>
+            <TelemetrySection
+              title="Ringkasan minggu ini"
+              className="space-y-3 pt-5"
+            >
+              <MetricRowList
+                size="sm"
+                className="text-xs"
+                rows={[
+                  {
+                    id: "targetKm",
+                    label: "Target jarak lari",
+                    value: `${activeWeek.targetKm} km`,
+                  },
+                  {
+                    id: "runCount",
+                    label: "Sesi lari",
+                    value: `${weekRunSessions.length} sesi`,
+                  },
+                  {
+                    id: "supportCount",
+                    label: "Sesi pendukung",
+                    value: `${weekSupportSummary.count} (${weekSupportSummary.labelText})`,
+                  },
+                  {
+                    id: "restCount",
+                    label: "Hari istirahat",
+                    value: filterCounts.rest,
+                  },
+                  ...(activeWeek.targetElevationM &&
+                  activeWeek.targetElevationM > 0
+                    ? [
+                        {
+                          id: "elevation",
+                          label: "Total Tanjakan",
+                          value: `+${activeWeek.targetElevationM.toLocaleString("id-ID")} m`,
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            </TelemetrySection>
           ) : null}
 
           {/* Multi-Race Management Summary */}
           {goalMeta ? (
-            <section className="space-y-3 border-t border-border pt-5">
-              <div>
-                <h3 className="text-sm font-bold text-foreground">
-                  Kelola Lomba Utama &amp; Multi-Race
-                </h3>
-                <p className="mt-0.5 text-xs leading-relaxed text-muted">
-                  Lomba Utama menentukan seluruh jadwal latihanmu.
-                </p>
-              </div>
-
+            <TelemetrySection
+              title="Kelola Lomba Utama & Multi-Race"
+              subtitle="Lomba Utama menentukan seluruh jadwal latihanmu."
+              className="space-y-3 pt-5"
+            >
               <div className="divide-y divide-border text-xs">
                 <div className="py-2.5">
                   <p className="font-semibold text-foreground">
@@ -1341,20 +1335,15 @@ export function PlanCalendar({
               >
                 Kelola &amp; Tambah Lomba
               </Button>
-            </section>
+            </TelemetrySection>
           ) : null}
 
           {/* Cancel Plan Trigger */}
-          <section className="space-y-3 border-t border-border pt-5">
-            <div>
-              <h3 className="text-sm font-bold text-foreground">
-                Batalkan rencana latihan
-              </h3>
-              <p className="mt-0.5 text-xs leading-relaxed text-muted">
-                Rencana dan target aktif akan diarsipkan. Semua catatan lari,
-                aktivitas jam tangan, dan progresmu tetap tersimpan.
-              </p>
-            </div>
+          <TelemetrySection
+            title="Batalkan rencana latihan"
+            subtitle="Rencana dan target aktif akan diarsipkan. Semua catatan lari, aktivitas jam tangan, dan progresmu tetap tersimpan."
+            className="space-y-3 pt-5"
+          >
             <Button
               type="button"
               variant="danger"
@@ -1364,7 +1353,7 @@ export function PlanCalendar({
             >
               Batalkan Rencana Latihan
             </Button>
-          </section>
+          </TelemetrySection>
         </aside>
       </div>
 
