@@ -612,11 +612,12 @@ export async function enrichMissingIntervalsTelemetry(options: {
 
   const { data: candidates } = await options.supabase
     .from("activities")
-    .select("id, external_id, distance_m, moving_time_s, raw")
+    .select("id, external_id, distance_m, moving_time_s, started_at, raw")
     .eq("user_id", options.userId)
     .eq("provider", "intervals_icu")
-    .gte("distance_m", 4_900)
-    .gt("moving_time_s", 0);
+    .gte("distance_m", 1_000)
+    .gt("moving_time_s", 0)
+    .order("started_at", { ascending: false });
 
   if (!candidates || candidates.length === 0) {
     return 0;
@@ -629,14 +630,11 @@ export async function enrichMissingIntervalsTelemetry(options: {
           ? (row.raw as Record<string, Json | undefined>)
           : null;
       return (
-        !rawObj?.telemetrySummary && rawObj?.intervalsStreamChecked !== true
+        !rawObj?.telemetrySummary ||
+        rawObj?.intervalsLapVersion !== 2 ||
+        rawObj?.intervalsStreamChecked !== true
       );
     })
-    .sort(
-      (a, b) =>
-        a.moving_time_s / Math.max(1, a.distance_m) -
-        b.moving_time_s / Math.max(1, b.distance_m),
-    )
     .slice(0, options.maxActivities ?? 12);
 
   if (pending.length === 0) {
@@ -667,6 +665,7 @@ export async function enrichMissingIntervalsTelemetry(options: {
         const nextRaw: Record<string, Json | undefined> = {
           ...baseRaw,
           intervalsStreamChecked: true,
+          intervalsLapVersion: 2,
           ...(telemetry ? { telemetrySummary: toJsonRecord(telemetry) } : {}),
         };
 

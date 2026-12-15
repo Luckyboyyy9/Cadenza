@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
   extractActivityTelemetrySplits,
+  extractKmSplitsFromStreams,
+  type ActivityLapSplit,
   type ActivityTelemetrySummary,
   type TelemetrySplitSample,
 } from "@/lib/training/match";
@@ -432,9 +434,39 @@ const intervalsStreamSchema = z.object({
   data: z.array(z.number().nullable()).nullable().optional(),
 });
 
+const intervalsLapSchema = z.object({
+  type: z.string().nullable().optional(),
+  distance: z.number().nullable().optional(),
+  moving_time: z.number().nullable().optional(),
+  elapsed_time: z.number().nullable().optional(),
+  average_heartrate: z.number().nullable().optional(),
+  max_heartrate: z.number().nullable().optional(),
+  average_cadence: z.number().nullable().optional(),
+  average_stride: z.number().nullable().optional(),
+  total_elevation_gain: z.number().nullable().optional(),
+});
+
+const intervalsActivityDetailSchema = z.object({
+  average_cadence: z.number().nullable().optional(),
+  max_heartrate: z.number().nullable().optional(),
+  average_stride: z.number().nullable().optional(),
+  calories: z.number().nullable().optional(),
+  icu_hr_zone_times: z.array(z.number().nullable()).nullable().optional(),
+  icu_intervals: z.array(intervalsLapSchema).nullable().optional(),
+});
+
+function normalizeCadenceSpm(rawCadence?: number | null): number | null {
+  if (typeof rawCadence !== "number" || !Number.isFinite(rawCadence)) {
+    return null;
+  }
+  if (rawCadence <= 0) return null;
+  return Math.round(rawCadence < 130 ? rawCadence * 2 : rawCadence);
+}
+
 /**
- * Fetches time-series distance/time/heartrate streams for an Intervals.icu activity
- * and converts them into Cadenza's non-GPS ActivityTelemetrySummary (5K splits + best efforts).
+ * Fetches activity lap intervals + time-series distance/time/hr/cadence/altitude
+ * streams for an Intervals.icu activity and converts them into Cadenza's
+ * non-GPS ActivityTelemetrySummary (laps, km splits, cadence, HR, best efforts).
  */
 export async function fetchIntervalsActivityTelemetry(options: {
   apiKey: string;
@@ -445,87 +477,200 @@ export async function fetchIntervalsActivityTelemetry(options: {
     return null;
   }
 
-  const res = await fetch(
-    `${INTERVALS_BASE_URL}/activity/${encodeURIComponent(cleanId)}/streams.json?types=time,distance,heartrate`,
-    {
-      method: "GET",
-      headers: {
-        Authorization: buildBasicAuthHeader(options.apiKey),
-        Accept: "application/json",
+  const headers = {
+    Authorization: buildBasicAuthHeader(options.apiKey),
+    Accept: "application/json",
+  };
+
+  const [streamsRes, detailRes] = await Promise.allSettled([
+    fetch(
+      `${INTERVALS_BASE_URL}/activity/${encodeURIComponent(cleanId)}/streams.json?types=time,distance,heartrate,cadence,altitude`,
+      {
+        method: "GET",
+        headers,
+        signal: AbortSignal.timeout(4500),
+        cache: "no-store",
       },
-      signal: AbortSignal.timeout(4500),
-      cache: "no-store",
-    },
-  );
+    ),
+    fetch(
+      `${INTERVALS_BASE_URL}/activity/${encodeURIComponent(cleanId)}?intervals=true`,
+      {
+        method: "GET",
+        headers,
+        signal: AbortSignal.timeout(4500),
+        cache: "no-store",
+      },
+    ),
+  ]);
 
-  if (!res.ok) {
+  let summary: ActivityTelemetrySummary | null = null;
+  let kmSplits: ActivityTelemetrySummary["kmSplits"] = [];
+
+  if (streamsRes.status === "fulfilled" && streamsRes.value.ok) {
+    const raw: unknown = await streamsRes.value.json().catch(() => null);
+    const parsed = z.array(intervalsStreamSchema).safeParse(raw);
+    if (parsed.success) {
+      const timeStream =
+        parsed.data.find((s) => s.type === "time")?.data ?? null;
+      const distStream =
+        parsed.data.find((s) => s.type === "distance")?.data ?? null;
+      const hrStream =
+        parsed.data.find((s) => s.type === "heartrate")?.data ?? null;
+      const cadenceStream =
+        parsed.data.find((s) => s.type === "cadence")?.data ?? null;
+      const altitudeStream =
+        parsed.data.find((s) => s.type === "altitude")?.data ?? null;
+
+      if (timeStream && distStream) {
+        const count = Math.min(timeStream.length, distStream.length);
+        if (count >= 10) {
+          const samples: TelemetrySplitSample[] = [];
+          let prevTime: number | null = null;
+          let prevDist: number | null = null;
+
+          for (let i = 0; i < count; i++) {
+            const t = timeStream[i];
+            const d = distStream[i];
+            if (
+              typeof t !== "number" ||
+              !Number.isFinite(t) ||
+              typeof d !== "number" ||
+              !Number.isFinite(d)
+            ) {
+              continue;
+            }
+
+            const hrVal = hrStream?.[i];
+            const hr =
+              typeof hrVal === "number" && Number.isFinite(hrVal) && hrVal >= 30
+                ? hrVal
+                : undefined;
+
+            if (prevTime === null || prevDist === null) {
+              samples.push({ elapsedSec: t, speedMps: 0, hr });
+              prevTime = t;
+              prevDist = d;
+              continue;
+            }
+
+            const dt = t - prevTime;
+            const dd = Math.max(0, d - prevDist);
+            if (dt > 0 && dt <= 300) {
+              samples.push({
+                elapsedSec: t,
+                speedMps: dd / dt,
+                hr,
+              });
+            } else if (dt > 300) {
+              samples.push({ elapsedSec: t, speedMps: 0, hr });
+            }
+            prevTime = t;
+            prevDist = d;
+          }
+
+          summary = extractActivityTelemetrySplits(samples);
+          kmSplits = extractKmSplitsFromStreams({
+            timeStream,
+            distStream,
+            hrStream,
+            cadenceStream,
+            altitudeStream,
+          });
+        }
+      }
+    }
+  }
+
+  let laps: ActivityLapSplit[] = [];
+  let avgCadenceSpm: number | null = null;
+  let maxHr: number | null = null;
+  let avgStrideM: number | null = null;
+  let calories: number | null = null;
+  let hrZoneTimesSec: number[] | null = null;
+
+  if (detailRes.status === "fulfilled" && detailRes.value.ok) {
+    const rawDetail: unknown = await detailRes.value.json().catch(() => null);
+    const parsedDetail = intervalsActivityDetailSchema.safeParse(rawDetail);
+    if (parsedDetail.success) {
+      const d = parsedDetail.data;
+      avgCadenceSpm = normalizeCadenceSpm(d.average_cadence);
+      maxHr =
+        typeof d.max_heartrate === "number" && d.max_heartrate >= 30
+          ? Math.round(d.max_heartrate)
+          : null;
+      avgStrideM =
+        typeof d.average_stride === "number" && d.average_stride > 0
+          ? Math.round(d.average_stride * 100) / 100
+          : null;
+      calories =
+        typeof d.calories === "number" && d.calories > 0
+          ? Math.round(d.calories)
+          : null;
+      if (Array.isArray(d.icu_hr_zone_times)) {
+        hrZoneTimesSec = d.icu_hr_zone_times
+          .slice(0, 5)
+          .map((v) => (typeof v === "number" && v >= 0 ? Math.round(v) : 0));
+      }
+
+      if (Array.isArray(d.icu_intervals)) {
+        laps = d.icu_intervals
+          .map((iv, idx) => {
+            const distM = Math.round(iv.distance ?? 0);
+            const durS = Math.round(iv.moving_time ?? iv.elapsed_time ?? 0);
+            if (distM < 20 || durS <= 0) return null;
+            return {
+              lapNumber: idx + 1,
+              type:
+                (iv.type ?? "").toUpperCase() === "RECOVERY"
+                  ? ("recovery" as const)
+                  : ("work" as const),
+              distanceM: distM,
+              durationS: durS,
+              paceSecPerKm: Math.round(durS / (distM / 1000)),
+              avgHr:
+                typeof iv.average_heartrate === "number" &&
+                iv.average_heartrate >= 30
+                  ? Math.round(iv.average_heartrate)
+                  : null,
+              maxHr:
+                typeof iv.max_heartrate === "number" && iv.max_heartrate >= 30
+                  ? Math.round(iv.max_heartrate)
+                  : null,
+              avgCadenceSpm: normalizeCadenceSpm(iv.average_cadence),
+              avgStrideM:
+                typeof iv.average_stride === "number" && iv.average_stride > 0
+                  ? Math.round(iv.average_stride * 100) / 100
+                  : null,
+              elevGainM:
+                typeof iv.total_elevation_gain === "number"
+                  ? Math.round(iv.total_elevation_gain)
+                  : null,
+            } satisfies ActivityLapSplit;
+          })
+          .filter((item): item is ActivityLapSplit => item !== null)
+          .map((item, idx) => ({ ...item, lapNumber: idx + 1 }));
+      }
+    }
+  }
+
+  if (!summary && laps.length === 0 && kmSplits.length === 0) {
     return null;
   }
 
-  const raw: unknown = await res.json().catch(() => null);
-  const parsed = z.array(intervalsStreamSchema).safeParse(raw);
-  if (!parsed.success) {
-    return null;
-  }
-
-  const timeStream = parsed.data.find((s) => s.type === "time")?.data ?? null;
-  const distStream =
-    parsed.data.find((s) => s.type === "distance")?.data ?? null;
-  const hrStream =
-    parsed.data.find((s) => s.type === "heartrate")?.data ?? null;
-
-  if (!timeStream || !distStream) {
-    return null;
-  }
-
-  const count = Math.min(timeStream.length, distStream.length);
-  if (count < 10) return null;
-
-  const samples: TelemetrySplitSample[] = [];
-  let prevTime: number | null = null;
-  let prevDist: number | null = null;
-
-  for (let i = 0; i < count; i++) {
-    const t = timeStream[i];
-    const d = distStream[i];
-    if (
-      typeof t !== "number" ||
-      !Number.isFinite(t) ||
-      typeof d !== "number" ||
-      !Number.isFinite(d)
-    ) {
-      continue;
-    }
-
-    const hrVal = hrStream?.[i];
-    const hr =
-      typeof hrVal === "number" && Number.isFinite(hrVal) && hrVal >= 30
-        ? hrVal
-        : undefined;
-
-    if (prevTime === null || prevDist === null) {
-      samples.push({ elapsedSec: t, speedMps: 0, hr });
-      prevTime = t;
-      prevDist = d;
-      continue;
-    }
-
-    const dt = t - prevTime;
-    const dd = Math.max(0, d - prevDist);
-    if (dt > 0 && dt <= 300) {
-      samples.push({
-        elapsedSec: t,
-        speedMps: dd / dt,
-        hr,
-      });
-    } else if (dt > 300) {
-      samples.push({ elapsedSec: t, speedMps: 0, hr });
-    }
-    prevTime = t;
-    prevDist = d;
-  }
-
-  return extractActivityTelemetrySplits(samples);
+  return {
+    firstHalfPaceSecPerKm: summary?.firstHalfPaceSecPerKm ?? null,
+    secondHalfPaceSecPerKm: summary?.secondHalfPaceSecPerKm ?? null,
+    fiveKmSplits: summary?.fiveKmSplits ?? [],
+    bestEfforts: summary?.bestEfforts ?? {},
+    hasImpossiblePaceSpike: summary?.hasImpossiblePaceSpike ?? false,
+    avgCadenceSpm,
+    maxHr,
+    avgStrideM,
+    calories,
+    hrZoneTimesSec,
+    laps,
+    kmSplits,
+  };
 }
 
 const intervalsWellnessEntrySchema = z.object({

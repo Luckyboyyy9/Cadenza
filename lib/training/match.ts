@@ -16,6 +16,30 @@ export interface FiveKmSplitSummary {
   paceSecPerKm: number;
 }
 
+export interface ActivityLapSplit {
+  lapNumber: number;
+  type: "work" | "recovery";
+  distanceM: number;
+  durationS: number;
+  paceSecPerKm: number;
+  avgHr: number | null;
+  maxHr: number | null;
+  avgCadenceSpm: number | null;
+  avgStrideM: number | null;
+  elevGainM: number | null;
+}
+
+export interface ActivityKmSplit {
+  kmLabel: string;
+  distanceM: number;
+  durationS: number;
+  paceSecPerKm: number;
+  avgHr: number | null;
+  maxHr: number | null;
+  avgCadenceSpm: number | null;
+  elevGainM: number | null;
+}
+
 export interface ActivityTelemetrySummary {
   firstHalfPaceSecPerKm: number | null;
   secondHalfPaceSecPerKm: number | null;
@@ -26,6 +50,13 @@ export interface ActivityTelemetrySummary {
     d21kS?: number;
   };
   hasImpossiblePaceSpike: boolean;
+  avgCadenceSpm?: number | null;
+  maxHr?: number | null;
+  avgStrideM?: number | null;
+  calories?: number | null;
+  hrZoneTimesSec?: number[] | null;
+  laps?: ActivityLapSplit[];
+  kmSplits?: ActivityKmSplit[];
 }
 
 const MIN_VALID_PACE_SEC_PER_KM = 150; // 2:30/km physical ceiling for non-elite GPS sanity
@@ -335,4 +366,97 @@ export function matchSession(options: MatchSessionOptions): MatchSessionResult {
         ? "Cocok tepat di tanggal dan jarak sesi rencana."
         : "Cocok dengan sesi rencana terdekat (±1 hari).",
   };
+}
+
+/**
+ * Extracts per-kilometer splits (pace, avg/max HR, cadence spm, elevation gain)
+ * from raw time/distance/hr/cadence/altitude arrays without storing any GPS coordinates.
+ */
+export function extractKmSplitsFromStreams(options: {
+  timeStream: ReadonlyArray<number | null>;
+  distStream: ReadonlyArray<number | null>;
+  hrStream?: ReadonlyArray<number | null> | null;
+  cadenceStream?: ReadonlyArray<number | null> | null;
+  altitudeStream?: ReadonlyArray<number | null> | null;
+}): ActivityKmSplit[] {
+  const { timeStream, distStream, hrStream, cadenceStream, altitudeStream } =
+    options;
+  const count = Math.min(timeStream.length, distStream.length);
+  if (count < 10) return [];
+
+  const splits: ActivityKmSplit[] = [];
+  let targetKm = 1;
+  let startIdx = 0;
+
+  for (let i = 1; i < count; i++) {
+    const distAtI = distStream[i];
+    const distAtStart = distStream[startIdx];
+    const timeAtI = timeStream[i];
+    const timeAtStart = timeStream[startIdx];
+
+    if (
+      typeof distAtI !== "number" ||
+      typeof distAtStart !== "number" ||
+      typeof timeAtI !== "number" ||
+      typeof timeAtStart !== "number"
+    ) {
+      continue;
+    }
+
+    const isLast = i === count - 1;
+    if (distAtI >= targetKm * 1000 || isLast) {
+      const distM = distAtI - distAtStart;
+      const dtS = timeAtI - timeAtStart;
+      if (distM >= 80 && dtS > 0) {
+        const hrs: number[] = [];
+        const cads: number[] = [];
+        let gainM = 0;
+
+        for (let k = startIdx; k <= i; k++) {
+          const hrVal = hrStream?.[k];
+          if (typeof hrVal === "number" && hrVal >= 30 && hrVal <= 235) {
+            hrs.push(hrVal);
+          }
+          const cadVal = cadenceStream?.[k];
+          if (typeof cadVal === "number" && cadVal > 0 && cadVal < 260) {
+            cads.push(cadVal < 130 ? cadVal * 2 : cadVal);
+          }
+          if (k > startIdx && altitudeStream) {
+            const altCur = altitudeStream[k];
+            const altPrev = altitudeStream[k - 1];
+            if (
+              typeof altCur === "number" &&
+              typeof altPrev === "number" &&
+              altCur > altPrev
+            ) {
+              gainM += altCur - altPrev;
+            }
+          }
+        }
+
+        const paceSecPerKm = Math.round(dtS / (distM / 1000));
+        splits.push({
+          kmLabel:
+            isLast && distM < 920
+              ? `Km ${targetKm} (${Math.round(distM)} m)`
+              : `Km ${targetKm}`,
+          distanceM: Math.round(distM),
+          durationS: Math.round(dtS),
+          paceSecPerKm,
+          avgHr: hrs.length
+            ? Math.round(hrs.reduce((a, b) => a + b, 0) / hrs.length)
+            : null,
+          maxHr: hrs.length ? Math.max(...hrs) : null,
+          avgCadenceSpm: cads.length
+            ? Math.round(cads.reduce((a, b) => a + b, 0) / cads.length)
+            : null,
+          elevGainM: altitudeStream ? Math.round(gainM) : null,
+        });
+      }
+      startIdx = i;
+      targetKm += 1;
+    }
+  }
+
+  return splits;
 }

@@ -7,6 +7,7 @@ import {
   parseCustomHeartRateZones,
   resolveTrainingZones,
 } from "@/lib/training";
+import type { ActivityTelemetrySummary } from "@/lib/training/match";
 import type {
   DbPlanWeekRow,
   DbSessionLogSummary,
@@ -322,6 +323,7 @@ export interface SessionDetailBundle {
     elevationM: number | null;
     aerobicDecouplingPct: number | null;
     startedAt: string;
+    telemetry: ActivityTelemetrySummary | null;
   } | null;
   weatherContext: { tempC: number; dewPointC: number } | null;
   similarComparison: SimilarSessionComparison | null;
@@ -375,7 +377,7 @@ export async function fetchSessionDetailBundle(
     supabase
       .from("activities")
       .select(
-        "id, provider, distance_m, moving_time_s, avg_hr, elevation_m, aerobic_decoupling_pct, started_at",
+        "id, provider, distance_m, moving_time_s, avg_hr, elevation_m, aerobic_decoupling_pct, started_at, raw",
       )
       .eq("matched_session_id", session.id)
       .eq("user_id", userId)
@@ -462,6 +464,20 @@ export async function fetchSessionDetailBundle(
               ? Number(matchedActivity.aerobic_decoupling_pct)
               : null,
           startedAt: matchedActivity.started_at,
+          telemetry: (() => {
+            const rawObj =
+              matchedActivity.raw &&
+              typeof matchedActivity.raw === "object" &&
+              !Array.isArray(matchedActivity.raw)
+                ? (matchedActivity.raw as Record<string, unknown>)
+                : null;
+            const summary = rawObj?.telemetrySummary;
+            return summary &&
+              typeof summary === "object" &&
+              !Array.isArray(summary)
+              ? (summary as ActivityTelemetrySummary)
+              : null;
+          })(),
         }
       : null,
     weatherContext,

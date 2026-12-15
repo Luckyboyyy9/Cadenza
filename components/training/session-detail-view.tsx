@@ -40,7 +40,11 @@ import {
 } from "@/lib/i18n/training-ui";
 import { isRunningSessionType } from "@/lib/training/dashboard";
 import { getDayOfWeekIso } from "@/lib/training/date";
-import { buildSessionAutoReview } from "@/lib/training/progress";
+import type { ActivityTelemetrySummary } from "@/lib/training/match";
+import {
+  buildSessionAutoReview,
+  formatPaceSecPerKmId,
+} from "@/lib/training/progress";
 import { INTEGRATIONS_UI_COPY } from "@/lib/i18n/integrations";
 import { PWA_UI_COPY } from "@/lib/i18n/pwa";
 import { enqueueOfflineMutation } from "@/lib/pwa/offline-db";
@@ -60,8 +64,10 @@ import { Button } from "@/components/ui/button";
 import { CalloutNote } from "@/components/ui/callout-note";
 import { DatePicker } from "@/components/ui/date-picker";
 import { HeroSpotlight } from "@/components/ui/hero-spotlight";
+import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { Sheet } from "@/components/ui/sheet";
 import { StickerChip } from "@/components/ui/sticker-chip";
+import { TelemetrySection } from "@/components/ui/telemetry-section";
 import { Textarea } from "@/components/ui/textarea";
 import { Toaster, toast } from "@/components/ui/toast";
 import { IntensityBar } from "./intensity-bar";
@@ -112,6 +118,7 @@ export function SessionDetailView({
   const [skipOpen, setSkipOpen] = React.useState(false);
   const [importOpen, setImportOpen] = React.useState(false);
   const [pushingWatch, setPushingWatch] = React.useState(false);
+  const [lapTab, setLapTab] = React.useState<"laps" | "km">("laps");
 
   // Manual log form state
   const defaultDistKm =
@@ -832,6 +839,277 @@ export function SessionDetailView({
                       {autoReview.recommendation}
                     </p>
                   </div>
+
+                  {matchedActivity.telemetry
+                    ? (() => {
+                        const tel: ActivityTelemetrySummary =
+                          matchedActivity.telemetry;
+                        const hasSummaryStats =
+                          tel.avgCadenceSpm ||
+                          tel.maxHr ||
+                          tel.avgStrideM ||
+                          tel.calories;
+                        const zoneTimes = tel.hrZoneTimesSec ?? [];
+                        const totalZoneSec = zoneTimes.reduce(
+                          (sum, s) => sum + s,
+                          0,
+                        );
+                        const hasLaps = (tel.laps?.length ?? 0) > 0;
+                        const hasKm = (tel.kmSplits?.length ?? 0) > 0;
+                        const activeLapMode =
+                          lapTab === "laps" && hasLaps
+                            ? "laps"
+                            : hasKm
+                              ? "km"
+                              : "laps";
+
+                        return (
+                          <div className="space-y-3 pt-1">
+                            {hasSummaryStats ? (
+                              <dl className="grid grid-cols-2 gap-3 border-t border-border pt-3 text-xs tabular-nums sm:grid-cols-4">
+                                {tel.avgCadenceSpm ? (
+                                  <div>
+                                    <dt className="text-[11px] text-muted">
+                                      Cadence
+                                    </dt>
+                                    <dd className="font-bold text-foreground">
+                                      {tel.avgCadenceSpm} spm
+                                    </dd>
+                                  </div>
+                                ) : null}
+                                {tel.maxHr ? (
+                                  <div>
+                                    <dt className="text-[11px] text-muted">
+                                      Detak Maks
+                                    </dt>
+                                    <dd className="font-bold text-foreground">
+                                      {tel.maxHr} denyut/menit
+                                    </dd>
+                                  </div>
+                                ) : null}
+                                {tel.avgStrideM ? (
+                                  <div>
+                                    <dt className="text-[11px] text-muted">
+                                      Langkah
+                                    </dt>
+                                    <dd className="font-bold text-foreground">
+                                      {tel.avgStrideM
+                                        .toFixed(2)
+                                        .replace(".", ",")}{" "}
+                                      m
+                                    </dd>
+                                  </div>
+                                ) : null}
+                                {tel.calories ? (
+                                  <div>
+                                    <dt className="text-[11px] text-muted">
+                                      Kalori
+                                    </dt>
+                                    <dd className="font-bold text-foreground">
+                                      {tel.calories} kkal
+                                    </dd>
+                                  </div>
+                                ) : null}
+                              </dl>
+                            ) : null}
+
+                            {totalZoneSec > 0 ? (
+                              <div className="space-y-1.5 border-t border-border pt-3">
+                                <p className="text-[11px] font-semibold text-muted">
+                                  Waktu per Zona Detak Jantung
+                                </p>
+                                <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-surface-3">
+                                  {zoneTimes.slice(0, 5).map((sec, idx) => {
+                                    const pct = Math.round(
+                                      (sec / totalZoneSec) * 100,
+                                    );
+                                    if (pct <= 0) return null;
+                                    const cls =
+                                      idx === 0
+                                        ? "bg-muted/50"
+                                        : idx === 1
+                                          ? "bg-zone-easy-strong dark:bg-zone-easy"
+                                          : idx === 2
+                                            ? "bg-zone-steady-strong dark:bg-zone-steady"
+                                            : idx === 3
+                                              ? "bg-zone-tempo-strong dark:bg-zone-tempo"
+                                              : "bg-zone-hard-strong dark:bg-zone-hard";
+                                    return (
+                                      <div
+                                        key={idx}
+                                        style={{ width: `${pct}%` }}
+                                        className={cls}
+                                        title={`Zona ${idx + 1}: ${pct}%`}
+                                      />
+                                    );
+                                  })}
+                                </div>
+                                <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted tabular-nums">
+                                  {zoneTimes.slice(0, 5).map((sec, idx) => {
+                                    const pct = Math.round(
+                                      (sec / totalZoneSec) * 100,
+                                    );
+                                    if (pct <= 0) return null;
+                                    return (
+                                      <span key={idx}>
+                                        Zona {idx + 1}:{" "}
+                                        <strong className="text-foreground">
+                                          {pct}%
+                                        </strong>
+                                      </span>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            ) : null}
+
+                            {hasLaps || hasKm ? (
+                              <TelemetrySection
+                                topBorder
+                                className="space-y-2.5 pt-3"
+                                title="Rincian Lap, Detak Jantung & Cadence"
+                                action={
+                                  hasLaps && hasKm ? (
+                                    <SegmentedTabs
+                                      ariaLabel="Mode rincian split lari"
+                                      layoutGroupId={`lap-mode-${session.id}`}
+                                      value={activeLapMode}
+                                      onChange={(val) =>
+                                        setLapTab(val as "laps" | "km")
+                                      }
+                                      options={[
+                                        { value: "laps", label: "Per Lap Jam" },
+                                        { value: "km", label: "Per Km" },
+                                      ]}
+                                    />
+                                  ) : undefined
+                                }
+                              >
+                                <div className="overflow-x-auto rounded-xl border border-border bg-surface">
+                                  <table className="w-full text-left text-[11px] tabular-nums">
+                                    <thead className="border-b border-border bg-surface-2 text-muted">
+                                      <tr>
+                                        <th className="px-2.5 py-2 font-semibold">
+                                          {activeLapMode === "laps"
+                                            ? "Lap"
+                                            : "Split"}
+                                        </th>
+                                        <th className="px-2.5 py-2 font-semibold">
+                                          Jarak
+                                        </th>
+                                        <th className="px-2.5 py-2 font-semibold">
+                                          Waktu
+                                        </th>
+                                        <th className="px-2.5 py-2 font-semibold">
+                                          Pace
+                                        </th>
+                                        <th className="px-2.5 py-2 font-semibold">
+                                          Detak Jantung
+                                        </th>
+                                        <th className="px-2.5 py-2 font-semibold">
+                                          Cadence
+                                        </th>
+                                      </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-border">
+                                      {activeLapMode === "laps"
+                                        ? (tel.laps ?? []).map((lap) => {
+                                            const mins = Math.floor(
+                                              lap.durationS / 60,
+                                            );
+                                            const secs = lap.durationS % 60;
+                                            return (
+                                              <tr key={lap.lapNumber}>
+                                                <td className="px-2.5 py-2 font-semibold whitespace-nowrap text-foreground">
+                                                  Lap {lap.lapNumber}
+                                                  {lap.type === "recovery" ? (
+                                                    <span className="ml-1 text-[10px] font-medium text-muted">
+                                                      (Pulih)
+                                                    </span>
+                                                  ) : null}
+                                                </td>
+                                                <td className="px-2.5 py-2 whitespace-nowrap text-muted">
+                                                  {lap.distanceM >= 1000
+                                                    ? `${(lap.distanceM / 1000)
+                                                        .toFixed(2)
+                                                        .replace(".", ",")} km`
+                                                    : `${lap.distanceM} m`}
+                                                </td>
+                                                <td className="px-2.5 py-2 whitespace-nowrap text-muted">
+                                                  {mins}:
+                                                  {String(secs).padStart(
+                                                    2,
+                                                    "0",
+                                                  )}
+                                                </td>
+                                                <td className="px-2.5 py-2 font-semibold whitespace-nowrap text-foreground">
+                                                  {formatPaceSecPerKmId(
+                                                    lap.paceSecPerKm,
+                                                  )}
+                                                </td>
+                                                <td className="px-2.5 py-2 whitespace-nowrap text-muted">
+                                                  {lap.avgHr
+                                                    ? `${lap.avgHr}${lap.maxHr ? ` / ${lap.maxHr}` : ""}`
+                                                    : "—"}
+                                                </td>
+                                                <td className="px-2.5 py-2 whitespace-nowrap text-muted">
+                                                  {lap.avgCadenceSpm
+                                                    ? `${lap.avgCadenceSpm} spm`
+                                                    : "—"}
+                                                </td>
+                                              </tr>
+                                            );
+                                          })
+                                        : (tel.kmSplits ?? []).map((sp) => {
+                                            const mins = Math.floor(
+                                              sp.durationS / 60,
+                                            );
+                                            const secs = sp.durationS % 60;
+                                            return (
+                                              <tr key={sp.kmLabel}>
+                                                <td className="px-2.5 py-2 font-semibold whitespace-nowrap text-foreground">
+                                                  {sp.kmLabel}
+                                                </td>
+                                                <td className="px-2.5 py-2 whitespace-nowrap text-muted">
+                                                  {(sp.distanceM / 1000)
+                                                    .toFixed(2)
+                                                    .replace(".", ",")}{" "}
+                                                  km
+                                                </td>
+                                                <td className="px-2.5 py-2 whitespace-nowrap text-muted">
+                                                  {mins}:
+                                                  {String(secs).padStart(
+                                                    2,
+                                                    "0",
+                                                  )}
+                                                </td>
+                                                <td className="px-2.5 py-2 font-semibold whitespace-nowrap text-foreground">
+                                                  {formatPaceSecPerKmId(
+                                                    sp.paceSecPerKm,
+                                                  )}
+                                                </td>
+                                                <td className="px-2.5 py-2 whitespace-nowrap text-muted">
+                                                  {sp.avgHr
+                                                    ? `${sp.avgHr}${sp.maxHr ? ` / ${sp.maxHr}` : ""}`
+                                                    : "—"}
+                                                </td>
+                                                <td className="px-2.5 py-2 whitespace-nowrap text-muted">
+                                                  {sp.avgCadenceSpm
+                                                    ? `${sp.avgCadenceSpm} spm`
+                                                    : "—"}
+                                                </td>
+                                              </tr>
+                                            );
+                                          })}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              </TelemetrySection>
+                            ) : null}
+                          </div>
+                        );
+                      })()
+                    : null}
                 </BentoCard>
               );
             })()
