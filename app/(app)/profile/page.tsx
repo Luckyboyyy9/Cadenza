@@ -14,6 +14,7 @@ import { fetchIntegrationOverview } from "@/services/activity-import.service";
 import { PasswordSetupCard } from "@/components/auth/password-setup-card";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { IntegrationsHub } from "@/components/integrations/integrations-hub";
+import { IntervalsAutoSyncTrigger } from "@/components/integrations/intervals-auto-sync-trigger";
 import { TimezoneSelectorCard } from "@/components/profile/timezone-selector-card";
 import { AppShell } from "@/components/pwa/app-shell";
 import { InstallPromptCard } from "@/components/pwa/install-prompt-card";
@@ -88,6 +89,7 @@ export default async function ProfilePage(props: {
 
   return (
     <AppShell>
+      <IntervalsAutoSyncTrigger enabled={overview.intervalsConnected} />
       <AppHeader
         title="Profil & Integrasi"
         subtitle="Hubungkan jam tangan dan atur pengingat lari"

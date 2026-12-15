@@ -1,16 +1,27 @@
 import { createClient, getAuthenticatedUser } from "@/lib/db/server";
 import { redirect } from "next/navigation";
+import { INTEGRATIONS_UI_COPY } from "@/lib/i18n/integrations";
 import { TRAINING_UI_COPY } from "@/lib/i18n/training-ui";
-import { buildTodayDashboard } from "@/lib/training/dashboard";
+import {
+  buildTodayDashboard,
+  isRunningSessionType,
+} from "@/lib/training/dashboard";
 import { diffDaysIso } from "@/lib/training/date";
+import {
+  buildSessionAutoReview,
+  type SessionAutoReview,
+} from "@/lib/training/progress";
 import {
   getSessionHeartRateTarget,
   resolveTrainingZones,
+  shouldSuggestZoneRecheck,
 } from "@/lib/training/zones";
 import { fetchActivePlanBundle } from "@/services/plan-view.service";
 import { fetchPendingAdaptation } from "@/services/adaptation.service";
-import { fetchOptimalRunningWindow } from "@/services/weather.service";
-import { shouldSuggestZoneRecheck } from "@/lib/training/zones";
+import {
+  fetchOptimalRunningWindow,
+  fetchRunWeatherContext,
+} from "@/services/weather.service";
 import { IntervalsAutoSyncTrigger } from "@/components/integrations/intervals-auto-sync-trigger";
 import { AppShell } from "@/components/pwa/app-shell";
 import { InstallPromptCard } from "@/components/pwa/install-prompt-card";
@@ -115,6 +126,65 @@ export default async function TodayPage(props: {
       ) ?? null)
     : null;
 
+  let todayAutoReview: SessionAutoReview | null = null;
+  let todayVerifiedByWatch: {
+    providerLabel: string;
+    distanceM: number;
+    movingTimeS: number;
+    avgHr: number | null;
+  } | null = null;
+
+  if (
+    bundle &&
+    dashboard?.todaySession &&
+    isRunningSessionType(dashboard.todaySession.type)
+  ) {
+    const { data: matchedAct } = await supabase
+      .from("activities")
+      .select(
+        "provider, distance_m, moving_time_s, avg_hr, aerobic_decoupling_pct, started_at",
+      )
+      .eq("user_id", user.id)
+      .eq("matched_session_id", dashboard.todaySession.id)
+      .order("started_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (matchedAct) {
+      const weatherContext = await fetchRunWeatherContext({
+        startedAtIso: matchedAct.started_at,
+        timezone: bundle.timezone,
+        cityKey: bundle.cityKey,
+      }).catch(() => null);
+
+      todayAutoReview = buildSessionAutoReview({
+        sessionType: dashboard.todaySession.type,
+        plannedDistanceM: dashboard.todaySession.plannedDistanceM,
+        targetPaceLowS: dashboard.todaySession.targetPaceLowS,
+        targetPaceHighS: dashboard.todaySession.targetPaceHighS,
+        targetHr: todayHrTarget,
+        weatherContext,
+        activity: {
+          distanceM: matchedAct.distance_m,
+          movingTimeS: matchedAct.moving_time_s,
+          avgHr: matchedAct.avg_hr,
+          aerobicDecouplingPct:
+            matchedAct.aerobic_decoupling_pct !== null
+              ? Number(matchedAct.aerobic_decoupling_pct)
+              : null,
+        },
+      });
+      todayVerifiedByWatch = {
+        providerLabel:
+          INTEGRATIONS_UI_COPY.providerLabels[matchedAct.provider] ??
+          matchedAct.provider,
+        distanceM: matchedAct.distance_m,
+        movingTimeS: matchedAct.moving_time_s,
+        avgHr: matchedAct.avg_hr,
+      };
+    }
+  }
+
   return (
     <AppShell>
       <IntervalsAutoSyncTrigger enabled={Boolean(intervalsRow)} />
@@ -163,6 +233,9 @@ export default async function TodayPage(props: {
                 upcomingRaceSession ? `/plan/${upcomingRaceSession.id}` : null
               }
               upcomingRaceTitle={upcomingRaceSession?.title ?? null}
+              intervalsConnected={Boolean(intervalsRow)}
+              todayAutoReview={todayAutoReview}
+              todayVerifiedByWatch={todayVerifiedByWatch}
             />
             <NotificationPermissionCard compact />
             <InstallPromptCard />

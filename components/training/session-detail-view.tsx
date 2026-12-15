@@ -18,6 +18,7 @@ import {
   HeartPulse,
   Loader2,
   Send,
+  ShieldCheck,
   SkipForward,
   SlidersHorizontal,
   Watch,
@@ -45,6 +46,7 @@ import { PWA_UI_COPY } from "@/lib/i18n/pwa";
 import { enqueueOfflineMutation } from "@/lib/pwa/offline-db";
 import { usePwa } from "@/components/pwa/pwa-provider";
 import type { SessionDetailBundle } from "@/services/plan-view.service";
+import type { CurrentDomicileWeather } from "@/services/weather.service";
 import type { FeelingRating, HeartRateRange } from "@/types/training";
 import {
   logSessionManualAction,
@@ -77,6 +79,7 @@ interface SessionDetailViewProps {
   hrTarget?: HeartRateRange | null;
   predictedExpectedS?: number | null;
   intervalsConnected?: boolean;
+  currentWeather?: CurrentDomicileWeather | null;
   initialOpenLog?: boolean;
 }
 
@@ -86,6 +89,7 @@ export function SessionDetailView({
   hrTarget = null,
   predictedExpectedS = null,
   intervalsConnected = false,
+  currentWeather = null,
   initialOpenLog = false,
 }: SessionDetailViewProps) {
   const router = useRouter();
@@ -618,7 +622,7 @@ export function SessionDetailView({
         <div className="space-y-6 lg:col-span-5">
           {/* Unified Action & Schedule Control Section */}
           <section className="space-y-3.5 border-t border-border pt-6 lg:border-t-0 lg:pt-0">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal
                   className="h-4 w-4 text-accent"
@@ -628,15 +632,44 @@ export function SessionDetailView({
                   Aksi Sesi
                 </h3>
               </div>
-              <span className="font-mono text-[11px] font-semibold text-muted">
-                {SESSION_STATUS_LABELS[optimisticStatus]}
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {matchedActivity ? (
+                  <StickerChip variant="easy" size="sm" className="gap-1">
+                    <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                    Terverifikasi Jam
+                  </StickerChip>
+                ) : isCompleted && isRunSession ? (
+                  <StickerChip variant="steady" size="sm">
+                    Klaim Manual · Belum Data Jam
+                  </StickerChip>
+                ) : null}
+                <span className="font-mono text-[11px] font-semibold text-muted">
+                  {SESSION_STATUS_LABELS[optimisticStatus]}
+                </span>
+              </div>
             </div>
+
+            {intervalsConnected &&
+            isRunSession &&
+            !matchedActivity &&
+            !isCompleted ? (
+              <CalloutNote tone="accent">
+                Garmin Connect (via Intervals.icu) terhubung: saat lari selesai,
+                data otomatis masuk ke Cadenza dan menandai sesi ini tanpa perlu
+                klik manual. Menandai manual tetap ditandai belum terverifikasi
+                jam.
+              </CalloutNote>
+            ) : null}
 
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <Button
                 type="button"
-                variant={isCompleted ? "secondary" : "primary"}
+                variant={
+                  isCompleted ||
+                  (intervalsConnected && isRunSession && !matchedActivity)
+                    ? "secondary"
+                    : "primary"
+                }
                 size="sm"
                 disabled={isBusy || isCompleted}
                 onClick={handleQuickComplete}
@@ -654,7 +687,11 @@ export function SessionDetailView({
                   />
                 )}
                 <span>
-                  {isCompleted ? copy.alreadyCompleted : copy.markComplete}
+                  {isCompleted
+                    ? copy.alreadyCompleted
+                    : intervalsConnected && isRunSession && !matchedActivity
+                      ? "Tandai Manual (Tanpa Jam)"
+                      : copy.markComplete}
                 </span>
               </Button>
 
@@ -943,6 +980,7 @@ export function SessionDetailView({
               fastSecPerKm={session.targetPaceLowS}
               slowSecPerKm={session.targetPaceHighS}
               targetRpe={session.targetRpe}
+              initialWeather={currentWeather}
             />
           ) : null}
 

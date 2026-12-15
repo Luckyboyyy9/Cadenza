@@ -11,6 +11,7 @@ import { Toaster } from "@/components/ui/toast";
 import { AdaptationBanner } from "@/components/training/adaptation-banner";
 import { EmptyPlanHero } from "@/components/training/empty-plan-hero";
 import { PlanCalendar } from "@/components/training/plan-calendar";
+import { IntervalsAutoSyncTrigger } from "@/components/integrations/intervals-auto-sync-trigger";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,16 @@ export default async function PlanPage() {
   }
 
   const supabase = await createClient();
-  const bundle = await fetchActivePlanBundle(supabase, user.id);
+  const [bundle, { data: intervalsRow }] = await Promise.all([
+    fetchActivePlanBundle(supabase, user.id),
+    supabase
+      .from("integrations")
+      .select("id")
+      .eq("user_id", user.id)
+      .eq("provider", "intervals_icu")
+      .eq("status", "active")
+      .maybeSingle(),
+  ]);
   const pendingAdaptation = bundle
     ? await fetchPendingAdaptation(supabase, user.id, bundle.plan.id)
     : null;
@@ -42,6 +52,7 @@ export default async function PlanPage() {
 
   return (
     <AppShell>
+      <IntervalsAutoSyncTrigger enabled={Boolean(intervalsRow)} />
       <AppHeader
         title={TRAINING_UI_COPY.plan.pageTitle}
         subtitle={

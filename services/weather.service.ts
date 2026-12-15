@@ -9,6 +9,98 @@ export interface OptimalRunningWindow {
   tip: string;
 }
 
+export interface CurrentDomicileWeather {
+  cityLabel: string;
+  timezoneSuffix: string;
+  tempC: number;
+  humidityPct: number;
+  updatedHourLabel: string;
+  fetchedAtMs: number;
+}
+
+/**
+ * Fetches current hourly temperature & relative humidity from Open-Meteo for the
+ * user's chosen Indonesian domicile city or timezone center (zero home GPS/PII sent).
+ * Cached and revalidated every hour (3600s).
+ */
+export async function fetchCurrentDomicileWeather(
+  timezone = "Asia/Jakarta",
+  cityKey?: string | null,
+): Promise<CurrentDomicileWeather | null> {
+  const city = resolveWeatherCityLocation({ cityKey, timezone });
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&current=temperature_2m,relative_humidity_2m&hourly=temperature_2m,relative_humidity_2m&forecast_days=1&timezone=${encodeURIComponent(city.timezone)}`;
+
+  try {
+    const res = await fetch(url, {
+      next: { revalidate: 3600 },
+      signal: AbortSignal.timeout(2_000),
+    });
+    if (!res.ok) return null;
+
+    const json = (await res.json()) as {
+      current?: {
+        time?: string;
+        temperature_2m?: number;
+        relative_humidity_2m?: number;
+      };
+      hourly?: {
+        time?: string[];
+        temperature_2m?: number[];
+        relative_humidity_2m?: number[];
+      };
+    };
+
+    const nowParts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: city.timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      hour12: false,
+    })
+      .formatToParts(new Date())
+      .reduce<Record<string, string>>((acc, p) => {
+        acc[p.type] = p.value;
+        return acc;
+      }, {});
+    const hh = nowParts.hour === "24" ? "00" : (nowParts.hour ?? "06");
+    const targetPrefix = `${nowParts.year}-${nowParts.month}-${nowParts.day}T${hh}`;
+
+    const times = json.hourly?.time ?? [];
+    const hourIdx = times.findIndex((t) => t.startsWith(targetPrefix));
+
+    const rawTemp =
+      typeof json.current?.temperature_2m === "number"
+        ? json.current.temperature_2m
+        : hourIdx >= 0
+          ? json.hourly?.temperature_2m?.[hourIdx]
+          : undefined;
+    const rawHum =
+      typeof json.current?.relative_humidity_2m === "number"
+        ? json.current.relative_humidity_2m
+        : hourIdx >= 0
+          ? json.hourly?.relative_humidity_2m?.[hourIdx]
+          : undefined;
+
+    if (typeof rawTemp !== "number" || typeof rawHum !== "number") {
+      return null;
+    }
+
+    const updatedHour = json.current?.time?.slice(11, 13) ?? hh;
+
+    return {
+      cityLabel: city.label,
+      timezoneSuffix: city.suffix,
+      tempC: Math.round(rawTemp),
+      humidityPct: Math.max(20, Math.min(100, Math.round(rawHum))),
+      updatedHourLabel: `${updatedHour.padStart(2, "0")}:00 ${city.suffix}`,
+      fetchedAtMs: Date.now(),
+    };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Fetches free hourly forecast from Open-Meteo using chosen Indonesian domicile city
  * or timezone city-center coordinates (zero user home address/GPS stored/transmitted)

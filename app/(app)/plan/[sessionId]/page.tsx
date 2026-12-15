@@ -6,6 +6,8 @@ import {
   resolveTrainingZones,
 } from "@/lib/training/zones";
 import { fetchSessionDetailBundle } from "@/services/plan-view.service";
+import { fetchCurrentDomicileWeather } from "@/services/weather.service";
+import { IntervalsAutoSyncTrigger } from "@/components/integrations/intervals-auto-sync-trigger";
 import { AppShell } from "@/components/pwa/app-shell";
 import { AppHeader } from "@/components/ui/app-header";
 import { SessionDetailView } from "@/components/training/session-detail-view";
@@ -26,20 +28,31 @@ export default async function SessionDetailPage(props: {
     props.searchParams,
   ]);
   const supabase = await createClient();
-  const [bundle, { data: intervalsRow }] = await Promise.all([
-    fetchSessionDetailBundle(supabase, user.id, sessionId),
-    supabase
-      .from("integrations")
-      .select("id")
-      .eq("user_id", user.id)
-      .eq("provider", "intervals_icu")
-      .eq("status", "active")
-      .maybeSingle(),
-  ]);
+  const [bundle, { data: intervalsRow }, { data: profileRow }] =
+    await Promise.all([
+      fetchSessionDetailBundle(supabase, user.id, sessionId),
+      supabase
+        .from("integrations")
+        .select("id")
+        .eq("user_id", user.id)
+        .eq("provider", "intervals_icu")
+        .eq("status", "active")
+        .maybeSingle(),
+      supabase
+        .from("profiles")
+        .select("timezone, city_key")
+        .eq("user_id", user.id)
+        .maybeSingle(),
+    ]);
 
   if (!bundle) {
     notFound();
   }
+
+  const currentWeather = await fetchCurrentDomicileWeather(
+    profileRow?.timezone ?? "Asia/Jakarta",
+    profileRow?.city_key ?? null,
+  );
 
   const trainingZones = resolveTrainingZones({
     goal: bundle.goal
@@ -82,6 +95,7 @@ export default async function SessionDetailPage(props: {
 
   return (
     <AppShell>
+      <IntervalsAutoSyncTrigger enabled={Boolean(intervalsRow)} />
       <AppHeader title="Detail Sesi" />
       <SessionDetailView
         key={`${bundle.session.id}-${bundle.session.status}-${bundle.logs.length}`}
@@ -90,6 +104,7 @@ export default async function SessionDetailPage(props: {
         hrTarget={hrTarget}
         predictedExpectedS={predictedExpectedS}
         intervalsConnected={Boolean(intervalsRow)}
+        currentWeather={currentWeather}
         initialOpenLog={searchParams.log === "1"}
       />
     </AppShell>

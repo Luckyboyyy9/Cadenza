@@ -14,6 +14,7 @@ import {
   MessageSquareText,
   Moon,
   ShieldAlert,
+  ShieldCheck,
   Watch,
 } from "lucide-react";
 import {
@@ -28,6 +29,7 @@ import {
 } from "@/lib/i18n/training-ui";
 import type { TodayDashboardData } from "@/lib/training/dashboard";
 import { diffDaysIso } from "@/lib/training/date";
+import type { SessionAutoReview } from "@/lib/training/progress";
 import type { ZoneRecheckAdvice } from "@/lib/training/zones";
 import type { OptimalRunningWindow } from "@/services/weather.service";
 import type {
@@ -36,6 +38,7 @@ import type {
   MorningWellnessSnapshot,
 } from "@/types/training";
 import { Button } from "@/components/ui/button";
+import { CalloutNote } from "@/components/ui/callout-note";
 import { HeroSpotlight } from "@/components/ui/hero-spotlight";
 import { Sheet } from "@/components/ui/sheet";
 import { StickerChip } from "@/components/ui/sticker-chip";
@@ -57,6 +60,14 @@ interface TodayBentoProps {
   showOnboardingSuccess?: boolean;
   upcomingRaceHref?: string | null;
   upcomingRaceTitle?: string | null;
+  intervalsConnected?: boolean;
+  todayAutoReview?: SessionAutoReview | null;
+  todayVerifiedByWatch?: {
+    providerLabel: string;
+    distanceM: number;
+    movingTimeS: number;
+    avgHr: number | null;
+  } | null;
 }
 
 /**
@@ -77,6 +88,9 @@ export function TodayBento({
   showOnboardingSuccess = false,
   upcomingRaceHref = null,
   upcomingRaceTitle = null,
+  intervalsConnected = false,
+  todayAutoReview = null,
+  todayVerifiedByWatch = null,
 }: TodayBentoProps) {
   const router = useRouter();
   const copy = TRAINING_UI_COPY.today;
@@ -259,13 +273,30 @@ export function TodayBento({
                   </StickerChip>
 
                   {isCompleted ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-zone-easy px-2.5 py-1 text-xs font-bold text-ink">
-                      <CheckCircle2
-                        className="h-3.5 w-3.5"
-                        aria-hidden="true"
-                      />
-                      Selesai
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {todayVerifiedByWatch ? (
+                        <StickerChip variant="easy" size="sm" className="gap-1">
+                          <ShieldCheck
+                            className="h-3.5 w-3.5"
+                            aria-hidden="true"
+                          />
+                          Terverifikasi Jam
+                        </StickerChip>
+                      ) : session.type !== "strength" &&
+                        session.type !== "mobility" ? (
+                        <StickerChip variant="steady" size="sm">
+                          Klaim Manual · Belum Data Jam
+                        </StickerChip>
+                      ) : (
+                        <StickerChip variant="easy" size="sm" className="gap-1">
+                          <CheckCircle2
+                            className="h-3.5 w-3.5"
+                            aria-hidden="true"
+                          />
+                          Selesai
+                        </StickerChip>
+                      )}
+                    </div>
                   ) : dashboard.currentWeek ? (
                     <span className="text-xs font-semibold text-accent">
                       {PHASE_LABELS[dashboard.currentWeek.phase]} · Minggu{" "}
@@ -341,6 +372,66 @@ export function TodayBento({
                   structure={session.structure}
                   showLabels
                 />
+
+                {todayAutoReview && todayVerifiedByWatch ? (
+                  <div className="space-y-2.5 border-t border-border pt-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <Watch
+                          className="h-3.5 w-3.5 text-accent"
+                          aria-hidden="true"
+                        />
+                        <h3 className="text-sm font-bold text-foreground">
+                          Analisis Lari Hari Ini (
+                          {todayVerifiedByWatch.providerLabel})
+                        </h3>
+                      </div>
+                      <StickerChip
+                        variant={
+                          todayAutoReview.verdict === "on_target"
+                            ? "easy"
+                            : todayAutoReview.verdict === "easy_drift" ||
+                                todayAutoReview.verdict === "incomplete"
+                              ? "steady"
+                              : "hard"
+                        }
+                        size="sm"
+                      >
+                        {todayAutoReview.verdictBadge}
+                      </StickerChip>
+                    </div>
+                    <p className="font-mono text-xs text-muted tabular-nums">
+                      {todayAutoReview.plannedVsActualText}
+                    </p>
+                    <CalloutNote
+                      tone="accent"
+                      title={todayAutoReview.mainQuestion}
+                    >
+                      <div className="mt-1 space-y-1">
+                        {todayAutoReview.driftNote ? (
+                          <p>{todayAutoReview.driftNote}</p>
+                        ) : null}
+                        {todayAutoReview.weatherNote ? (
+                          <p className="font-medium text-zone-steady-strong dark:text-zone-steady">
+                            {todayAutoReview.weatherNote}
+                          </p>
+                        ) : null}
+                        <p className="text-foreground">
+                          {todayAutoReview.recommendation}
+                        </p>
+                      </div>
+                    </CalloutNote>
+                  </div>
+                ) : !isCompleted &&
+                  intervalsConnected &&
+                  session.type !== "strength" &&
+                  session.type !== "mobility" ? (
+                  <CalloutNote tone="neutral">
+                    Garmin Connect (Intervals.icu) terhubung: selesai lari,
+                    Cadenza otomatis menarik data dan menampilkan analisis
+                    harian sesi ini tanpa klik manual.
+                  </CalloutNote>
+                ) : null}
               </div>
 
               <div className="pt-1">

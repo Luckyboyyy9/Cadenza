@@ -447,7 +447,7 @@ export async function maybeAutoSyncIntervalsOnVisit(options: {
   latestNewDistanceM: number | null;
   latestMatchedTitle: string | null;
 }> {
-  const cooldownMs = (options.cooldownMinutes ?? 15) * 60_000;
+  const cooldownMs = (options.cooldownMinutes ?? 2) * 60_000;
   const { data: integration } = await options.supabase
     .from("integrations")
     .select("id, status, updated_at")
