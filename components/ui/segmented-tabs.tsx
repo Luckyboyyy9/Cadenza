@@ -43,7 +43,7 @@ export function SegmentedTabs<T extends string>({
       <div
         role="tablist"
         aria-label={ariaLabel}
-        className={`inline-flex h-[44px] items-center rounded-xl border border-border bg-surface-2 p-1 ${className}`}
+        className={`inline-flex min-h-[44px] items-center rounded-xl border border-border bg-surface-2 p-0.5 ${className}`}
       >
         {options.map((opt) => {
           const active = opt.value === value;
@@ -54,7 +54,7 @@ export function SegmentedTabs<T extends string>({
               role="tab"
               aria-selected={active}
               onClick={() => onChange(opt.value)}
-              className={`relative flex h-[34px] cursor-pointer items-center justify-center rounded-lg px-3 font-sans text-xs transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
+              className={`relative flex min-h-[44px] cursor-pointer items-center justify-center rounded-[10px] px-3 font-sans text-xs transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
                 active
                   ? "font-bold text-accent"
                   : "font-semibold text-muted hover:text-foreground"

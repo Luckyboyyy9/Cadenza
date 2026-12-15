@@ -133,12 +133,12 @@ export function ExerciseIllustration({
           aria-label={
             isPlaying ? `Jeda animasi ${name}` : `Putar animasi ${name}`
           }
-          className="pointer-events-auto ml-auto inline-flex min-h-[28px] min-w-[28px] cursor-pointer items-center justify-center rounded-lg border border-white/20 bg-ink/80 px-1.5 text-white shadow-sm backdrop-blur-sm transition-colors hover:bg-ink"
+          className="pointer-events-auto ml-auto inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-xl border border-white/20 bg-ink/80 text-white shadow-sm backdrop-blur-sm transition-colors hover:bg-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
         >
           {isPlaying ? (
-            <Pause className="h-3 w-3" aria-hidden="true" />
+            <Pause className="h-3.5 w-3.5" aria-hidden="true" />
           ) : (
-            <Play className="h-3 w-3" aria-hidden="true" />
+            <Play className="h-3.5 w-3.5" aria-hidden="true" />
           )}
         </button>
       </div>

@@ -1230,14 +1230,18 @@ export function PlanCalendar({
                         }}
                         title={`Minggu ${wk.weekIndex} · ${PHASE_LABELS[wk.phase]}`}
                         aria-label={`Minggu ${wk.weekIndex}`}
-                        className={`h-2.5 flex-1 cursor-pointer rounded-full transition-colors ${
-                          isCurrent
-                            ? "bg-accent"
-                            : isPast
-                              ? "bg-foreground/30 hover:bg-foreground/50"
-                              : "bg-surface-3 hover:bg-border-strong/50"
-                        }`}
-                      />
+                        className="group flex h-11 flex-1 cursor-pointer items-center rounded-md focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                      >
+                        <span
+                          className={`h-2.5 w-full rounded-full transition-colors ${
+                            isCurrent
+                              ? "bg-accent"
+                              : isPast
+                                ? "bg-foreground/30 group-hover:bg-foreground/50"
+                                : "bg-surface-3 group-hover:bg-border-strong/50"
+                          }`}
+                        />
+                      </button>
                     );
                   })}
                 </div>
