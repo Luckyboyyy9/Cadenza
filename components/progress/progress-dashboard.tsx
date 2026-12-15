@@ -170,7 +170,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
         padding="spacious"
         className="space-y-6"
       >
-        <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr] lg:items-end">
+        <div className="grid gap-6 lg:grid-cols-[1.25fr_1fr] lg:items-center">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2.5">
               <StickerChip variant={verdictChipVariant}>
@@ -205,10 +205,10 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
             </div>
           </div>
 
-          <dl className="flex flex-wrap items-center gap-x-7 gap-y-4 tabular-nums lg:justify-end">
-            <div className="flex items-center gap-3">
+          <dl className="divide-y divide-border tabular-nums lg:border-l lg:border-border lg:pl-8">
+            <div className="flex items-center gap-4 pb-4">
               <ProgressRing
-                size={72}
+                size={76}
                 strokeWidth={7}
                 valuePct={progress.consistencyPctOverall}
                 label={
@@ -219,36 +219,42 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                 centerTop={`${progress.consistencyPctOverall}%`}
                 centerBottom={progress.hasActivePlan ? "Patuh" : "Aktif"}
               />
-              <div>
+              <div className="min-w-0">
                 <dd className="sr-only">{progress.consistencyPctOverall}%</dd>
-                <dt className="text-xs font-medium text-muted">
+                <dt className="text-sm font-bold text-foreground">
                   {progress.hasActivePlan ? "Kepatuhan jadwal" : "Minggu aktif"}
                 </dt>
+                <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                  {progress.hasActivePlan
+                    ? "Persentase sesi rencana yang terpenuhi"
+                    : "Rasio minggu aktif dari riwayatmu"}
+                </p>
               </div>
             </div>
 
-            <div>
-              <dd className="font-display text-2xl leading-none font-extrabold text-foreground sm:text-3xl">
-                {progress.totalActivitiesSynced}
-                <span className="ml-1 text-sm font-semibold text-muted">
-                  kali
-                </span>
-              </dd>
-              <dt className="mt-1 text-xs font-medium text-muted">
-                Total Lari
-              </dt>
-            </div>
+            <div className="grid grid-cols-2 gap-6 pt-4">
+              <div>
+                <dt className="text-xs font-medium text-muted">Total Lari</dt>
+                <dd className="mt-1 font-display text-2xl leading-none font-extrabold whitespace-nowrap text-foreground sm:text-3xl">
+                  {progress.totalActivitiesSynced.toLocaleString("id-ID")}
+                  <span className="ml-1 text-sm font-semibold text-muted">
+                    kali
+                  </span>
+                </dd>
+              </div>
 
-            <div>
-              <dd className="font-display text-2xl leading-none font-extrabold text-foreground sm:text-3xl">
-                {progress.totalRunKm.toFixed(1).replace(".", ",")}
-                <span className="ml-1 text-sm font-semibold text-muted">
-                  km
-                </span>
-              </dd>
-              <dt className="mt-1 text-xs font-medium text-muted">
-                Total Jarak
-              </dt>
+              <div>
+                <dt className="text-xs font-medium text-muted">Total Jarak</dt>
+                <dd className="mt-1 font-display text-2xl leading-none font-extrabold whitespace-nowrap text-foreground sm:text-3xl">
+                  {progress.totalRunKm.toLocaleString("id-ID", {
+                    minimumFractionDigits: 1,
+                    maximumFractionDigits: 1,
+                  })}
+                  <span className="ml-1 text-sm font-semibold text-muted">
+                    km
+                  </span>
+                </dd>
+              </div>
             </div>
           </dl>
         </div>
