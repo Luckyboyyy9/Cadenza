@@ -12,12 +12,10 @@ import {
   CalendarClock,
   CheckCircle2,
   ClipboardEdit,
-  Download,
   Flame,
   Gauge,
   HeartPulse,
   Loader2,
-  Send,
   ShieldCheck,
   SkipForward,
   SlidersHorizontal,
@@ -117,7 +115,6 @@ export function SessionDetailView({
   const [swapOpen, setSwapOpen] = React.useState(false);
   const [skipOpen, setSkipOpen] = React.useState(false);
   const [importOpen, setImportOpen] = React.useState(false);
-  const [pushingWatch, setPushingWatch] = React.useState(false);
   const [lapTab, setLapTab] = React.useState<"laps" | "km">("laps");
 
   // Manual log form state
@@ -157,28 +154,6 @@ export function SessionDetailView({
         : session.targetRpe <= 8
           ? "Kuat"
           : "Maksimal";
-
-  const handlePushToIntervals = async () => {
-    if (pushingWatch) return;
-    setPushingWatch(true);
-    try {
-      const res = await fetch("/api/integrations/intervals/push-workout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId: session.id }),
-      });
-      const data = (await res.json()) as { ok?: boolean; error?: string };
-      if (!res.ok) {
-        toast.error(data.error ?? "Gagal mengirim sesi ke jam tangan.");
-        return;
-      }
-      toast.success(
-        "Workout dikirim ke kalender Intervals.icu! Jam Garmin/COROS Anda akan sinkron otomatis.",
-      );
-    } finally {
-      setPushingWatch(false);
-    }
-  };
 
   const enqueueQuickCompleteOffline = async () => {
     await enqueueOfflineMutation({
@@ -487,14 +462,14 @@ export function SessionDetailView({
                       className="h-3.5 w-3.5 text-accent"
                       aria-hidden="true"
                     />
-                    <span>Detak Jantung</span>
+                    <span>Heart Rate</span>
                   </span>
                   <div>
                     <span className="block text-xl font-extrabold text-foreground tabular-nums">
                       {hrTarget.minBpm}–{hrTarget.maxBpm}
                     </span>
                     <span className="mt-0.5 block font-mono text-[11px] font-medium text-muted">
-                      Zona {hrTarget.zoneNumber} · denyut/menit
+                      Zona {hrTarget.zoneNumber} · bpm
                     </span>
                   </div>
                 </div>
@@ -710,17 +685,17 @@ export function SessionDetailView({
                         <p className="mt-0.5 font-mono text-base font-extrabold text-foreground tabular-nums">
                           {actualKmNum.toFixed(1).replace(".", ",")} km
                         </p>
-                        {plannedKmNum > 0 ? (
-                          <p className="text-[11px] text-muted tabular-nums">
-                            Rencana {plannedKmNum.toFixed(1).replace(".", ",")}{" "}
-                            km
-                          </p>
-                        ) : null}
+                        <p className="text-[11px] text-muted tabular-nums">
+                          {plannedKmNum > 0
+                            ? `Target ${plannedKmNum.toFixed(1).replace(".", ",")} km · `
+                            : ""}
+                          {formatDurationMinutesId(matchedActivity.movingTimeS)}
+                        </p>
                       </div>
 
                       <div className="rounded-xl border border-l-4 border-border border-l-zone-easy-strong bg-zone-easy/10 px-3 py-2.5 dark:border-l-zone-easy">
                         <p className="text-[11px] font-semibold text-zone-easy-strong dark:text-zone-easy">
-                          Rata-rata Pace
+                          Average Pace
                         </p>
                         <p className="mt-0.5 font-mono text-base font-extrabold text-foreground tabular-nums">
                           {actualPaceSec
@@ -734,17 +709,16 @@ export function SessionDetailView({
 
                       <div className="rounded-xl border border-l-4 border-border border-l-zone-tempo-strong bg-zone-tempo/10 px-3 py-2.5 dark:border-l-zone-tempo">
                         <p className="text-[11px] font-semibold text-zone-tempo-strong dark:text-zone-tempo">
-                          Detak Jantung
+                          Average Heart Rate
                         </p>
                         <p className="mt-0.5 font-mono text-base font-extrabold text-foreground tabular-nums">
                           {matchedActivity.avgHr
-                            ? `${matchedActivity.avgHr} denyut/menit`
+                            ? `${matchedActivity.avgHr} bpm`
                             : "—"}
                         </p>
                         {hrTarget ? (
                           <p className="text-[11px] text-muted tabular-nums">
-                            Sasaran {hrTarget.minBpm}–{hrTarget.maxBpm}{" "}
-                            denyut/menit
+                            Target {hrTarget.minBpm}–{hrTarget.maxBpm} bpm
                           </p>
                         ) : null}
                       </div>
@@ -928,17 +902,17 @@ export function SessionDetailView({
                                   {tel.maxHr ? (
                                     <div className="rounded-lg bg-surface p-2.5">
                                       <dt className="text-[11px] text-muted">
-                                        Detak Maks
+                                        Max Heart Rate
                                       </dt>
                                       <dd className="mt-0.5 font-bold text-zone-tempo-strong dark:text-zone-tempo">
-                                        {tel.maxHr} denyut/menit
+                                        {tel.maxHr} bpm
                                       </dd>
                                     </div>
                                   ) : null}
                                   {tel.avgStrideM ? (
                                     <div className="rounded-lg bg-surface p-2.5">
                                       <dt className="text-[11px] text-muted">
-                                        Langkah
+                                        Stride
                                       </dt>
                                       <dd className="mt-0.5 font-bold text-zone-easy-strong dark:text-zone-easy">
                                         {tel.avgStrideM
@@ -951,7 +925,7 @@ export function SessionDetailView({
                                   {tel.calories ? (
                                     <div className="rounded-lg bg-surface p-2.5">
                                       <dt className="text-[11px] text-muted">
-                                        Kalori
+                                        Calories
                                       </dt>
                                       <dd className="mt-0.5 font-bold text-secondary">
                                         {tel.calories} kkal
@@ -964,7 +938,7 @@ export function SessionDetailView({
                               {totalZoneSec > 0 ? (
                                 <div className="space-y-2 border-t border-border pt-3">
                                   <p className="text-[11px] font-semibold text-muted">
-                                    Waktu per Zona Detak Jantung
+                                    Heart Rate Zones
                                   </p>
                                   <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-surface-3">
                                     {zoneTimes.slice(0, 5).map((sec, idx) => {
@@ -1211,115 +1185,58 @@ export function SessionDetailView({
             </section>
           ) : null}
 
-          {/* Recorded logs */}
-          {optimisticLogs.length > 0 ? (
-            <section className="space-y-2.5 border-t border-border pt-6">
-              <h3 className="text-base font-bold tracking-tight text-foreground">
-                Catatan Tersimpan
-              </h3>
-              <ul className="space-y-2">
-                {optimisticLogs.map((log) => (
-                  <li
-                    key={log.id}
-                    className="rounded-xl border border-border bg-surface-2 p-3 text-xs"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 font-mono font-semibold text-foreground tabular-nums">
-                      <span>
-                        {log.actualDistanceM !== null
-                          ? formatMetersAsKmId(log.actualDistanceM)
-                          : "0 km"}{" "}
-                        ·{" "}
-                        {log.actualDurationS !== null
-                          ? formatDurationMinutesId(log.actualDurationS)
-                          : "0 menit"}
-                      </span>
-                      <span>
-                        {log.rpe ? `Skala Usaha ${log.rpe}/10` : ""}
-                        {log.feeling
-                          ? ` · ${
-                              FEELING_OPTIONS.find(
-                                (f) => f.value === log.feeling,
-                              )?.label ?? log.feeling
-                            }`
-                          : ""}
-                      </span>
-                    </div>
-                    {log.notes ? (
-                      <p className="mt-1.5 text-muted">{log.notes}</p>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
-          {/* Export structured workout (.FIT / .ZWO) + Push to Garmin/COROS via Intervals.icu */}
-          {isRunSession ? (
-            <section className="space-y-3 border-t border-border pt-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Download
-                    className="h-4 w-4 text-accent"
-                    aria-hidden="true"
-                  />
-                  <h3 className="text-base font-bold tracking-tight text-foreground">
-                    Ekspor Workout ke Jam
-                  </h3>
-                </div>
-                <span className="font-mono text-[11px] text-muted">
-                  Garmin · COROS · Intervals
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <a
-                  href={`/api/sessions/${session.id}/workout?format=fit`}
-                  download
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 py-2 font-sans text-xs font-semibold text-foreground transition-colors hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
-                >
-                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Unduh .FIT</span>
-                </a>
-                <a
-                  href={`/api/sessions/${session.id}/workout?format=zwo`}
-                  download
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 py-2 font-sans text-xs font-semibold text-foreground transition-colors hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
-                >
-                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Unduh .ZWO</span>
-                </a>
-              </div>
-
-              {intervalsConnected ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={pushingWatch}
-                  onClick={handlePushToIntervals}
-                  className="min-h-[44px] w-full gap-1.5"
-                >
-                  {pushingWatch ? (
-                    <Loader2
-                      className="h-3.5 w-3.5 animate-spin"
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                  <span>Kirim ke Jam (Intervals)</span>
-                </Button>
-              ) : (
-                <Link
-                  href="/profile"
-                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 py-2 font-sans text-xs font-semibold text-muted transition-colors hover:bg-surface-3 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
-                >
-                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Hubungkan Intervals.icu di Profil</span>
-                </Link>
-              )}
-            </section>
-          ) : null}
+          {/* Recorded manual reflections (hidden when auto-synced without manual notes/RPE/feeling) */}
+          {(() => {
+            const visibleLogs = matchedActivity
+              ? optimisticLogs.filter(
+                  (log) =>
+                    Boolean(log.notes?.trim()) ||
+                    log.rpe !== null ||
+                    log.feeling !== null,
+                )
+              : optimisticLogs;
+            if (visibleLogs.length === 0) return null;
+            return (
+              <section className="space-y-2.5 border-t border-border pt-6">
+                <h3 className="text-base font-bold tracking-tight text-foreground">
+                  Catatan Tersimpan
+                </h3>
+                <ul className="space-y-2">
+                  {visibleLogs.map((log) => (
+                    <li
+                      key={log.id}
+                      className="rounded-xl border border-l-2 border-border border-l-accent bg-surface-2 p-3 text-xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 font-mono font-semibold text-foreground tabular-nums">
+                        <span>
+                          {log.actualDistanceM !== null
+                            ? formatMetersAsKmId(log.actualDistanceM)
+                            : "0 km"}{" "}
+                          ·{" "}
+                          {log.actualDurationS !== null
+                            ? formatDurationMinutesId(log.actualDurationS)
+                            : "0 menit"}
+                        </span>
+                        <span>
+                          {log.rpe ? `RPE ${log.rpe}/10` : ""}
+                          {log.feeling
+                            ? ` · ${
+                                FEELING_OPTIONS.find(
+                                  (f) => f.value === log.feeling,
+                                )?.label ?? log.feeling
+                              }`
+                            : ""}
+                        </span>
+                      </div>
+                      {log.notes ? (
+                        <p className="mt-1.5 text-muted">{log.notes}</p>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })()}
 
           {/* Tropical Heat & Humidity Pace Calculator */}
           {isRunSession &&
@@ -1395,7 +1312,7 @@ export function SessionDetailView({
               <TelemetrySection
                 topBorder
                 className="space-y-3 pt-6"
-                title="Rincian Lap, Detak Jantung & Cadence"
+                title="Lap Breakdown, Heart Rate & Cadence"
                 action={
                   hasLaps && hasKm ? (
                     <SegmentedTabs
@@ -1422,7 +1339,7 @@ export function SessionDetailView({
                         <th className="px-3.5 py-2.5 font-semibold">Waktu</th>
                         <th className="px-3.5 py-2.5 font-semibold">Pace</th>
                         <th className="px-3.5 py-2.5 font-semibold">
-                          Detak Jantung
+                          Heart Rate
                         </th>
                         <th className="px-3.5 py-2.5 font-semibold">Cadence</th>
                       </tr>
@@ -1551,7 +1468,7 @@ export function SessionDetailView({
                       className="h-2 w-2 rounded-full bg-zone-tempo-strong dark:bg-zone-tempo"
                       aria-hidden="true"
                     />
-                    Detak jantung tertinggi
+                    Peak Heart Rate
                   </span>
                   {activeLapMode === "laps" ? (
                     <span className="inline-flex items-center gap-1.5">
