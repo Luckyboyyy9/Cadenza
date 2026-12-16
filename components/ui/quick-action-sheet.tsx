@@ -56,7 +56,7 @@ export function QuickActionSheet({
                     Catat Lari Manual Hari Ini
                   </p>
                   <p className="text-xs text-muted">
-                    Isi jarak, durasi, Skala Usaha, dan perasaan sesi hari ini.
+                    Isi jarak, durasi, RPE, dan perasaan sesi hari ini.
                   </p>
                 </div>
               </div>

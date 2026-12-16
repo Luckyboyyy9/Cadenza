@@ -158,7 +158,7 @@ export function TropicalPaceCalculator({
 
   const modeLabel =
     adjustment.recommendedMode === "rpe_priority"
-      ? "Fokus Skala Usaha"
+      ? "Fokus RPE"
       : adjustment.recommendedMode === "pace_relaxed"
         ? `Perlambat ${adjustment.slowdownPctLow}–${adjustment.slowdownPctHigh}%`
         : "Pace Normal";

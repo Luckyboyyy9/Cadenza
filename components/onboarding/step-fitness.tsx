@@ -314,14 +314,14 @@ export function StepFitness({
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <SelectableCard
             selected={guidanceMode === "heart_rate"}
-            title="Detak Jantung (Disarankan)"
-            description="Lari santai mengikuti Zona 2 di jam tanganmu. Kecepatan boleh melambat (misal 8:30–9:30/km) asal detak jantung tenang."
+            title="Heart Rate (Disarankan)"
+            description="Lari santai mengikuti Zona 2 di jam tanganmu. Pace boleh melambat (misal 8:30–9:30/km) asal Heart Rate tenang."
             icon={<HeartPulse className="h-4 w-4" />}
             onSelect={() => onChange({ trainingGuidanceMode: "heart_rate" })}
           />
           <SelectableCard
             selected={guidanceMode === "pace"}
-            title="Kecepatan (Menit/km)"
+            title="Pace (Menit/km)"
             description="Mengikuti target kecepatan per kilometer dari catatan lomba atau tes terakhir."
             icon={<Timer className="h-4 w-4" />}
             onSelect={() => onChange({ trainingGuidanceMode: "pace" })}
@@ -335,7 +335,7 @@ export function StepFitness({
                 htmlFor="easy-pace-comfort"
                 className="text-sm font-semibold text-foreground"
               >
-                Kecepatan lari santai nyaman saat ini
+                Pace lari santai nyaman saat ini
               </label>
               <span className="text-base font-bold text-accent tabular-nums">
                 {formatPaceSecPerKm(easyPaceSecPerKm)}
@@ -374,7 +374,7 @@ export function StepFitness({
               min={155}
               max={225}
               step={1}
-              unitLabel="denyut/menit"
+              unitLabel="bpm"
               valueText={`${hrMax} denyut per menit`}
               onChange={(val) => onChange({ hrMax: val })}
             />
@@ -384,8 +384,7 @@ export function StepFitness({
                 <span className="font-semibold text-foreground">
                   Target Lari Santai (Zona 2):{" "}
                   <span className="tabular-nums">
-                    {activeZones.easy.minBpm}–{activeZones.easy.maxBpm}{" "}
-                    denyut/menit
+                    {activeZones.easy.minBpm}–{activeZones.easy.maxBpm} bpm
                   </span>
                 </span>
                 <span className="rounded-md border border-border bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-muted">

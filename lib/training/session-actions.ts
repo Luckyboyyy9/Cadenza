@@ -188,14 +188,35 @@ export function validateSessionReschedule(options: {
   }
 
   const targetDow = getDayOfWeekIso(targetDate);
-  if (
+  const isEasyOrRecovery =
+    targetSession.type === "easy" || targetSession.type === "recovery";
+  const movingToRestDay =
     isRunningSessionType(targetSession.type) &&
-    !input.availability.daysAvailable.includes(targetDow)
-  ) {
+    !input.availability.daysAvailable.includes(targetDow);
+
+  if (movingToRestDay && !isEasyOrRecovery) {
     return {
       allowed: false,
       reason:
-        "Hari tujuan tersebut disetel sebagai hari libur wajib pada jadwalmu.",
+        "Hari tujuan disetel sebagai Rest Day. Hanya sesi Lari Santai (Easy Run) atau Pemulihan yang bisa dipindahkan ke hari libur.",
+      targetPlanWeekId: targetSession.planWeekId,
+      updatedWeekVolumes: [],
+    };
+  }
+
+  // Prevent colliding with an existing running session on targetDate
+  const existingRunOnTarget = sessions.find(
+    (s) =>
+      s.id !== sessionId &&
+      s.date === targetDate &&
+      isRunningSessionType(s.type) &&
+      s.status !== "skipped",
+  );
+  if (existingRunOnTarget) {
+    return {
+      allowed: false,
+      reason:
+        "Tanggal tujuan sudah memiliki sesi lari lain. Gunakan fitur Tukar Sesi.",
       targetPlanWeekId: targetSession.planWeekId,
       updatedWeekVolumes: [],
     };
@@ -211,18 +232,30 @@ export function validateSessionReschedule(options: {
     weeks.find((w) => w.weekIndex === currentWeekIdx) ??
     weeks[0];
 
+  const restSessionOnTarget = isEasyOrRecovery
+    ? sessions.find((s) => s.date === targetDate && s.type === "rest")
+    : undefined;
+
   // Ensure moving into destination doesn't violate rest days or consecutive hard workouts
-  const mutatedSessions: DbSessionRow[] = sessions.map((s) =>
-    s.id === sessionId
-      ? {
-          ...s,
-          date: targetDate,
-          planWeekId: destinationWeek.id,
-          status: "moved",
-          movedFrom: s.movedFrom ?? s.date,
-        }
-      : s,
-  );
+  const mutatedSessions: DbSessionRow[] = sessions.map((s) => {
+    if (s.id === sessionId) {
+      return {
+        ...s,
+        date: targetDate,
+        planWeekId: destinationWeek.id,
+        status: "moved",
+        movedFrom: s.movedFrom ?? s.date,
+      };
+    }
+    if (restSessionOnTarget && s.id === restSessionOnTarget.id) {
+      return {
+        ...s,
+        date: targetSession.date,
+        planWeekId: targetSession.planWeekId,
+      };
+    }
+    return s;
+  });
 
   const updatedWeekVolumes: Array<{ planWeekId: string; targetKm: number }> =
     [];
@@ -249,7 +282,30 @@ export function validateSessionReschedule(options: {
     ...planMeta,
   });
 
-  const validation = validatePlan(candidatePlan, input);
+  const sourceDow = getDayOfWeekIso(targetSession.date);
+  const sourceMaxMin = input.availability.maxMinutesByDay[sourceDow];
+  const effectiveInput: PlanInput =
+    movingToRestDay && isEasyOrRecovery
+      ? {
+          ...input,
+          availability: {
+            ...input.availability,
+            daysAvailable: Array.from(
+              new Set([...input.availability.daysAvailable, targetDow]),
+            ),
+            maxMinutesByDay:
+              input.availability.maxMinutesByDay[targetDow] !== undefined ||
+              sourceMaxMin === undefined
+                ? input.availability.maxMinutesByDay
+                : {
+                    ...input.availability.maxMinutesByDay,
+                    [targetDow]: sourceMaxMin,
+                  },
+          },
+        }
+      : input;
+
+  const validation = validatePlan(candidatePlan, effectiveInput);
   if (!validation.valid) {
     return {
       allowed: false,

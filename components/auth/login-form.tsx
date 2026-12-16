@@ -377,9 +377,7 @@ export function LoginForm({
                 </p>
               </div>
               <div>
-                <p className="text-[11px] font-medium text-muted">
-                  Skala Usaha
-                </p>
+                <p className="text-[11px] font-medium text-muted">RPE</p>
                 <p className="mt-0.5 font-mono text-sm font-bold tabular-nums">
                   7 / 10
                 </p>

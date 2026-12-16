@@ -171,12 +171,12 @@ export function StepSummary({ summary }: StepSummaryProps) {
                   className="h-4 w-4 text-zone-easy-strong dark:text-zone-easy"
                   aria-hidden="true"
                 />
-                <span>Panduan Detak Jantung</span>
+                <span>Panduan Heart Rate</span>
               </>
             ) : (
               <>
                 <Timer className="h-4 w-4 text-accent" aria-hidden="true" />
-                <span>Panduan Kecepatan</span>
+                <span>Panduan Pace</span>
               </>
             )}
           </div>
@@ -335,7 +335,7 @@ export function StepSummary({ summary }: StepSummaryProps) {
                 ? formatEffortRange(zone.targetRpe)
                 : `${formatPaceSecPerKm(zone.fastSecPerKm)} – ${formatPaceSecPerKm(zone.slowSecPerKm)}`;
             const hrLabel = zone.targetHr
-              ? `${zone.targetHr.minBpm}–${zone.targetHr.maxBpm} denyut/menit`
+              ? `${zone.targetHr.minBpm}–${zone.targetHr.maxBpm} bpm`
               : null;
 
             return (
@@ -407,8 +407,7 @@ export function StepSummary({ summary }: StepSummaryProps) {
               </strong>{" "}
               jaga detak jantung di{" "}
               <span className="font-semibold tabular-nums">
-                {easyZone.targetHr.minBpm}–{easyZone.targetHr.maxBpm}{" "}
-                denyut/menit
+                {easyZone.targetHr.minBpm}–{easyZone.targetHr.maxBpm} bpm
               </span>
               . Jika cuaca panas membuat kecepatanmu turun ke 9:00/km atau perlu
               jalan kaki sebentar, tetap ikuti detak jantung agar daya tahan

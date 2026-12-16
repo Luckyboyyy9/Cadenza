@@ -932,7 +932,7 @@ export function RaceRecapView({
                         className="h-3 w-3 text-accent"
                         aria-hidden="true"
                       />
-                      <span>Kecepatan Rata-rata</span>
+                      <span>Average Pace</span>
                     </span>
                     <p className="mt-1 font-display text-lg font-extrabold text-foreground tabular-nums">
                       {report.paceLabel}
@@ -944,14 +944,14 @@ export function RaceRecapView({
                         className="h-3 w-3 text-muted"
                         aria-hidden="true"
                       />
-                      <span>Detak Jantung</span>
+                      <span>Average Heart Rate</span>
                     </span>
                     <p className="mt-1 font-display text-base font-extrabold whitespace-nowrap text-foreground tabular-nums sm:text-lg">
                       {report.avgHr ? (
                         <>
                           {report.avgHr}{" "}
                           <span className="text-xs font-semibold text-muted">
-                            denyut/menit
+                            bpm
                           </span>
                         </>
                       ) : (
@@ -1438,7 +1438,7 @@ export function RaceRecapView({
                   <p className="font-mono text-[11px] text-muted tabular-nums">
                     {formatDateMediumId(cand.dateIso)} ·{" "}
                     {cand.distanceKm.toFixed(1).replace(".", ",")} km
-                    {cand.avgHr ? ` · ${cand.avgHr} denyut/menit` : ""}
+                    {cand.avgHr ? ` · ${cand.avgHr} bpm` : ""}
                   </p>
                 </div>
                 <Button

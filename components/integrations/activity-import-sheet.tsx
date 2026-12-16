@@ -174,7 +174,7 @@ export function ActivityImportSheet({
                   </span>
                 </div>
                 <div className="mt-1 flex flex-wrap gap-3 font-mono text-[11px] text-muted tabular-nums">
-                  {item.avgHr ? <span>Detak Jantung {item.avgHr}</span> : null}
+                  {item.avgHr ? <span>Heart Rate {item.avgHr} bpm</span> : null}
                   {item.trimp !== null ? (
                     <span>Beban Lari {item.trimp}</span>
                   ) : null}

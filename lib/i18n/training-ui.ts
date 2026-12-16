@@ -133,7 +133,7 @@ export const TRAINING_UI_COPY = {
     intensityTitle: "Profil Intensitas",
     stepsTitle: "Struktur Sesi",
     paceTargetLabel: "Target Pace",
-    rpeTargetLabel: "Skala Usaha",
+    rpeTargetLabel: "RPE",
     watchSyncNote:
       "Beres lari dengan Garmin, COROS, atau Apple Watch? Impor file .fit/.gpx/.tcx atau sambungkan Strava di Profil agar data otomatis cocok ke sesi ini.",
     markComplete: "Tandai selesai",
@@ -265,7 +265,7 @@ export function formatPaceWindowId(
   fastSecPerKm: number | null | undefined,
   slowSecPerKm: number | null | undefined,
 ): string {
-  if (!fastSecPerKm && !slowSecPerKm) return "Sesuai Skala Usaha";
+  if (!fastSecPerKm && !slowSecPerKm) return "Sesuai RPE";
   const formatOne = (sec: number) => {
     const safe = Math.max(120, Math.round(sec));
     const m = Math.floor(safe / 60);

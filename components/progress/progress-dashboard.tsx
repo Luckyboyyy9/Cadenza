@@ -612,7 +612,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-lg font-bold tracking-tight text-foreground">
-                  Kecepatan &amp; detak jantung lari santai
+                  Pace &amp; Heart Rate Lari Santai
                 </h2>
                 <StickerChip variant={easyVerdictChipVariant} size="sm">
                   {progress.easyTrendVerdictLabel}
@@ -647,7 +647,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                 aria-label="Grafik tren kecepatan lari santai dan rata-rata detak jantung"
                 className="h-44 w-full overflow-visible"
               >
-                <title>Tren Kecepatan Lari Santai dan Detak Jantung</title>
+                <title>Tren Pace Lari Santai dan Heart Rate</title>
                 {[20, 62, 104].map((yPos, rIdx) => (
                   <line
                     key={yPos}
@@ -796,7 +796,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                   · {activeTrendPoint.distanceKm.toFixed(1).replace(".", ",")}{" "}
                   km · {formatPaceSecPerKmId(activeTrendPoint.paceSecPerKm)}
                   {activeTrendPoint.avgHr
-                    ? ` · ${activeTrendPoint.avgHr} denyut/menit`
+                    ? ` · ${activeTrendPoint.avgHr} bpm`
                     : ""}
                 </p>
               ) : null}
@@ -804,11 +804,11 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
               <div className="flex flex-wrap items-center gap-4 text-xs text-muted">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="inline-block h-1 w-4 rounded-full bg-accent" />
-                  Kecepatan lari santai (kiri, atas = lebih cepat)
+                  Pace lari santai (kiri, atas = lebih cepat)
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="inline-block h-1 w-4 rounded-full bg-secondary" />
-                  Detak jantung (kanan, denyut/menit)
+                  Heart Rate (kanan, bpm)
                 </span>
               </div>
             </div>
@@ -833,9 +833,9 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                   <tr>
                     <th className="px-3 py-2 font-semibold">Tanggal</th>
                     <th className="px-3 py-2 font-semibold">Jarak</th>
-                    <th className="px-3 py-2 font-semibold">Kecepatan</th>
+                    <th className="px-3 py-2 font-semibold">Pace</th>
                     <th className="px-3 py-2 font-semibold">Setara Datar</th>
-                    <th className="px-3 py-2 font-semibold">Detak Jantung</th>
+                    <th className="px-3 py-2 font-semibold">Heart Rate</th>
                     <th className="px-3 py-2 font-semibold">Skor Tenaga</th>
                   </tr>
                 </thead>
@@ -855,7 +855,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                           : "—"}
                       </td>
                       <td className="px-3 py-2 tabular-nums">
-                        {p.avgHr ? `${p.avgHr} denyut/menit` : "—"}
+                        {p.avgHr ? `${p.avgHr} bpm` : "—"}
                       </td>
                       <td className="px-3 py-2 tabular-nums">
                         {p.efficiencyFactor ?? "—"}
@@ -1485,7 +1485,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                   </div>
                   <div className="flex items-center gap-3 text-muted tabular-nums">
                     <span>
-                      {zone.minBpm}–{zone.maxBpm} denyut/menit
+                      {zone.minBpm}–{zone.maxBpm} bpm
                     </span>
                     <span className="font-semibold text-foreground">
                       {zone.pct}%
@@ -1518,7 +1518,7 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
                     <tr key={z.zoneNumber}>
                       <td className="px-3 py-2 font-semibold">{z.label}</td>
                       <td className="px-3 py-2 tabular-nums">
-                        {z.minBpm}–{z.maxBpm} denyut/menit
+                        {z.minBpm}–{z.maxBpm} bpm
                       </td>
                       <td className="px-3 py-2 tabular-nums">
                         {z.runsCount} kali

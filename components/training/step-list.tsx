@@ -72,16 +72,14 @@ export function StepList({ steps }: StepListProps) {
               <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-muted tabular-nums">
                 {step.targetPaceLowS ? (
                   <span className="text-foreground">
-                    Kecepatan{" "}
+                    Pace{" "}
                     {formatPaceWindowId(
                       step.targetPaceLowS,
                       step.targetPaceHighS,
                     )}
                   </span>
                 ) : null}
-                {step.targetRpe ? (
-                  <span>Skala Usaha {step.targetRpe}/10</span>
-                ) : null}
+                {step.targetRpe ? <span>RPE {step.targetRpe}/10</span> : null}
                 {step.recoverySec && step.recoverySec > 0 ? (
                   <span>Pemulihan {step.recoverySec} detik</span>
                 ) : null}

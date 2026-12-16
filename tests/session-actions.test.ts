@@ -80,10 +80,14 @@ describe("session-actions validation", () => {
     ).toBe(false);
   });
 
-  it("blocks rescheduling a running session onto a mandatory rest day", () => {
+  it("allows moving an easy run onto a rest day while blocking hard runs onto a rest day", () => {
     const firstEasy = sessions.find((s) => s.type === "easy")!;
-    // Find Thursday (day 4) in week 1 -> rest day in daysAvailable
-    const res = validateSessionReschedule({
+    const firstHard = sessions.find(
+      (s) =>
+        s.type === "tempo" || s.type === "interval" || s.type === "long_run",
+    )!;
+    // Thursday (2026-12-10, day 4) is a rest day in week 1
+    const easyRes = validateSessionReschedule({
       weeks,
       sessions,
       sessionId: firstEasy.id,
@@ -91,7 +95,17 @@ describe("session-actions validation", () => {
       planMeta,
       input,
     });
-    expect(res.allowed).toBe(false);
+    expect(easyRes.allowed).toBe(true);
+
+    const hardRes = validateSessionReschedule({
+      weeks,
+      sessions,
+      sessionId: firstHard.id,
+      targetDate: "2026-12-10",
+      planMeta,
+      input,
+    });
+    expect(hardRes.allowed).toBe(false);
   });
 
   it("allows moving an easy session to another valid available day in week 1", () => {

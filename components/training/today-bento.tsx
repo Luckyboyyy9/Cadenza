@@ -335,7 +335,7 @@ export function TodayBento({
                         {todayHrTarget.minBpm}–{todayHrTarget.maxBpm}
                       </dd>
                       <dt className="text-xs text-muted">
-                        Zona {todayHrTarget.zoneNumber} · denyut/menit
+                        Zona {todayHrTarget.zoneNumber} · bpm
                         {hrZonesSource === "smartwatch_intervals"
                           ? " (Jam Tangan)"
                           : ""}
@@ -351,7 +351,7 @@ export function TodayBento({
                           session.targetPaceHighS,
                         )}
                       </dd>
-                      <dt className="text-xs text-muted">Acuan kecepatan</dt>
+                      <dt className="text-xs text-muted">Target Pace</dt>
                     </div>
                   ) : null}
 
@@ -360,9 +360,7 @@ export function TodayBento({
                       <dd className="text-lg font-extrabold text-foreground">
                         {session.targetRpe}/10
                       </dd>
-                      <dt className="text-xs text-muted">
-                        Skala Usaha dari 10
-                      </dt>
+                      <dt className="text-xs text-muted">RPE dari 10</dt>
                     </div>
                   ) : null}
                 </dl>

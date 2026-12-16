@@ -223,6 +223,14 @@ export async function rescheduleSessionValidated(options: {
     throw new Error("Sesi tidak ditemukan.");
   }
 
+  const isEasyOrRecovery =
+    current.type === "easy" || current.type === "recovery";
+  const restOnTarget = isEasyOrRecovery
+    ? ctx.bundle.sessions.find(
+        (s) => s.date === targetDate && s.type === "rest",
+      )
+    : undefined;
+
   const { error: moveError } = await supabase
     .from("sessions")
     .update({
@@ -236,6 +244,17 @@ export async function rescheduleSessionValidated(options: {
 
   if (moveError) {
     throw new Error("Gagal memindahkan jadwal sesi.");
+  }
+
+  if (restOnTarget) {
+    await supabase
+      .from("sessions")
+      .update({
+        date: current.date,
+        plan_week_id: current.planWeekId,
+      })
+      .eq("id", restOnTarget.id)
+      .eq("user_id", userId);
   }
 
   for (const vol of check.updatedWeekVolumes) {
