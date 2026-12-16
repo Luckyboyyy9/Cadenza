@@ -99,7 +99,15 @@ export function SessionDetailView({
   const router = useRouter();
   const { isOnline } = usePwa();
   const copy = TRAINING_UI_COPY.detail;
-  const { session, week, plan, swapCandidates, logs, matchedActivity } = bundle;
+  const {
+    session,
+    week,
+    plan,
+    swapCandidates,
+    restDayDates,
+    logs,
+    matchedActivity,
+  } = bundle;
 
   const [optimisticStatus, setOptimisticStatus] = React.useState(
     session.status,
@@ -137,7 +145,7 @@ export function SessionDetailView({
   // Reschedule / swap state
   const [targetDate, setTargetDate] = React.useState(session.date);
   const [swapTargetId, setSwapTargetId] = React.useState(
-    swapCandidates[0]?.id ?? "",
+    swapCandidates[0]?.id ?? (restDayDates[0] ? `rest:${restDayDates[0]}` : ""),
   );
 
   const dow = getDayOfWeekIso(session.date);
@@ -292,7 +300,9 @@ export function SessionDetailView({
     setErrorBanner("");
     setIsBusy(true);
     try {
-      const res = await swapSessionsAction(session.id, swapTargetId);
+      const res = swapTargetId.startsWith("rest:")
+        ? await rescheduleSessionAction(session.id, swapTargetId.slice(5))
+        : await swapSessionsAction(session.id, swapTargetId);
       if (!res.ok) {
         setErrorBanner(res.error);
         setSwapOpen(false);
@@ -1129,7 +1139,10 @@ export function SessionDetailView({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  disabled={isBusy || swapCandidates.length === 0}
+                  disabled={
+                    isBusy ||
+                    (swapCandidates.length === 0 && restDayDates.length === 0)
+                  }
                   onClick={() => setSwapOpen(true)}
                   className="min-h-[44px] min-w-[100px] flex-1 gap-1.5 border border-border bg-surface-2 px-2.5 whitespace-nowrap hover:bg-surface-3"
                 >
@@ -1680,10 +1693,41 @@ export function SessionDetailView({
             </p>
           </div>
 
-          {swapCandidates.length === 0 ? (
+          {swapCandidates.length === 0 && restDayDates.length === 0 ? (
             <p className="text-sm text-muted">{copy.swapEmpty}</p>
           ) : (
             <div className="space-y-2">
+              {restDayDates.map((restDate) => {
+                const restId = `rest:${restDate}`;
+                const selected = swapTargetId === restId;
+                const restDow = getDayOfWeekIso(restDate);
+                return (
+                  <button
+                    key={restId}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setSwapTargetId(restId)}
+                    className={`flex min-h-[52px] w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
+                      selected
+                        ? "border-accent bg-surface-2 shadow-sm"
+                        : "border-border bg-surface hover:bg-surface-2"
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-foreground">
+                        Hari Istirahat &amp; Pemulihan
+                      </p>
+                      <p className="font-mono text-xs text-muted">
+                        {getFullDayLabelId(restDow)},{" "}
+                        {formatIsoDateShortId(restDate)}
+                      </p>
+                    </div>
+                    <StickerChip variant="rest" size="sm">
+                      Rest Day
+                    </StickerChip>
+                  </button>
+                );
+              })}
               {swapCandidates.map((cand) => {
                 const selected = cand.id === swapTargetId;
                 const candDow = getDayOfWeekIso(cand.date);
