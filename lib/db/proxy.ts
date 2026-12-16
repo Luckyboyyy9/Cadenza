@@ -3,6 +3,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "./database.types";
 import { getSupabasePublicEnv } from "./env";
 import { resolveSafeRedirect } from "@/lib/auth/security";
+import {
+  getSessionCookieOptions,
+  isSupabaseAuthCookieName,
+  withSessionCookieOptions,
+} from "@/lib/auth/session-config";
 
 const PROTECTED_PREFIXES = [
   "/today",
@@ -20,20 +25,27 @@ function isProtectedPath(pathname: string): boolean {
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
+  let cookiesWrittenBySupabase = false;
   const { url, anonKey } = getSupabasePublicEnv();
 
   const supabase = createServerClient<Database>(url, anonKey, {
+    cookieOptions: getSessionCookieOptions(),
     cookies: {
       getAll() {
         return request.cookies.getAll();
       },
       setAll(cookiesToSet, headers) {
+        cookiesWrittenBySupabase = true;
         cookiesToSet.forEach(({ name, value }) =>
           request.cookies.set(name, value),
         );
         supabaseResponse = NextResponse.next({ request });
         cookiesToSet.forEach(({ name, value, options }) =>
-          supabaseResponse.cookies.set(name, value, options),
+          supabaseResponse.cookies.set(
+            name,
+            value,
+            withSessionCookieOptions(options),
+          ),
         );
         if (headers) {
           Object.entries(headers).forEach(([key, value]) => {
@@ -75,6 +87,17 @@ export async function updateSession(request: NextRequest) {
 
   if (isProtectedPath(pathname) || pathname.startsWith("/auth")) {
     supabaseResponse.headers.set("Cache-Control", "private, no-store");
+  }
+
+  // Sliding 7-day persistence: refresh auth cookie Max-Age via HTTP Set-Cookie
+  // on active navigation so Safari/iOS PWA does not evict JS-set cookies.
+  if (user && !cookiesWrittenBySupabase) {
+    const cookieOptions = getSessionCookieOptions();
+    for (const cookie of request.cookies.getAll()) {
+      if (isSupabaseAuthCookieName(cookie.name)) {
+        supabaseResponse.cookies.set(cookie.name, cookie.value, cookieOptions);
+      }
+    }
   }
 
   return supabaseResponse;

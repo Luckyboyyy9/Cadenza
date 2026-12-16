@@ -1,6 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { cache } from "react";
+import {
+  getSessionCookieOptions,
+  withSessionCookieOptions,
+} from "@/lib/auth/session-config";
 import type { Database } from "./database.types";
 import { getSupabasePublicEnv } from "./env";
 
@@ -9,6 +13,7 @@ export const createClient = cache(async () => {
   const { url, anonKey } = getSupabasePublicEnv();
 
   return createServerClient<Database>(url, anonKey, {
+    cookieOptions: getSessionCookieOptions(),
     cookies: {
       getAll() {
         return cookieStore.getAll();
@@ -16,7 +21,7 @@ export const createClient = cache(async () => {
       setAll(cookiesToSet) {
         try {
           cookiesToSet.forEach(({ name, value, options }) =>
-            cookieStore.set(name, value, options),
+            cookieStore.set(name, value, withSessionCookieOptions(options)),
           );
         } catch {
           // Called from a Server Component where mutating cookies is not allowed;

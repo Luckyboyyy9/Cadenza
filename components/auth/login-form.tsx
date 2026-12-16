@@ -120,18 +120,23 @@ export function LoginForm({
 
       setIsSubmitting(true);
       try {
-        const { error } = await supabase.auth.signInWithPassword({
-          email: parsed.data.email,
-          password: parsed.data.password,
+        const res = await fetch("/api/auth/signin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(parsed.data),
         });
+        const payload = (await res.json().catch(() => null)) as {
+          error?: string;
+        } | null;
 
-        if (error) {
-          setErrorMessage(friendlyAuthErrorMessage(error));
+        if (!res.ok) {
+          setErrorMessage(
+            payload?.error ?? "Email atau kata sandi tidak sesuai.",
+          );
           return;
         }
 
-        router.replace(safeNext);
-        router.refresh();
+        window.location.assign(safeNext);
       } catch (err: unknown) {
         setErrorMessage(friendlyAuthErrorMessage(err));
       } finally {
