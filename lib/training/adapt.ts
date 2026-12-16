@@ -238,13 +238,21 @@ export function adaptPlan(options: AdaptPlanOptions): AdaptationResult {
   )!;
   const nextWeek = updatedPlan.weeks.find((w) => w.weekIndex === focusWeekIdx)!;
 
-  // 1. Compute internal & external load metrics
-  const plannedRunM = currentWeek.sessions
-    .filter((s) => isRunningSession(s) && s.type !== "race")
+  // 1. Compute internal & external load metrics (only evaluate sessions due so far, not future days of the week)
+  const loggedSessionIds = new Set(logs.map((l) => l.sessionId));
+  const dueRunM = currentWeek.sessions
+    .filter(
+      (s) =>
+        isRunningSession(s) &&
+        s.type !== "race" &&
+        (s.date < evaluationDateIso ||
+          s.status === "completed" ||
+          loggedSessionIds.has(s.id)),
+    )
     .reduce((sum, s) => sum + s.plannedDistanceM, 0);
   const actualRunM = logs.reduce((sum, l) => sum + l.actualDistanceM, 0);
   const adherencePct =
-    plannedRunM > 0 ? Math.round((actualRunM / plannedRunM) * 1000) / 10 : 100;
+    dueRunM > 0 ? Math.round((actualRunM / dueRunM) * 1000) / 10 : 100;
 
   const totalSrpe =
     Math.round(

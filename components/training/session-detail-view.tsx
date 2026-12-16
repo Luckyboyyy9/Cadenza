@@ -561,11 +561,25 @@ export function SessionDetailView({
               </div>
             ) : null}
 
+            {session.structure.length > 0 ? (
+              <div className="space-y-3 border-t border-border pt-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold tracking-tight text-foreground">
+                    {copy.stepsTitle}
+                  </h3>
+                  <span className="font-mono text-[11px] text-muted tabular-nums">
+                    {session.structure.length} segmen
+                  </span>
+                </div>
+                <StepList steps={session.structure} />
+              </div>
+            ) : null}
+
             {session.purpose ? (
               <CalloutNote
                 tone="accent"
                 title={copy.whyTitle}
-                className="pl-3.5"
+                className="border-t border-border pt-3 pl-3.5"
               >
                 <p className="mt-1 text-sm leading-relaxed text-foreground">
                   {session.purpose}
@@ -573,21 +587,6 @@ export function SessionDetailView({
               </CalloutNote>
             ) : null}
           </HeroSpotlight>
-
-          {/* Structured workout steps */}
-          {session.structure.length > 0 ? (
-            <section className="space-y-4 border-t border-border pt-6">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-base font-bold tracking-tight text-foreground">
-                  {copy.stepsTitle}
-                </h3>
-                <span className="font-mono text-[11px] text-muted tabular-nums">
-                  {session.structure.length} segmen
-                </span>
-              </div>
-              <StepList steps={session.structure} />
-            </section>
-          ) : null}
 
           {/* FR-51 & FR-52: Race Day Planner & Trail/Ultra Nutrition + Gear + Altitude Guide */}
           {session.type === "race" ||
@@ -666,19 +665,35 @@ export function SessionDetailView({
                       ? "border-l-warning-strong dark:border-l-warning"
                       : "border-l-danger";
 
+                const actualKmNum =
+                  Math.round((matchedActivity.distanceM / 1000) * 10) / 10;
+                const plannedKmNum = (session.plannedDistanceM ?? 0) / 1000;
+                const actualPaceSec =
+                  matchedActivity.distanceM >= 300 &&
+                  matchedActivity.movingTimeS > 0
+                    ? Math.round(
+                        matchedActivity.movingTimeS /
+                          (matchedActivity.distanceM / 1000),
+                      )
+                    : null;
+
                 return (
-                  <BentoCard variant="inset" className="space-y-3">
+                  <BentoCard variant="inset" className="space-y-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-sm font-bold text-foreground">
-                        <Watch
-                          className="h-4 w-4 text-accent"
-                          aria-hidden="true"
-                        />
-                        Sinkronisasi{" "}
-                        {INTEGRATIONS_UI_COPY.providerLabels[
-                          matchedActivity.provider
-                        ] ?? matchedActivity.provider}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-sm font-bold text-foreground">
+                          <Watch
+                            className="h-4 w-4 text-accent"
+                            aria-hidden="true"
+                          />
+                          Analisis Lari Harian
+                        </span>
+                        <span className="rounded-md bg-surface px-2 py-0.5 text-[10px] font-medium text-muted">
+                          {INTEGRATIONS_UI_COPY.providerLabels[
+                            matchedActivity.provider
+                          ] ?? matchedActivity.provider}
+                        </span>
+                      </div>
                       <StickerChip
                         variant={verdictVariant}
                         className="px-2 py-0.5 text-[10px]"
@@ -687,53 +702,135 @@ export function SessionDetailView({
                       </StickerChip>
                     </div>
 
-                    <p className="rounded-r-lg border-l-2 border-accent bg-accent/10 px-3 py-1.5 font-mono text-xs font-medium text-foreground tabular-nums">
-                      {autoReview.plannedVsActualText}
-                    </p>
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                      <div className="rounded-xl border border-l-4 border-border border-l-accent bg-accent/10 px-3 py-2.5">
+                        <p className="text-[11px] font-semibold text-accent">
+                          Jarak Aktual
+                        </p>
+                        <p className="mt-0.5 font-mono text-base font-extrabold text-foreground tabular-nums">
+                          {actualKmNum.toFixed(1).replace(".", ",")} km
+                        </p>
+                        {plannedKmNum > 0 ? (
+                          <p className="text-[11px] text-muted tabular-nums">
+                            Rencana {plannedKmNum.toFixed(1).replace(".", ",")}{" "}
+                            km
+                          </p>
+                        ) : null}
+                      </div>
+
+                      <div className="rounded-xl border border-l-4 border-border border-l-zone-easy-strong bg-zone-easy/10 px-3 py-2.5 dark:border-l-zone-easy">
+                        <p className="text-[11px] font-semibold text-zone-easy-strong dark:text-zone-easy">
+                          Rata-rata Pace
+                        </p>
+                        <p className="mt-0.5 font-mono text-base font-extrabold text-foreground tabular-nums">
+                          {actualPaceSec
+                            ? formatPaceSecPerKmId(actualPaceSec)
+                            : "—"}
+                        </p>
+                        <p className="text-[11px] text-muted">
+                          Keseluruhan sesi
+                        </p>
+                      </div>
+
+                      <div className="rounded-xl border border-l-4 border-border border-l-zone-tempo-strong bg-zone-tempo/10 px-3 py-2.5 dark:border-l-zone-tempo">
+                        <p className="text-[11px] font-semibold text-zone-tempo-strong dark:text-zone-tempo">
+                          Detak Jantung
+                        </p>
+                        <p className="mt-0.5 font-mono text-base font-extrabold text-foreground tabular-nums">
+                          {matchedActivity.avgHr
+                            ? `${matchedActivity.avgHr} denyut/menit`
+                            : "—"}
+                        </p>
+                        {hrTarget ? (
+                          <p className="text-[11px] text-muted tabular-nums">
+                            Sasaran {hrTarget.minBpm}–{hrTarget.maxBpm}{" "}
+                            denyut/menit
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
 
                     <div
-                      className={`space-y-2.5 rounded-xl border border-l-4 border-border ${reviewBorderClass} bg-surface p-3.5 text-xs`}
+                      className={`space-y-3 rounded-xl border border-l-4 border-border ${reviewBorderClass} bg-surface p-4 text-xs`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="font-bold text-foreground">
+                        <p className="text-sm font-bold text-foreground">
                           {autoReview.mainQuestion}
                         </p>
-                        <span className="rounded-md bg-accent/12 px-2 py-0.5 text-[10px] font-bold text-accent">
+                        <span className="rounded-full bg-accent/12 px-2.5 py-0.5 text-[11px] font-bold text-accent">
                           {autoReview.qualityVerdict}
                         </span>
                       </div>
+
                       <p className="leading-relaxed font-medium text-foreground">
                         {autoReview.qualitySummary}
                       </p>
+
                       {autoReview.highlights.length > 0 ? (
-                        <ul className="space-y-1 border-t border-border pt-2 text-[11px] leading-relaxed text-muted">
-                          {autoReview.highlights.map((item, idx) => (
-                            <li key={idx} className="flex items-start gap-1.5">
-                              <span
-                                className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
-                                aria-hidden="true"
-                              />
-                              <span>{item}</span>
-                            </li>
-                          ))}
+                        <ul className="grid grid-cols-1 gap-2 border-t border-border pt-3">
+                          {autoReview.highlights.map((item, idx) => {
+                            const toneStyles = [
+                              {
+                                border: "border-l-accent bg-accent/5",
+                                dot: "bg-accent",
+                                label: "Pace Kerja",
+                                labelCls: "text-accent",
+                              },
+                              {
+                                border: "border-l-secondary bg-secondary/5",
+                                dot: "bg-secondary",
+                                label: "Konsistensi",
+                                labelCls: "text-secondary",
+                              },
+                              {
+                                border:
+                                  "border-l-zone-tempo-strong bg-zone-tempo/5 dark:border-l-zone-tempo",
+                                dot: "bg-zone-tempo-strong dark:bg-zone-tempo",
+                                label: "Zona Intensitas",
+                                labelCls:
+                                  "text-zone-tempo-strong dark:text-zone-tempo",
+                              },
+                              {
+                                border:
+                                  "border-l-zone-easy-strong bg-zone-easy/5 dark:border-l-zone-easy",
+                                dot: "bg-zone-easy-strong dark:bg-zone-easy",
+                                label: "Irama Langkah",
+                                labelCls:
+                                  "text-zone-easy-strong dark:text-zone-easy",
+                              },
+                            ];
+                            const tone = toneStyles[idx % toneStyles.length];
+                            return (
+                              <li
+                                key={idx}
+                                className={`flex items-start gap-2.5 rounded-lg border border-l-2 border-border ${tone.border} px-3 py-2 text-[11px] leading-relaxed`}
+                              >
+                                <span
+                                  className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${tone.dot}`}
+                                  aria-hidden="true"
+                                />
+                                <span className="text-foreground">{item}</span>
+                              </li>
+                            );
+                          })}
                         </ul>
                       ) : null}
-                      {autoReview.driftNote ? (
+
+                      {autoReview.driftNote &&
+                      autoReview.highlights.length === 0 ? (
                         <p className="leading-relaxed text-muted">
                           {autoReview.driftNote}
                         </p>
                       ) : null}
-                      {autoReview.weatherNote ? (
-                        <p className="leading-relaxed font-semibold text-zone-steady-strong dark:text-zone-steady">
-                          {autoReview.weatherNote}
-                        </p>
-                      ) : null}
-                      {bundle.similarComparison ? (
-                        <p className="leading-relaxed text-secondary">
+
+                      {bundle.similarComparison &&
+                      bundle.similarComparison.direction !== "none" ? (
+                        <p className="rounded-lg border-l-2 border-secondary bg-secondary/10 px-2.5 py-1.5 leading-relaxed font-medium text-secondary">
                           {bundle.similarComparison.summaryText}
                         </p>
                       ) : null}
-                      <p className="rounded-lg border-l-2 border-accent bg-accent/10 px-2.5 py-2 leading-relaxed font-medium text-foreground">
+
+                      <p className="rounded-lg border-l-2 border-accent bg-accent/10 px-3 py-2 leading-relaxed font-medium text-foreground">
                         <span className="font-bold text-accent">
                           Langkah berikutnya:{" "}
                         </span>
