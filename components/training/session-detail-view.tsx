@@ -657,12 +657,20 @@ export function SessionDetailView({
                       ? "steady"
                       : "hard";
 
+                const reviewBorderClass =
+                  autoReview.verdict === "on_target"
+                    ? "border-l-success-strong dark:border-l-success"
+                    : autoReview.verdict === "easy_drift" ||
+                        autoReview.verdict === "incomplete"
+                      ? "border-l-warning-strong dark:border-l-warning"
+                      : "border-l-danger";
+
                 return (
                   <BentoCard variant="inset" className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 text-sm font-bold text-foreground">
                         <Watch
-                          className="h-4 w-4 text-muted"
+                          className="h-4 w-4 text-accent"
                           aria-hidden="true"
                         />
                         Sinkronisasi{" "}
@@ -678,12 +686,14 @@ export function SessionDetailView({
                       </StickerChip>
                     </div>
 
-                    <p className="font-mono text-xs text-muted tabular-nums">
+                    <p className="rounded-r-lg border-l-2 border-accent bg-accent/10 px-3 py-1.5 font-mono text-xs font-medium text-foreground tabular-nums">
                       {autoReview.plannedVsActualText}
                     </p>
 
-                    <div className="space-y-1 rounded-xl border border-border bg-surface p-3 text-xs">
-                      <p className="font-semibold text-foreground">
+                    <div
+                      className={`space-y-2 rounded-xl border border-l-4 border-border ${reviewBorderClass} bg-surface p-3.5 text-xs`}
+                    >
+                      <p className="font-bold text-foreground">
                         {autoReview.mainQuestion}
                       </p>
                       {autoReview.driftNote ? (
@@ -692,16 +702,19 @@ export function SessionDetailView({
                         </p>
                       ) : null}
                       {autoReview.weatherNote ? (
-                        <p className="leading-relaxed font-medium text-zone-steady-strong dark:text-zone-steady">
+                        <p className="leading-relaxed font-semibold text-zone-steady-strong dark:text-zone-steady">
                           {autoReview.weatherNote}
                         </p>
                       ) : null}
                       {bundle.similarComparison ? (
-                        <p className="leading-relaxed text-muted">
+                        <p className="leading-relaxed text-secondary">
                           {bundle.similarComparison.summaryText}
                         </p>
                       ) : null}
-                      <p className="leading-relaxed text-foreground">
+                      <p className="rounded-lg border-l-2 border-accent bg-accent/10 px-2.5 py-2 leading-relaxed font-medium text-foreground">
+                        <span className="font-bold text-accent">
+                          Langkah berikutnya:{" "}
+                        </span>
                         {autoReview.recommendation}
                       </p>
                     </div>
@@ -720,6 +733,9 @@ export function SessionDetailView({
                             (sum, s) => sum + s,
                             0,
                           );
+                          const maxZoneSec = zoneTimes
+                            .slice(0, 5)
+                            .reduce((max, s) => (s > max ? s : max), 0);
                           const hasLaps = (tel.laps?.length ?? 0) > 0;
                           const hasKm = (tel.kmSplits?.length ?? 0) > 0;
                           const activeLapMode =
@@ -729,36 +745,83 @@ export function SessionDetailView({
                                 ? "km"
                                 : "laps";
 
+                          const workLaps = (tel.laps ?? []).filter(
+                            (l) =>
+                              l.paceSecPerKm > 0 &&
+                              l.type !== "recovery" &&
+                              l.distanceM >= 200,
+                          );
+                          const lapPool =
+                            workLaps.length > 0
+                              ? workLaps
+                              : (tel.laps ?? []).filter(
+                                  (l) => l.paceSecPerKm > 0,
+                                );
+                          const fastestLapNum =
+                            lapPool.length > 0
+                              ? lapPool.reduce((best, l) =>
+                                  l.paceSecPerKm < best.paceSecPerKm ? l : best,
+                                ).lapNumber
+                              : null;
+                          const hrLaps = (tel.laps ?? []).filter(
+                            (l) => (l.avgHr ?? 0) > 0,
+                          );
+                          const peakHrLapNum =
+                            hrLaps.length > 0
+                              ? hrLaps.reduce((best, l) =>
+                                  (l.avgHr ?? 0) > (best.avgHr ?? 0) ? l : best,
+                                ).lapNumber
+                              : null;
+
+                          const kmPool = (tel.kmSplits ?? []).filter(
+                            (s) => s.paceSecPerKm > 0 && s.distanceM >= 500,
+                          );
+                          const fastestKmLabel =
+                            kmPool.length > 0
+                              ? kmPool.reduce((best, s) =>
+                                  s.paceSecPerKm < best.paceSecPerKm ? s : best,
+                                ).kmLabel
+                              : null;
+                          const hrKmPool = (tel.kmSplits ?? []).filter(
+                            (s) => (s.avgHr ?? 0) > 0,
+                          );
+                          const peakHrKmLabel =
+                            hrKmPool.length > 0
+                              ? hrKmPool.reduce((best, s) =>
+                                  (s.avgHr ?? 0) > (best.avgHr ?? 0) ? s : best,
+                                ).kmLabel
+                              : null;
+
                           return (
                             <div className="space-y-3 pt-1">
                               {hasSummaryStats ? (
                                 <dl className="grid grid-cols-2 gap-3 border-t border-border pt-3 text-xs tabular-nums sm:grid-cols-4">
                                   {tel.avgCadenceSpm ? (
-                                    <div>
+                                    <div className="rounded-lg bg-surface p-2.5">
                                       <dt className="text-[11px] text-muted">
                                         Cadence
                                       </dt>
-                                      <dd className="font-bold text-foreground">
+                                      <dd className="mt-0.5 font-bold text-accent">
                                         {tel.avgCadenceSpm} spm
                                       </dd>
                                     </div>
                                   ) : null}
                                   {tel.maxHr ? (
-                                    <div>
+                                    <div className="rounded-lg bg-surface p-2.5">
                                       <dt className="text-[11px] text-muted">
                                         Detak Maks
                                       </dt>
-                                      <dd className="font-bold text-foreground">
+                                      <dd className="mt-0.5 font-bold text-zone-tempo-strong dark:text-zone-tempo">
                                         {tel.maxHr} denyut/menit
                                       </dd>
                                     </div>
                                   ) : null}
                                   {tel.avgStrideM ? (
-                                    <div>
+                                    <div className="rounded-lg bg-surface p-2.5">
                                       <dt className="text-[11px] text-muted">
                                         Langkah
                                       </dt>
-                                      <dd className="font-bold text-foreground">
+                                      <dd className="mt-0.5 font-bold text-zone-easy-strong dark:text-zone-easy">
                                         {tel.avgStrideM
                                           .toFixed(2)
                                           .replace(".", ",")}{" "}
@@ -767,11 +830,11 @@ export function SessionDetailView({
                                     </div>
                                   ) : null}
                                   {tel.calories ? (
-                                    <div>
+                                    <div className="rounded-lg bg-surface p-2.5">
                                       <dt className="text-[11px] text-muted">
                                         Kalori
                                       </dt>
-                                      <dd className="font-bold text-foreground">
+                                      <dd className="mt-0.5 font-bold text-secondary">
                                         {tel.calories} kkal
                                       </dd>
                                     </div>
@@ -780,7 +843,7 @@ export function SessionDetailView({
                               ) : null}
 
                               {totalZoneSec > 0 ? (
-                                <div className="space-y-1.5 border-t border-border pt-3">
+                                <div className="space-y-2 border-t border-border pt-3">
                                   <p className="text-[11px] font-semibold text-muted">
                                     Waktu per Zona Detak Jantung
                                   </p>
@@ -810,14 +873,37 @@ export function SessionDetailView({
                                       );
                                     })}
                                   </div>
-                                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted tabular-nums">
+                                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[11px] text-muted tabular-nums">
                                     {zoneTimes.slice(0, 5).map((sec, idx) => {
                                       const pct = Math.round(
                                         (sec / totalZoneSec) * 100,
                                       );
                                       if (pct <= 0) return null;
+                                      const isDominant =
+                                        sec > 0 && sec === maxZoneSec;
+                                      const dotCls =
+                                        idx === 0
+                                          ? "bg-muted/60"
+                                          : idx === 1
+                                            ? "bg-zone-easy-strong dark:bg-zone-easy"
+                                            : idx === 2
+                                              ? "bg-zone-steady-strong dark:bg-zone-steady"
+                                              : idx === 3
+                                                ? "bg-zone-tempo-strong dark:bg-zone-tempo"
+                                                : "bg-zone-hard-strong dark:bg-zone-hard";
                                       return (
-                                        <span key={idx}>
+                                        <span
+                                          key={idx}
+                                          className={
+                                            isDominant
+                                              ? "inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2 py-0.5 text-foreground"
+                                              : "inline-flex items-center gap-1.5"
+                                          }
+                                        >
+                                          <span
+                                            className={`h-2 w-2 rounded-full ${dotCls}`}
+                                            aria-hidden="true"
+                                          />
                                           Zona {idx + 1}:{" "}
                                           <strong className="text-foreground">
                                             {pct}%
@@ -887,13 +973,26 @@ export function SessionDetailView({
                                                 lap.durationS / 60,
                                               );
                                               const secs = lap.durationS % 60;
+                                              const isFastest =
+                                                fastestLapNum === lap.lapNumber;
+                                              const isPeakHr =
+                                                peakHrLapNum === lap.lapNumber;
+                                              const isRecovery =
+                                                lap.type === "recovery";
                                               return (
-                                                <tr key={lap.lapNumber}>
+                                                <tr
+                                                  key={lap.lapNumber}
+                                                  className={
+                                                    isRecovery
+                                                      ? "bg-surface-2/50"
+                                                      : undefined
+                                                  }
+                                                >
                                                   <td className="px-2.5 py-2 font-semibold whitespace-nowrap text-foreground">
                                                     Lap {lap.lapNumber}
-                                                    {lap.type === "recovery" ? (
-                                                      <span className="ml-1 text-[10px] font-medium text-muted">
-                                                        (Pulih)
+                                                    {isRecovery ? (
+                                                      <span className="ml-1.5 rounded bg-zone-easy/15 px-1.5 py-0.5 text-[10px] font-semibold text-zone-easy-strong dark:text-zone-easy">
+                                                        Pulih
                                                       </span>
                                                     ) : null}
                                                   </td>
@@ -916,12 +1015,24 @@ export function SessionDetailView({
                                                       "0",
                                                     )}
                                                   </td>
-                                                  <td className="px-2.5 py-2 font-semibold whitespace-nowrap text-foreground">
+                                                  <td
+                                                    className={
+                                                      isFastest
+                                                        ? "bg-accent/10 px-2.5 py-2 font-bold whitespace-nowrap text-accent"
+                                                        : "px-2.5 py-2 font-semibold whitespace-nowrap text-foreground"
+                                                    }
+                                                  >
                                                     {formatPaceSecPerKmId(
                                                       lap.paceSecPerKm,
                                                     )}
                                                   </td>
-                                                  <td className="px-2.5 py-2 whitespace-nowrap text-muted">
+                                                  <td
+                                                    className={
+                                                      isPeakHr
+                                                        ? "px-2.5 py-2 font-bold whitespace-nowrap text-zone-tempo-strong dark:text-zone-tempo"
+                                                        : "px-2.5 py-2 whitespace-nowrap text-muted"
+                                                    }
+                                                  >
                                                     {lap.avgHr
                                                       ? `${lap.avgHr}${lap.maxHr ? ` / ${lap.maxHr}` : ""}`
                                                       : "—"}
@@ -939,6 +1050,10 @@ export function SessionDetailView({
                                                 sp.durationS / 60,
                                               );
                                               const secs = sp.durationS % 60;
+                                              const isFastest =
+                                                fastestKmLabel === sp.kmLabel;
+                                              const isPeakHr =
+                                                peakHrKmLabel === sp.kmLabel;
                                               return (
                                                 <tr key={sp.kmLabel}>
                                                   <td className="px-2.5 py-2 font-semibold whitespace-nowrap text-foreground">
@@ -957,12 +1072,24 @@ export function SessionDetailView({
                                                       "0",
                                                     )}
                                                   </td>
-                                                  <td className="px-2.5 py-2 font-semibold whitespace-nowrap text-foreground">
+                                                  <td
+                                                    className={
+                                                      isFastest
+                                                        ? "bg-accent/10 px-2.5 py-2 font-bold whitespace-nowrap text-accent"
+                                                        : "px-2.5 py-2 font-semibold whitespace-nowrap text-foreground"
+                                                    }
+                                                  >
                                                     {formatPaceSecPerKmId(
                                                       sp.paceSecPerKm,
                                                     )}
                                                   </td>
-                                                  <td className="px-2.5 py-2 whitespace-nowrap text-muted">
+                                                  <td
+                                                    className={
+                                                      isPeakHr
+                                                        ? "px-2.5 py-2 font-bold whitespace-nowrap text-zone-tempo-strong dark:text-zone-tempo"
+                                                        : "px-2.5 py-2 whitespace-nowrap text-muted"
+                                                    }
+                                                  >
                                                     {sp.avgHr
                                                       ? `${sp.avgHr}${sp.maxHr ? ` / ${sp.maxHr}` : ""}`
                                                       : "—"}
@@ -977,6 +1104,31 @@ export function SessionDetailView({
                                             })}
                                       </tbody>
                                     </table>
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted">
+                                    <span className="inline-flex items-center gap-1.5">
+                                      <span
+                                        className="h-2 w-2 rounded-full bg-accent"
+                                        aria-hidden="true"
+                                      />
+                                      Pace tercepat
+                                    </span>
+                                    <span className="inline-flex items-center gap-1.5">
+                                      <span
+                                        className="h-2 w-2 rounded-full bg-zone-tempo-strong dark:bg-zone-tempo"
+                                        aria-hidden="true"
+                                      />
+                                      Detak jantung tertinggi
+                                    </span>
+                                    {activeLapMode === "laps" ? (
+                                      <span className="inline-flex items-center gap-1.5">
+                                        <span
+                                          className="h-2 w-2 rounded-full bg-zone-easy-strong dark:bg-zone-easy"
+                                          aria-hidden="true"
+                                        />
+                                        Segmen pemulihan
+                                      </span>
+                                    ) : null}
                                   </div>
                                 </TelemetrySection>
                               ) : null}
