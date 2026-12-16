@@ -110,6 +110,9 @@ export interface SessionAutoReview {
   mainQuestion: string;
   verdict: "on_target" | "easy_drift" | "zone_exceeded" | "incomplete";
   verdictBadge: string;
+  qualityVerdict: "Sangat Baik" | "Baik" | "Cukup Baik" | "Perlu Penyesuaian";
+  qualitySummary: string;
+  highlights: string[];
   plannedVsActualText: string;
   driftNote: string | null;
   weatherNote: string | null;
@@ -988,6 +991,17 @@ export function buildSessionAutoReview(options: {
     movingTimeS: number;
     avgHr: number | null;
     aerobicDecouplingPct?: number | null;
+    telemetry?: {
+      avgCadenceSpm?: number | null;
+      maxHr?: number | null;
+      hrZoneTimesSec?: number[] | null;
+      laps?: Array<{
+        distanceM: number;
+        paceSecPerKm: number;
+        avgHr?: number | null;
+        type?: "work" | "recovery" | "other";
+      }> | null;
+    } | null;
   };
 }): SessionAutoReview {
   const { sessionType, activity, targetHr, weatherContext } = options;
@@ -1019,6 +1033,71 @@ export function buildSessionAutoReview(options: {
     cleanHr ? ` · detak jantung ${cleanHr} denyut/menit` : ""
   }`;
 
+  const telemetry = activity.telemetry ?? null;
+  const zoneTimes = telemetry?.hrZoneTimesSec ?? [];
+  const totalZoneSec = zoneTimes.reduce((sum, s) => sum + s, 0);
+  const z12Pct =
+    totalZoneSec > 0
+      ? Math.round(
+          (((zoneTimes[0] ?? 0) + (zoneTimes[1] ?? 0)) / totalZoneSec) * 100,
+        )
+      : null;
+  const z4Pct =
+    totalZoneSec > 0
+      ? Math.round(((zoneTimes[3] ?? 0) / totalZoneSec) * 100)
+      : null;
+  const z5Pct =
+    totalZoneSec > 0
+      ? Math.round(((zoneTimes[4] ?? 0) / totalZoneSec) * 100)
+      : null;
+
+  const workLaps = (telemetry?.laps ?? []).filter(
+    (l) => l.paceSecPerKm > 0 && l.type !== "recovery" && l.distanceM >= 200,
+  );
+  const avgWorkPaceSec =
+    workLaps.length > 0
+      ? Math.round(
+          workLaps.reduce((sum, l) => sum + l.paceSecPerKm, 0) /
+            workLaps.length,
+        )
+      : actualPaceSec;
+  const workPaceSpreadSec =
+    workLaps.length >= 2
+      ? Math.max(...workLaps.map((l) => l.paceSecPerKm)) -
+        Math.min(...workLaps.map((l) => l.paceSecPerKm))
+      : null;
+
+  const targetPaceLabel =
+    options.targetPaceLowS && options.targetPaceHighS
+      ? `${formatPaceSecPerKmId(options.targetPaceLowS).replace(" /km", "")}–${formatPaceSecPerKmId(options.targetPaceHighS)}`
+      : null;
+
+  const avgCadence = telemetry?.avgCadenceSpm ?? null;
+
+  const buildEasyHighlights = (): string[] => {
+    const items: string[] = [];
+    if (z12Pct !== null) {
+      items.push(
+        `Zona aerobik (Zona 1–2): ${z12Pct}% dari total durasi lari${z12Pct >= 75 ? " (sangat stabil)" : z12Pct >= 55 ? " (cukup terjaga)" : " (banyak masuk zona sedang/keras)"}.`,
+      );
+    } else if (cleanHr && targetHr) {
+      items.push(
+        `Detak jantung rata-rata ${cleanHr} denyut/menit vs batas santai ${targetHr.minBpm}–${targetHr.maxBpm} denyut/menit.`,
+      );
+    }
+    if (avgCadence) {
+      items.push(
+        `Cadence rata-rata ${avgCadence} spm${avgCadence >= 165 ? " (langkah efisien)" : " (bisa ditingkatkan perlahan dengan langkah lebih ringan)"}.`,
+      );
+    }
+    if (plannedKm > 0) {
+      items.push(
+        `Volume terpenuhi ${actualKm.toFixed(1).replace(".", ",")} km dari rencana ${plannedKm.toFixed(1).replace(".", ",")} km.`,
+      );
+    }
+    return items;
+  };
+
   const driftHigh = decoupling !== null && decoupling > 5.0;
   const zoneHigh =
     targetHr != null && cleanHr !== null && cleanHr > targetHr.maxBpm;
@@ -1047,6 +1126,10 @@ export function buildSessionAutoReview(options: {
         mainQuestion,
         verdict: "easy_drift",
         verdictBadge: "Detak Jantung Naik di Akhir",
+        qualityVerdict: "Baik",
+        qualitySummary:
+          "Kualitas lari aerobik tetap baik — detak jantung naik wajar karena cuaca panas lembap, bukan karena lari terlalu memaksa.",
+        highlights: buildEasyHighlights(),
         plannedVsActualText,
         driftNote:
           decoupling !== null
@@ -1063,6 +1146,10 @@ export function buildSessionAutoReview(options: {
         mainQuestion,
         verdict: "zone_exceeded",
         verdictBadge: "Zona & Batas Terlewati",
+        qualityVerdict: "Perlu Penyesuaian",
+        qualitySummary:
+          "Kualitas sesi santai belum ideal — intensitas terlalu tinggi sehingga tubuh bekerja di zona sedang/keras alih-alih membangun dasar aerobik ringan.",
+        highlights: buildEasyHighlights(),
         plannedVsActualText,
         driftNote: `Detak jantung paruh akhir naik ${decoupling}% dan rata-rata melewati batas atas Zona ${targetHr!.zoneNumber} (${targetHr!.maxBpm} denyut/menit).`,
         weatherNote,
@@ -1076,6 +1163,10 @@ export function buildSessionAutoReview(options: {
         mainQuestion,
         verdict: "zone_exceeded",
         verdictBadge: "Terlalu Cepat",
+        qualityVerdict: "Perlu Penyesuaian",
+        qualitySummary:
+          "Pace terlalu cepat untuk hari santai — detak jantung rata-rata melewati batas Zona 2 sehingga pemulihan untuk sesi kualitas berikutnya bisa terganggu.",
+        highlights: buildEasyHighlights(),
         plannedVsActualText,
         driftNote: `Rata-rata ${cleanHr} denyut/menit melewati batas atas santai (${targetHr!.maxBpm} denyut/menit).`,
         weatherNote,
@@ -1089,6 +1180,10 @@ export function buildSessionAutoReview(options: {
         mainQuestion,
         verdict: "easy_drift",
         verdictBadge: "Detak Jantung Naik di Akhir",
+        qualityVerdict: "Cukup Baik",
+        qualitySummary:
+          "Kualitas lari cukup baik di paruh awal, namun detak jantung naik di paruh akhir yang menandakan kelelahan hidrasi atau panas.",
+        highlights: buildEasyHighlights(),
         plannedVsActualText,
         driftNote: `Terdeteksi kenaikan detak jantung di paruh akhir lari (+${decoupling}%) meski rata-rata masih cukup aman.`,
         weatherNote,
@@ -1101,6 +1196,10 @@ export function buildSessionAutoReview(options: {
       mainQuestion,
       verdict: "on_target",
       verdictBadge: "Benar-Benar Santai",
+      qualityVerdict: "Sangat Baik",
+      qualitySummary:
+        "Kualitas lari sangat baik — usaha terkendali di zona santai dan detak jantung stabil dari awal hingga selesai.",
+      highlights: buildEasyHighlights(),
       plannedVsActualText,
       driftNote:
         decoupling !== null
@@ -1113,12 +1212,19 @@ export function buildSessionAutoReview(options: {
   }
 
   // Quality sessions (Tempo / Interval / Strides / Race)
-  const mainQuestion = "Apakah intensitas sesi kualitas sudah tepat sasaran?";
+  const mainQuestion = "Apakah kualitas sesi cepat ini sudah bagus?";
   if (plannedKm > 0 && actualKm < plannedKm * 0.75) {
     return {
       mainQuestion,
       verdict: "incomplete",
       verdictBadge: "Lebih Pendek dari Rencana",
+      qualityVerdict: "Cukup Baik",
+      qualitySummary:
+        "Volume lari lebih pendek dari rencana (< 75%), sehingga rangsangan latihan belum penuh — tetap baik jika berhenti lebih awal demi mencegah cedera.",
+      highlights: [
+        `Jarak tercatat ${actualKm.toFixed(1).replace(".", ",")} km dari rencana ${plannedKm.toFixed(1).replace(".", ",")} km.`,
+        ...(avgCadence ? [`Cadence rata-rata ${avgCadence} spm.`] : []),
+      ],
       plannedVsActualText,
       driftNote: null,
       weatherNote,
@@ -1127,10 +1233,93 @@ export function buildSessionAutoReview(options: {
     };
   }
 
+  // Rich evaluation for completed quality runs
+  const highlights: string[] = [];
+  let paceAssessment: "faster" | "on_target" | "slower" | "unknown" = "unknown";
+
+  if (avgWorkPaceSec && options.targetPaceLowS && options.targetPaceHighS) {
+    if (avgWorkPaceSec < options.targetPaceLowS - 15) {
+      paceAssessment = "faster";
+      highlights.push(
+        `Pace segmen kerja rata-rata ${formatPaceSecPerKmId(avgWorkPaceSec)}, lebih cepat dari target (${targetPaceLabel}).`,
+      );
+    } else if (avgWorkPaceSec <= options.targetPaceHighS + 10) {
+      paceAssessment = "on_target";
+      highlights.push(
+        `Pace segmen kerja rata-rata ${formatPaceSecPerKmId(avgWorkPaceSec)}, tepat di rentang target (${targetPaceLabel}).`,
+      );
+    } else {
+      paceAssessment = "slower";
+      highlights.push(
+        `Pace segmen kerja rata-rata ${formatPaceSecPerKmId(avgWorkPaceSec)} (target ${targetPaceLabel}).`,
+      );
+    }
+  } else if (actualPaceSec) {
+    highlights.push(
+      `Pace rata-rata keseluruhan ${formatPaceSecPerKmId(actualPaceSec)}.`,
+    );
+  }
+
+  if (workPaceSpreadSec !== null && workLaps.length >= 2) {
+    highlights.push(
+      workPaceSpreadSec <= 25
+        ? `Konsistensi antar segmen kerja terjaga baik (selisih pace ${workPaceSpreadSec} detik/km).`
+        : `Variasi pace antar segmen kerja cukup lebar (selisih ${workPaceSpreadSec} detik/km).`,
+    );
+  }
+
+  const z5Warning =
+    z5Pct !== null &&
+    z5Pct >= 15 &&
+    sessionType !== "interval" &&
+    sessionType !== "race";
+
+  if (z4Pct !== null && z5Pct !== null) {
+    highlights.push(
+      `Distribusi intensitas: ${z4Pct}% di Zona 4 dan ${z5Pct}% di Zona 5${z5Warning ? " (agak tinggi untuk sesi tempo)" : ""}.`,
+    );
+  } else if (cleanHr && targetHr) {
+    highlights.push(
+      `Detak jantung rata-rata ${cleanHr} denyut/menit vs sasaran Zona ${targetHr.zoneNumber} (${targetHr.minBpm}–${targetHr.maxBpm} denyut/menit).`,
+    );
+  }
+
+  if (avgCadence) {
+    highlights.push(
+      `Cadence ${avgCadence} spm${avgCadence >= 170 ? " — irama langkah sudah efisien dan cepat." : " — cukup stabil."}`,
+    );
+  }
+
+  const qualityVerdict: SessionAutoReview["qualityVerdict"] =
+    z5Warning || paceAssessment === "faster"
+      ? "Baik"
+      : paceAssessment === "slower" && !isTropicalHeat
+        ? "Cukup Baik"
+        : "Sangat Baik";
+
+  const qualitySummary =
+    paceAssessment === "faster" && z5Warning
+      ? `Kualitas lari kuat (${actualKm.toFixed(1).replace(".", ",")} km tuntas dengan pace inti lebih cepat dari target), namun ${z5Pct}% waktu sempat masuk Zona 5 sehingga intensitasnya lebih keras dari sesi ambang murni.`
+      : paceAssessment === "faster"
+        ? `Kualitas lari sangat kuat — jarak ${actualKm.toFixed(1).replace(".", ",")} km terpenuhi penuh dengan pace segmen kerja lebih cepat dari target dan detak jantung tetap terkendali.`
+        : paceAssessment === "slower"
+          ? isTropicalHeat
+            ? "Kualitas usaha tetap bagus — pace sedikit melambat wajar karena beban panas tropis, sementara detak jantung tetap bekerja di zona sasaran."
+            : "Kualitas lari cukup baik — jarak terpenuhi penuh, meski pace segmen kerja masih sedikit di bawah target."
+          : `Kualitas lari sangat baik — jarak ${actualKm.toFixed(1).replace(".", ",")} km terpenuhi penuh dengan intensitas dan detak jantung tepat di zona latihan yang dituju.`;
+
   return {
     mainQuestion,
     verdict: "on_target",
-    verdictBadge: "Tepat Sasaran",
+    verdictBadge:
+      qualityVerdict === "Sangat Baik"
+        ? "Kualitas Sangat Baik"
+        : qualityVerdict === "Baik"
+          ? "Kualitas Baik"
+          : "Cukup Baik",
+    qualityVerdict,
+    qualitySummary,
+    highlights,
     plannedVsActualText,
     driftNote:
       cleanHr && targetHr
@@ -1138,7 +1327,9 @@ export function buildSessionAutoReview(options: {
         : null,
     weatherNote,
     recommendation:
-      "Pastikan sesi berikutnya berupa Lari Santai atau Istirahat penuh agar otot menyerap rangsangan latihan.",
+      z5Warning || paceAssessment === "faster"
+        ? "Pada sesi ambang berikutnya, tahan sedikit lebih santai agar tidak terlalu lama masuk Zona 5. Pastikan sesi berikutnya berupa Lari Santai atau Istirahat penuh."
+        : "Pastikan sesi berikutnya berupa Lari Santai atau Istirahat penuh agar otot menyerap rangsangan latihan.",
   };
 }
 

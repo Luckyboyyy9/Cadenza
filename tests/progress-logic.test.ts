@@ -283,6 +283,36 @@ describe("Progress Analytics Engine (Prompt 6.1)", () => {
       },
     });
     expect(overrunReview.verdict).toBe("zone_exceeded");
+    expect(overrunReview.qualityVerdict).toBe("Perlu Penyesuaian");
+
+    const qualityReview = buildSessionAutoReview({
+      sessionType: "tempo",
+      plannedDistanceM: 6_000,
+      targetPaceLowS: 431,
+      targetPaceHighS: 443,
+      targetHr: { zoneNumber: 4, minBpm: 185, maxBpm: 193 },
+      activity: {
+        distanceM: 7_000,
+        movingTimeS: 3_087,
+        avgHr: 184,
+        telemetry: {
+          avgCadenceSpm: 171,
+          maxHr: 200,
+          hrZoneTimesSec: [490, 60, 340, 1600, 520],
+          laps: [
+            { distanceM: 1_000, paceSecPerKm: 530, avgHr: 150, type: "work" },
+            { distanceM: 1_000, paceSecPerKm: 394, avgHr: 181, type: "work" },
+            { distanceM: 1_000, paceSecPerKm: 379, avgHr: 190, type: "work" },
+            { distanceM: 151, paceSecPerKm: 603, avgHr: 188, type: "recovery" },
+            { distanceM: 997, paceSecPerKm: 385, avgHr: 193, type: "work" },
+            { distanceM: 1_000, paceSecPerKm: 382, avgHr: 197, type: "work" },
+          ],
+        },
+      },
+    });
+    expect(qualityReview.qualityVerdict).toBe("Baik");
+    expect(qualityReview.qualitySummary).toContain("Kualitas lari kuat");
+    expect(qualityReview.highlights.length).toBeGreaterThanOrEqual(3);
 
     const digest = buildWeeklyCoachDigest({
       todayIso: "2026-12-13", // Sunday

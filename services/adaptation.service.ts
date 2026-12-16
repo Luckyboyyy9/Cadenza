@@ -307,17 +307,23 @@ export async function evaluateAndApplyAdaptation(options: {
     return { adapted: false, adaptationId: null, reason: null };
   }
 
-  // Deduplicate identical pending adaptation reason for this plan
-  const pending = await fetchPendingAdaptation(
-    supabase,
-    userId,
-    bundle.plan.id,
-  );
-  if (pending && pending.reason === result.reason) {
+  // Skip if this exact adaptation reason is already pending, accepted, or undone for this plan
+  const { data: existingAdaptation } = await supabase
+    .from("adaptations")
+    .select("id, accepted")
+    .eq("user_id", userId)
+    .eq("plan_id", bundle.plan.id)
+    .eq("reason", result.reason)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (existingAdaptation) {
     return {
       adapted: false,
-      adaptationId: pending.id,
-      reason: pending.reason,
+      adaptationId:
+        existingAdaptation.accepted === null ? existingAdaptation.id : null,
+      reason: result.reason,
     };
   }
 

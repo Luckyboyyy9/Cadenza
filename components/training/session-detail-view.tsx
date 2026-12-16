@@ -647,6 +647,7 @@ export function SessionDetailView({
                     movingTimeS: matchedActivity.movingTimeS,
                     avgHr: matchedActivity.avgHr,
                     aerobicDecouplingPct: matchedActivity.aerobicDecouplingPct,
+                    telemetry: matchedActivity.telemetry,
                   },
                 });
                 const verdictVariant =
@@ -691,11 +692,32 @@ export function SessionDetailView({
                     </p>
 
                     <div
-                      className={`space-y-2 rounded-xl border border-l-4 border-border ${reviewBorderClass} bg-surface p-3.5 text-xs`}
+                      className={`space-y-2.5 rounded-xl border border-l-4 border-border ${reviewBorderClass} bg-surface p-3.5 text-xs`}
                     >
-                      <p className="font-bold text-foreground">
-                        {autoReview.mainQuestion}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-bold text-foreground">
+                          {autoReview.mainQuestion}
+                        </p>
+                        <span className="rounded-md bg-accent/12 px-2 py-0.5 text-[10px] font-bold text-accent">
+                          {autoReview.qualityVerdict}
+                        </span>
+                      </div>
+                      <p className="leading-relaxed font-medium text-foreground">
+                        {autoReview.qualitySummary}
                       </p>
+                      {autoReview.highlights.length > 0 ? (
+                        <ul className="space-y-1 border-t border-border pt-2 text-[11px] leading-relaxed text-muted">
+                          {autoReview.highlights.map((item, idx) => (
+                            <li key={idx} className="flex items-start gap-1.5">
+                              <span
+                                className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
+                                aria-hidden="true"
+                              />
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
                       {autoReview.driftNote ? (
                         <p className="leading-relaxed text-muted">
                           {autoReview.driftNote}
