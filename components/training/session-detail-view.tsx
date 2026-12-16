@@ -37,7 +37,7 @@ import {
   TRAINING_UI_COPY,
 } from "@/lib/i18n/training-ui";
 import { isRunningSessionType } from "@/lib/training/dashboard";
-import { getDayOfWeekIso } from "@/lib/training/date";
+import { addDaysIso, getDayOfWeekIso } from "@/lib/training/date";
 import type { ActivityTelemetrySummary } from "@/lib/training/match";
 import {
   buildSessionAutoReview,
@@ -1696,82 +1696,194 @@ export function SessionDetailView({
           {swapCandidates.length === 0 && restDayDates.length === 0 ? (
             <p className="text-sm text-muted">{copy.swapEmpty}</p>
           ) : (
-            <div className="space-y-2">
-              {restDayDates.map((restDate) => {
-                const restId = `rest:${restDate}`;
-                const selected = swapTargetId === restId;
-                const restDow = getDayOfWeekIso(restDate);
-                return (
-                  <button
-                    key={restId}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => setSwapTargetId(restId)}
-                    className={`flex min-h-[52px] w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
-                      selected
-                        ? "border-accent bg-surface-2 shadow-sm"
-                        : "border-border bg-surface hover:bg-surface-2"
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-foreground">
-                        Hari Istirahat &amp; Pemulihan
-                      </p>
-                      <p className="font-mono text-xs text-muted">
-                        {getFullDayLabelId(restDow)},{" "}
-                        {formatIsoDateShortId(restDate)}
-                      </p>
-                    </div>
-                    <StickerChip variant="rest" size="sm">
-                      Rest Day
-                    </StickerChip>
-                  </button>
-                );
-              })}
-              {swapCandidates.map((cand) => {
-                const selected = cand.id === swapTargetId;
-                const candDow = getDayOfWeekIso(cand.date);
-                return (
-                  <button
-                    key={cand.id}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => setSwapTargetId(cand.id)}
-                    className={`flex min-h-[52px] w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
-                      selected
-                        ? "border-accent bg-surface-2 shadow-sm"
-                        : "border-border bg-surface hover:bg-surface-2"
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-foreground">
-                        {cand.title}
-                      </p>
-                      <p className="font-mono text-xs text-muted">
-                        {getFullDayLabelId(candDow)},{" "}
-                        {formatIsoDateShortId(cand.date)}
-                      </p>
-                    </div>
-                    <StickerChip variant={SESSION_TYPE_ZONE_VARIANT[cand.type]}>
-                      {cand.plannedDistanceM && cand.plannedDistanceM > 0
-                        ? `${formatKmId(cand.plannedDistanceM / 1000)} km`
-                        : SESSION_TYPE_LABELS[cand.type]}
-                    </StickerChip>
-                  </button>
-                );
-              })}
+            (() => {
+              const sessionDow = getDayOfWeekIso(session.date);
+              const mondayOffset = sessionDow === 0 ? -6 : 1 - sessionDow;
+              const startMondayIso = addDaysIso(session.date, mondayOffset);
+              const calendarDates = Array.from({ length: 14 }, (_, idx) =>
+                addDaysIso(startMondayIso, idx),
+              );
+              const restSet = new Set(restDayDates);
+              const candsByDate = new Map<string, typeof swapCandidates>();
+              for (const cand of swapCandidates) {
+                const list = candsByDate.get(cand.date) ?? [];
+                list.push(cand);
+                candsByDate.set(cand.date, list);
+              }
 
-              <Button
-                type="button"
-                variant="primary"
-                size="lg"
-                disabled={isBusy || !swapTargetId}
-                onClick={handleSwapSubmit}
-                className="mt-2 w-full"
-              >
-                {isBusy ? "Memvalidasi..." : "Tukar sekarang"}
-              </Button>
-            </div>
+              const selectedDate = swapTargetId.startsWith("rest:")
+                ? swapTargetId.slice(5)
+                : (swapCandidates.find((c) => c.id === swapTargetId)?.date ??
+                  restDayDates[0] ??
+                  swapCandidates[0]?.date ??
+                  "");
+              const selectedDayCands = selectedDate
+                ? (candsByDate.get(selectedDate) ?? [])
+                : [];
+              const selectedIsRest = selectedDate
+                ? restSet.has(selectedDate)
+                : false;
+
+              return (
+                <div className="space-y-3">
+                  <div className="rounded-xl border border-border bg-surface-2 p-2.5">
+                    <div className="mb-1.5 grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-muted">
+                      <span>Sn</span>
+                      <span>Sl</span>
+                      <span>Rb</span>
+                      <span>Km</span>
+                      <span>Jm</span>
+                      <span>Sb</span>
+                      <span>Mg</span>
+                    </div>
+                    <div className="grid grid-cols-7 gap-1">
+                      {calendarDates.map((dateIso) => {
+                        const dayNum = Number(dateIso.slice(8, 10));
+                        const isPast = dateIso < bundle.todayIso;
+                        const isCurrent = dateIso === session.date;
+                        const isRest = restSet.has(dateIso);
+                        const dayCands = candsByDate.get(dateIso) ?? [];
+                        const isSelectable =
+                          !isPast && (isRest || dayCands.length > 0);
+                        const isSelected = selectedDate === dateIso;
+
+                        const firstRun = dayCands.find((c) =>
+                          isRunningSessionType(c.type),
+                        );
+                        const badgeText = isCurrent
+                          ? "Sesi"
+                          : isRest
+                            ? "Rest"
+                            : firstRun
+                              ? firstRun.plannedDistanceM
+                                ? `${Math.round(firstRun.plannedDistanceM / 1000)}k`
+                                : "Lari"
+                              : dayCands.length > 0
+                                ? "Lat"
+                                : "—";
+
+                        return (
+                          <button
+                            key={dateIso}
+                            type="button"
+                            disabled={!isSelectable}
+                            aria-pressed={isSelected}
+                            onClick={() => {
+                              if (isRest) {
+                                setSwapTargetId(`rest:${dateIso}`);
+                              } else if (dayCands[0]) {
+                                setSwapTargetId(dayCands[0].id);
+                              }
+                            }}
+                            className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-lg border px-1 py-1 text-center transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
+                              !isSelectable
+                                ? "cursor-not-allowed border-transparent opacity-35"
+                                : isSelected
+                                  ? "cursor-pointer border-accent bg-accent/15 text-foreground shadow-sm"
+                                  : isRest
+                                    ? "cursor-pointer border-dashed border-border-strong bg-surface hover:border-accent"
+                                    : "cursor-pointer border-border bg-surface hover:bg-surface-3"
+                            }`}
+                          >
+                            <span className="font-mono text-xs font-bold tabular-nums">
+                              {dayNum}
+                            </span>
+                            <span
+                              className={`text-[9px] font-semibold ${
+                                isSelected
+                                  ? "text-accent"
+                                  : isRest
+                                    ? "text-zone-easy-strong dark:text-zone-easy"
+                                    : "text-muted"
+                              }`}
+                            >
+                              {badgeText}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {selectedDate ? (
+                    <div className="space-y-2">
+                      <p className="text-xs font-semibold text-muted">
+                        Pilihan pada{" "}
+                        {getFullDayLabelId(getDayOfWeekIso(selectedDate))},{" "}
+                        {formatIsoDateShortId(selectedDate)}:
+                      </p>
+                      {selectedIsRest ? (
+                        <button
+                          type="button"
+                          aria-pressed={swapTargetId === `rest:${selectedDate}`}
+                          onClick={() =>
+                            setSwapTargetId(`rest:${selectedDate}`)
+                          }
+                          className={`flex min-h-[52px] w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
+                            swapTargetId === `rest:${selectedDate}`
+                              ? "border-accent bg-surface-2 shadow-sm"
+                              : "border-border bg-surface hover:bg-surface-2"
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-bold text-foreground">
+                              Hari Istirahat &amp; Pemulihan
+                            </p>
+                            <p className="text-xs text-muted">
+                              Pindahkan Easy Run ke hari ini
+                            </p>
+                          </div>
+                          <StickerChip variant="rest" size="sm">
+                            Rest Day
+                          </StickerChip>
+                        </button>
+                      ) : null}
+                      {selectedDayCands.map((cand) => {
+                        const selected = cand.id === swapTargetId;
+                        return (
+                          <button
+                            key={cand.id}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => setSwapTargetId(cand.id)}
+                            className={`flex min-h-[52px] w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
+                              selected
+                                ? "border-accent bg-surface-2 shadow-sm"
+                                : "border-border bg-surface hover:bg-surface-2"
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-bold text-foreground">
+                                {cand.title}
+                              </p>
+                            </div>
+                            <StickerChip
+                              variant={SESSION_TYPE_ZONE_VARIANT[cand.type]}
+                            >
+                              {cand.plannedDistanceM &&
+                              cand.plannedDistanceM > 0
+                                ? `${formatKmId(cand.plannedDistanceM / 1000)} km`
+                                : SESSION_TYPE_LABELS[cand.type]}
+                            </StickerChip>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="lg"
+                    disabled={isBusy || !swapTargetId}
+                    onClick={handleSwapSubmit}
+                    className="mt-2 w-full"
+                  >
+                    {isBusy ? "Memvalidasi..." : "Tukar sekarang"}
+                  </Button>
+                </div>
+              );
+            })()
           )}
         </div>
       </Sheet>

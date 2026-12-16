@@ -360,10 +360,11 @@ export async function fetchSessionDetailBundle(
       s.id !== session.id &&
       s.type !== "race" &&
       s.status !== "completed" &&
+      s.date >= bundle.todayIso &&
       nearbyWeekIds.has(s.planWeekId),
   );
 
-  // Also surface empty Rest Days in this/next week so Easy/Recovery runs can swap onto them
+  // Also surface upcoming Rest Days (>= todayIso) in this/next week so Easy/Recovery runs can swap onto them
   const dow = getDayOfWeekIso(session.date);
   const mondayOffset = dow === 0 ? -6 : 1 - dow;
   const currentMondayIso = addDaysIso(session.date, mondayOffset);
@@ -371,7 +372,11 @@ export async function fetchSessionDetailBundle(
   if (session.type === "easy" || session.type === "recovery") {
     for (let offset = 0; offset < 14; offset += 1) {
       const candDate = addDaysIso(currentMondayIso, offset);
-      if (candDate < bundle.plan.startDate || candDate > bundle.plan.endDate) {
+      if (
+        candDate < bundle.todayIso ||
+        candDate < bundle.plan.startDate ||
+        candDate > bundle.plan.endDate
+      ) {
         continue;
       }
       const hasActiveNonRest = bundle.sessions.some(
