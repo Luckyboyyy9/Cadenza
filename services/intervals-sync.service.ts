@@ -13,6 +13,7 @@ import {
   fetchIntervalsWellness,
   formatSessionToIntervalsWorkoutText,
   isIntervalsRunType,
+  isIntervalsStrengthOrMobilityType,
   pushIntervalsWorkoutEvent,
 } from "@/lib/integrations/intervals/client";
 import { mapWatchHrZonesToTrainingZones } from "@/lib/training/zones";
@@ -269,10 +270,15 @@ export async function syncIntervalsRecentActivities(options: {
 
   const normalizedActivities: NormalizedActivityInput[] = [];
   for (const act of activities) {
-    if (!isIntervalsRunType(act.type)) continue;
+    const isRun = isIntervalsRunType(act.type);
+    const isStrengthOrMobility =
+      !isRun && isIntervalsStrengthOrMobilityType(act.type);
+    if (!isRun && !isStrengthOrMobility) continue;
+
     const distanceM = Math.round(act.distance ?? 0);
     const movingTimeS = Math.round(act.moving_time ?? act.elapsed_time ?? 0);
-    if (distanceM < 300 || movingTimeS < 60) continue;
+    if (isRun && (distanceM < 300 || movingTimeS < 60)) continue;
+    if (isStrengthOrMobility && movingTimeS < 300) continue;
 
     const avgHr =
       act.average_heartrate && act.average_heartrate > 30
@@ -300,10 +306,10 @@ export async function syncIntervalsRecentActivities(options: {
       avgHr,
       elevationM,
       aerobicDecouplingPct: decoupling,
-      isRunSport: true,
+      isRunSport: isRun,
       summaryMeta: {
         source: "intervals_icu",
-        type: act.type ?? "Run",
+        type: act.type ?? (isRun ? "Run" : "WeightTraining"),
         icu_training_load: act.icu_training_load ?? null,
       },
     });
@@ -355,7 +361,7 @@ export async function syncIntervalsRecentActivities(options: {
 
   // Persist morning wellness metrics & historical longest run into latest fitness snapshot
   const historicalMaxRunM = normalizedActivities.reduce(
-    (max, a) => Math.max(max, a.distanceM),
+    (max, a) => (a.isRunSport ? Math.max(max, a.distanceM) : max),
     0,
   );
   if (wellnessSummary || historicalMaxRunM > 0) {

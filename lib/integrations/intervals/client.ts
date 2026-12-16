@@ -76,6 +76,22 @@ export function isIntervalsRunType(type?: string | null): boolean {
   return normalized.includes("run") || normalized === "treadmill";
 }
 
+export function isIntervalsStrengthOrMobilityType(
+  type?: string | null,
+): boolean {
+  if (!type) return false;
+  const normalized = type.trim().toLowerCase();
+  return (
+    normalized.includes("strength") ||
+    normalized.includes("weight") ||
+    normalized.includes("yoga") ||
+    normalized.includes("pilates") ||
+    normalized.includes("mobility") ||
+    normalized.includes("flexibility") ||
+    normalized === "workout"
+  );
+}
+
 function buildBasicAuthHeader(apiKey: string): string {
   const raw = `API_KEY:${apiKey.trim()}`;
   return `Basic ${Buffer.from(raw, "utf8").toString("base64")}`;
