@@ -14,10 +14,15 @@ interface ExerciseIllustrationProps {
   compactControls?: boolean;
 }
 
+/** Slugs that currently have verified MP4 demo clips under /exercises/videos/. */
+const AVAILABLE_EXERCISE_VIDEO_SLUGS = new Set<string>([
+  "bulgarian-split-squat",
+]);
+
 /**
- * Displays real human athlete start & peak demonstration photos
- * with unoptimized eager rendering (zero dark blank boxes inside drawers)
- * and smooth crossfade + Pause/Play control respecting prefers-reduced-motion.
+ * Displays looping MP4 exercise demonstration videos when available, with
+ * automatic fallback to real human athlete start & peak demonstration photos
+ * and a Pause/Play control respecting prefers-reduced-motion.
  */
 export function ExerciseIllustration({
   slug,
@@ -33,25 +38,42 @@ export function ExerciseIllustration({
     null,
   );
   const [failedSlug, setFailedSlug] = React.useState<string | null>(null);
+  const [videoFailedSlug, setVideoFailedSlug] = React.useState<string | null>(
+    null,
+  );
+  const videoRef = React.useRef<HTMLVideoElement | null>(null);
 
+  const hasVideo =
+    AVAILABLE_EXERCISE_VIDEO_SLUGS.has(slug) && videoFailedSlug !== slug;
   const frame1Loaded = loadedPeakSlug === slug;
   const failed = failedSlug === slug;
 
   React.useEffect(() => {
-    if (!isPlaying || failed) return;
-    if (
+    const prefersReducedMotion =
       typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (hasVideo) {
+      const video = videoRef.current;
+      if (!video) return;
+      if (!isPlaying || prefersReducedMotion) {
+        video.pause();
+      } else {
+        void video.play().catch(() => {
+          /* Ignore autoplay block; user can tap Play */
+        });
+      }
       return;
     }
+
+    if (!isPlaying || failed || prefersReducedMotion) return;
     const timer = window.setInterval(() => {
       setFrame((prev) => (prev === 0 ? 1 : 0));
     }, 1100);
     return () => window.clearInterval(timer);
-  }, [isPlaying, failed]);
+  }, [hasVideo, isPlaying, failed]);
 
-  if (failed) {
+  if (failed && !hasVideo) {
     return (
       <div
         className={`flex items-center justify-center rounded-xl border border-border bg-surface-3 text-muted ${className}`}
@@ -63,37 +85,62 @@ export function ExerciseIllustration({
   }
 
   const showPeak = frame === 1 && frame1Loaded;
+  const statusLabel = hasVideo
+    ? isPlaying
+      ? "Video Gerakan"
+      : "Video Dijeda"
+    : frame === 0
+      ? "Posisi Awal"
+      : "Posisi Puncak";
 
   return (
     <div
       className={`group relative overflow-hidden rounded-xl border border-border bg-surface-3 ${className}`}
     >
-      <Image
-        src={`/exercises/${slug}-0.jpg`}
-        alt={`Demonstrasi ${name} — posisi awal`}
-        fill
-        sizes={sizes}
-        unoptimized
-        loading="eager"
-        decoding="async"
-        onError={() => setFailedSlug(slug)}
-        className={`object-cover object-center transition-transform duration-500 ease-out ${
-          showPeak ? "scale-[1.02]" : "scale-100"
-        }`}
-      />
-      <Image
-        src={`/exercises/${slug}-1.jpg`}
-        alt={`Demonstrasi ${name} — posisi puncak`}
-        fill
-        sizes={sizes}
-        unoptimized
-        loading="eager"
-        decoding="async"
-        onLoad={() => setLoadedPeakSlug(slug)}
-        className={`object-cover object-center transition-[opacity,transform] duration-500 ease-out ${
-          showPeak ? "scale-[1.03] opacity-100" : "scale-100 opacity-0"
-        }`}
-      />
+      {hasVideo ? (
+        <video
+          ref={videoRef}
+          src={`/exercises/videos/${slug}.mp4`}
+          poster={`/exercises/${slug}-0.jpg`}
+          loop
+          muted
+          playsInline
+          autoPlay={isPlaying}
+          preload="metadata"
+          aria-label={`Video demonstrasi ${name}`}
+          onError={() => setVideoFailedSlug(slug)}
+          className="h-full w-full object-cover object-center"
+        />
+      ) : (
+        <>
+          <Image
+            src={`/exercises/${slug}-0.jpg`}
+            alt={`Demonstrasi ${name} — posisi awal`}
+            fill
+            sizes={sizes}
+            unoptimized
+            loading="eager"
+            decoding="async"
+            onError={() => setFailedSlug(slug)}
+            className={`object-cover object-center transition-transform duration-500 ease-out ${
+              showPeak ? "scale-[1.02]" : "scale-100"
+            }`}
+          />
+          <Image
+            src={`/exercises/${slug}-1.jpg`}
+            alt={`Demonstrasi ${name} — posisi puncak`}
+            fill
+            sizes={sizes}
+            unoptimized
+            loading="eager"
+            decoding="async"
+            onLoad={() => setLoadedPeakSlug(slug)}
+            className={`object-cover object-center transition-[opacity,transform] duration-500 ease-out ${
+              showPeak ? "scale-[1.03] opacity-100" : "scale-100 opacity-0"
+            }`}
+          />
+        </>
+      )}
 
       {/* Crisp bottom scrim for readable overlay badge & playback control */}
       <div
@@ -106,22 +153,35 @@ export function ExerciseIllustration({
           <span className="inline-flex items-center gap-1.5 rounded-md bg-ink/80 px-2 py-0.5 font-sans text-[10px] font-semibold text-white backdrop-blur-sm">
             <span
               className={`h-1.5 w-1.5 rounded-full ${
-                frame === 0 ? "bg-volt" : "bg-secondary"
+                hasVideo
+                  ? "bg-accent"
+                  : frame === 0
+                    ? "bg-volt"
+                    : "bg-secondary"
               }`}
               aria-hidden="true"
             />
-            {frame === 0 ? "Posisi Awal" : "Posisi Puncak"}
+            {statusLabel}
           </span>
         ) : (
-          <span className="sr-only">
-            {frame === 0 ? "Posisi Awal" : "Posisi Puncak"}
-          </span>
+          <span className="sr-only">{statusLabel}</span>
         )}
 
         <button
           type="button"
           onClick={(e) => {
             e.stopPropagation();
+            if (hasVideo) {
+              const video = videoRef.current;
+              if (isPlaying) {
+                setIsPlaying(false);
+                video?.pause();
+              } else {
+                setIsPlaying(true);
+                void video?.play().catch(() => {});
+              }
+              return;
+            }
             if (isPlaying) {
               setIsPlaying(false);
             } else {
