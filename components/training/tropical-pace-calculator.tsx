@@ -44,22 +44,16 @@ export function TropicalPaceCalculator({
   const [humidityPct, setHumidityPct] = React.useState(
     initialWeather?.humidityPct ?? 80,
   );
-  const [isManualOverride, setIsManualOverride] = React.useState(false);
   const [refreshing, setRefreshing] = React.useState(false);
   const [acclimatized, setAcclimatized] = React.useState(false);
   const lastFetchMsRef = React.useRef<number>(initialWeather?.fetchedAtMs ?? 0);
-  const isManualRef = React.useRef(false);
 
   const applyWeatherPayload = React.useCallback(
-    (weather: CurrentDomicileWeather, forceOverride: boolean) => {
+    (weather: CurrentDomicileWeather) => {
       lastFetchMsRef.current = Date.now();
       setLiveWeather(weather);
-      if (forceOverride || !isManualRef.current) {
-        setTempC(weather.tempC);
-        setHumidityPct(weather.humidityPct);
-        setIsManualOverride(false);
-        isManualRef.current = false;
-      }
+      setTempC(weather.tempC);
+      setHumidityPct(weather.humidityPct);
     },
     [],
   );
@@ -75,7 +69,7 @@ export function TropicalPaceCalculator({
         return json.weather ?? null;
       })
       .then((weather) => {
-        if (weather) applyWeatherPayload(weather, true);
+        if (weather) applyWeatherPayload(weather);
       })
       .catch(() => {
         // Keep last known readings cleanly when offline
@@ -96,7 +90,7 @@ export function TropicalPaceCalculator({
         })
         .then((weather) => {
           if (active && weather) {
-            applyWeatherPayload(weather, false);
+            applyWeatherPayload(weather);
           }
         })
         .catch(() => {
@@ -183,14 +177,28 @@ export function TropicalPaceCalculator({
             </h3>
           </div>
           {liveWeather ? (
-            <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-muted">
-              <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
-              <span>
-                {isManualOverride
-                  ? `Simulasi manual · ${liveWeather.cityLabel} saat ini ${liveWeather.tempC}°C (${liveWeather.humidityPct}%)`
-                  : `${liveWeather.cityLabel} · Otomatis tiap jam (${liveWeather.updatedHourLabel})`}
+            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-muted">
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>
+                  {liveWeather.cityLabel} · Otomatis tiap jam (
+                  {liveWeather.updatedHourLabel})
+                </span>
               </span>
-            </p>
+              <button
+                type="button"
+                onClick={handleManualResetToLive}
+                disabled={refreshing}
+                aria-label="Perbarui data cuaca sekarang"
+                className="inline-flex items-center gap-1 font-semibold text-accent hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`}
+                  aria-hidden="true"
+                />
+                <span>Perbarui</span>
+              </button>
+            </div>
           ) : (
             <p className="mt-0.5 text-[11px] text-muted">
               Nilai standar tropis · atur kota domisili di Profil untuk suhu
@@ -203,95 +211,53 @@ export function TropicalPaceCalculator({
         </StickerChip>
       </div>
 
-      {isManualOverride && liveWeather ? (
-        <button
-          type="button"
-          onClick={handleManualResetToLive}
-          disabled={refreshing}
-          className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 py-1.5 text-xs font-semibold text-accent transition-colors hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:opacity-50"
-        >
-          <RefreshCw
-            className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
-            aria-hidden="true"
-          />
-          <span>
-            Gunakan Cuaca Saat Ini ({liveWeather.cityLabel}: {liveWeather.tempC}
-            °C · {liveWeather.humidityPct}%)
-          </span>
-        </button>
-      ) : null}
-
-      <div className="grid grid-cols-1 gap-2.5">
-        <div className="space-y-1.5 rounded-xl border border-border bg-surface-2 p-3">
-          <div className="flex items-center justify-between text-xs">
-            <label
-              htmlFor="tropical-temp"
-              className="inline-flex items-center gap-1.5 font-semibold text-foreground"
-            >
-              <Thermometer
-                className="h-3.5 w-3.5 text-muted"
-                aria-hidden="true"
-              />
-              <span>Suhu Udara</span>
-            </label>
-            <span className="font-mono font-bold text-foreground tabular-nums">
-              {tempC}°C
-            </span>
+      <div className="grid grid-cols-2 gap-2.5">
+        <div className="rounded-xl border border-l-4 border-border border-l-accent bg-surface-2 p-3">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted">
+            <Thermometer
+              className="h-3.5 w-3.5 text-accent"
+              aria-hidden="true"
+            />
+            <span>Suhu Udara</span>
           </div>
-          <input
-            id="tropical-temp"
-            type="range"
-            min={15}
-            max={42}
-            step={1}
-            value={tempC}
-            onChange={(e) => {
-              setTempC(Number(e.target.value));
-              isManualRef.current = true;
-              setIsManualOverride(true);
-            }}
-            className="h-2 w-full cursor-pointer accent-accent"
-          />
+          <p className="mt-1 font-mono text-lg font-extrabold text-foreground tabular-nums">
+            {tempC}°C
+          </p>
         </div>
 
-        <div className="space-y-1.5 rounded-xl border border-border bg-surface-2 p-3">
-          <div className="flex items-center justify-between text-xs">
-            <label
-              htmlFor="tropical-humidity"
-              className="inline-flex items-center gap-1.5 font-semibold text-foreground"
-            >
-              <Droplets className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
-              <span>Kelembapan Udara</span>
-            </label>
-            <span className="font-mono font-bold text-foreground tabular-nums">
-              {humidityPct}% · Embun {dewPointC.toFixed(0)}°C
-            </span>
+        <div className="rounded-xl border border-l-4 border-border border-l-secondary bg-surface-2 p-3">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted">
+            <Droplets
+              className="h-3.5 w-3.5 text-secondary"
+              aria-hidden="true"
+            />
+            <span>Kelembapan</span>
           </div>
-          <input
-            id="tropical-humidity"
-            type="range"
-            min={30}
-            max={100}
-            step={1}
-            value={humidityPct}
-            onChange={(e) => {
-              setHumidityPct(Number(e.target.value));
-              isManualRef.current = true;
-              setIsManualOverride(true);
-            }}
-            className="h-2 w-full cursor-pointer accent-secondary"
-          />
+          <p className="mt-1 font-mono text-lg font-extrabold text-foreground tabular-nums">
+            {humidityPct}%
+          </p>
+          <p className="text-[11px] text-muted tabular-nums">
+            Titik embun {dewPointC.toFixed(0)}°C
+          </p>
         </div>
       </div>
 
-      <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs text-foreground">
+      <label className="flex min-h-[44px] cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-surface-2 px-3 py-2.5 text-xs text-foreground">
         <input
           type="checkbox"
           checked={acclimatized}
           onChange={(e) => setAcclimatized(e.target.checked)}
-          className="h-4 w-4 rounded accent-accent"
+          className="mt-0.5 h-4 w-4 shrink-0 rounded accent-accent"
         />
-        <span>Sudah aklimatisasi panas minimal 14 hari terakhir</span>
+        <span className="space-y-0.5">
+          <span className="block font-semibold">
+            Sudah aklimatisasi panas minimal 14 hari terakhir
+          </span>
+          <span className="block text-[11px] leading-snug text-muted">
+            Centang jika sudah rutin lari di cuaca panas ≥ 14 hari; perlambatan
+            pace akibat panas dikurangi.
+          </span>
+        </span>
       </label>
 
       <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-border bg-surface-2 p-3">

@@ -1033,224 +1033,6 @@ export function SessionDetailView({
                                   </div>
                                 </div>
                               ) : null}
-
-                              {hasLaps || hasKm ? (
-                                <TelemetrySection
-                                  topBorder
-                                  className="space-y-2.5 pt-3"
-                                  title="Rincian Lap, Detak Jantung & Cadence"
-                                  action={
-                                    hasLaps && hasKm ? (
-                                      <SegmentedTabs
-                                        ariaLabel="Mode rincian split lari"
-                                        layoutGroupId={`lap-mode-${session.id}`}
-                                        value={activeLapMode}
-                                        onChange={(val) =>
-                                          setLapTab(val as "laps" | "km")
-                                        }
-                                        options={[
-                                          {
-                                            value: "laps",
-                                            label: "Per Lap Jam",
-                                          },
-                                          { value: "km", label: "Per Km" },
-                                        ]}
-                                      />
-                                    ) : undefined
-                                  }
-                                >
-                                  <div className="overflow-x-auto rounded-xl border border-border bg-surface">
-                                    <table className="w-full text-left text-[11px] tabular-nums">
-                                      <thead className="border-b border-border bg-surface-2 text-muted">
-                                        <tr>
-                                          <th className="px-2.5 py-2 font-semibold">
-                                            {activeLapMode === "laps"
-                                              ? "Lap"
-                                              : "Split"}
-                                          </th>
-                                          <th className="px-2.5 py-2 font-semibold">
-                                            Jarak
-                                          </th>
-                                          <th className="px-2.5 py-2 font-semibold">
-                                            Waktu
-                                          </th>
-                                          <th className="px-2.5 py-2 font-semibold">
-                                            Pace
-                                          </th>
-                                          <th className="px-2.5 py-2 font-semibold">
-                                            Detak Jantung
-                                          </th>
-                                          <th className="px-2.5 py-2 font-semibold">
-                                            Cadence
-                                          </th>
-                                        </tr>
-                                      </thead>
-                                      <tbody className="divide-y divide-border">
-                                        {activeLapMode === "laps"
-                                          ? (tel.laps ?? []).map((lap) => {
-                                              const mins = Math.floor(
-                                                lap.durationS / 60,
-                                              );
-                                              const secs = lap.durationS % 60;
-                                              const isFastest =
-                                                fastestLapNum === lap.lapNumber;
-                                              const isPeakHr =
-                                                peakHrLapNum === lap.lapNumber;
-                                              const isRecovery =
-                                                lap.type === "recovery";
-                                              return (
-                                                <tr
-                                                  key={lap.lapNumber}
-                                                  className={
-                                                    isRecovery
-                                                      ? "bg-surface-2/50"
-                                                      : undefined
-                                                  }
-                                                >
-                                                  <td className="px-2.5 py-2 font-semibold whitespace-nowrap text-foreground">
-                                                    Lap {lap.lapNumber}
-                                                    {isRecovery ? (
-                                                      <span className="ml-1.5 rounded bg-zone-easy/15 px-1.5 py-0.5 text-[10px] font-semibold text-zone-easy-strong dark:text-zone-easy">
-                                                        Pulih
-                                                      </span>
-                                                    ) : null}
-                                                  </td>
-                                                  <td className="px-2.5 py-2 whitespace-nowrap text-muted">
-                                                    {lap.distanceM >= 1000
-                                                      ? `${(
-                                                          lap.distanceM / 1000
-                                                        )
-                                                          .toFixed(2)
-                                                          .replace(
-                                                            ".",
-                                                            ",",
-                                                          )} km`
-                                                      : `${lap.distanceM} m`}
-                                                  </td>
-                                                  <td className="px-2.5 py-2 whitespace-nowrap text-muted">
-                                                    {mins}:
-                                                    {String(secs).padStart(
-                                                      2,
-                                                      "0",
-                                                    )}
-                                                  </td>
-                                                  <td
-                                                    className={
-                                                      isFastest
-                                                        ? "bg-accent/10 px-2.5 py-2 font-bold whitespace-nowrap text-accent"
-                                                        : "px-2.5 py-2 font-semibold whitespace-nowrap text-foreground"
-                                                    }
-                                                  >
-                                                    {formatPaceSecPerKmId(
-                                                      lap.paceSecPerKm,
-                                                    )}
-                                                  </td>
-                                                  <td
-                                                    className={
-                                                      isPeakHr
-                                                        ? "px-2.5 py-2 font-bold whitespace-nowrap text-zone-tempo-strong dark:text-zone-tempo"
-                                                        : "px-2.5 py-2 whitespace-nowrap text-muted"
-                                                    }
-                                                  >
-                                                    {lap.avgHr
-                                                      ? `${lap.avgHr}${lap.maxHr ? ` / ${lap.maxHr}` : ""}`
-                                                      : "—"}
-                                                  </td>
-                                                  <td className="px-2.5 py-2 whitespace-nowrap text-muted">
-                                                    {lap.avgCadenceSpm
-                                                      ? `${lap.avgCadenceSpm} spm`
-                                                      : "—"}
-                                                  </td>
-                                                </tr>
-                                              );
-                                            })
-                                          : (tel.kmSplits ?? []).map((sp) => {
-                                              const mins = Math.floor(
-                                                sp.durationS / 60,
-                                              );
-                                              const secs = sp.durationS % 60;
-                                              const isFastest =
-                                                fastestKmLabel === sp.kmLabel;
-                                              const isPeakHr =
-                                                peakHrKmLabel === sp.kmLabel;
-                                              return (
-                                                <tr key={sp.kmLabel}>
-                                                  <td className="px-2.5 py-2 font-semibold whitespace-nowrap text-foreground">
-                                                    {sp.kmLabel}
-                                                  </td>
-                                                  <td className="px-2.5 py-2 whitespace-nowrap text-muted">
-                                                    {(sp.distanceM / 1000)
-                                                      .toFixed(2)
-                                                      .replace(".", ",")}{" "}
-                                                    km
-                                                  </td>
-                                                  <td className="px-2.5 py-2 whitespace-nowrap text-muted">
-                                                    {mins}:
-                                                    {String(secs).padStart(
-                                                      2,
-                                                      "0",
-                                                    )}
-                                                  </td>
-                                                  <td
-                                                    className={
-                                                      isFastest
-                                                        ? "bg-accent/10 px-2.5 py-2 font-bold whitespace-nowrap text-accent"
-                                                        : "px-2.5 py-2 font-semibold whitespace-nowrap text-foreground"
-                                                    }
-                                                  >
-                                                    {formatPaceSecPerKmId(
-                                                      sp.paceSecPerKm,
-                                                    )}
-                                                  </td>
-                                                  <td
-                                                    className={
-                                                      isPeakHr
-                                                        ? "px-2.5 py-2 font-bold whitespace-nowrap text-zone-tempo-strong dark:text-zone-tempo"
-                                                        : "px-2.5 py-2 whitespace-nowrap text-muted"
-                                                    }
-                                                  >
-                                                    {sp.avgHr
-                                                      ? `${sp.avgHr}${sp.maxHr ? ` / ${sp.maxHr}` : ""}`
-                                                      : "—"}
-                                                  </td>
-                                                  <td className="px-2.5 py-2 whitespace-nowrap text-muted">
-                                                    {sp.avgCadenceSpm
-                                                      ? `${sp.avgCadenceSpm} spm`
-                                                      : "—"}
-                                                  </td>
-                                                </tr>
-                                              );
-                                            })}
-                                      </tbody>
-                                    </table>
-                                  </div>
-                                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted">
-                                    <span className="inline-flex items-center gap-1.5">
-                                      <span
-                                        className="h-2 w-2 rounded-full bg-accent"
-                                        aria-hidden="true"
-                                      />
-                                      Pace tercepat
-                                    </span>
-                                    <span className="inline-flex items-center gap-1.5">
-                                      <span
-                                        className="h-2 w-2 rounded-full bg-zone-tempo-strong dark:bg-zone-tempo"
-                                        aria-hidden="true"
-                                      />
-                                      Detak jantung tertinggi
-                                    </span>
-                                    {activeLapMode === "laps" ? (
-                                      <span className="inline-flex items-center gap-1.5">
-                                        <span
-                                          className="h-2 w-2 rounded-full bg-zone-easy-strong dark:bg-zone-easy"
-                                          aria-hidden="true"
-                                        />
-                                        Segmen pemulihan
-                                      </span>
-                                    ) : null}
-                                  </div>
-                                </TelemetrySection>
-                              ) : null}
                             </div>
                           );
                         })()
@@ -1554,6 +1336,237 @@ export function SessionDetailView({
           {matchedActivity ? coachCards : null}
         </div>
       </div>
+
+      {/* Full-Width Lap, Heart Rate & Cadence Breakdown Table */}
+      {matchedActivity?.telemetry &&
+      ((matchedActivity.telemetry.laps?.length ?? 0) > 0 ||
+        (matchedActivity.telemetry.kmSplits?.length ?? 0) > 0)
+        ? (() => {
+            const tel = matchedActivity.telemetry!;
+            const hasLaps = (tel.laps?.length ?? 0) > 0;
+            const hasKm = (tel.kmSplits?.length ?? 0) > 0;
+            const activeLapMode =
+              lapTab === "laps" && hasLaps ? "laps" : hasKm ? "km" : "laps";
+
+            const workLaps = (tel.laps ?? []).filter(
+              (l) =>
+                l.paceSecPerKm > 0 &&
+                l.type !== "recovery" &&
+                l.distanceM >= 200,
+            );
+            const lapPool =
+              workLaps.length > 0
+                ? workLaps
+                : (tel.laps ?? []).filter((l) => l.paceSecPerKm > 0);
+            const fastestLapNum =
+              lapPool.length > 0
+                ? lapPool.reduce((best, l) =>
+                    l.paceSecPerKm < best.paceSecPerKm ? l : best,
+                  ).lapNumber
+                : null;
+            const hrLaps = (tel.laps ?? []).filter((l) => (l.avgHr ?? 0) > 0);
+            const peakHrLapNum =
+              hrLaps.length > 0
+                ? hrLaps.reduce((best, l) =>
+                    (l.avgHr ?? 0) > (best.avgHr ?? 0) ? l : best,
+                  ).lapNumber
+                : null;
+
+            const kmPool = (tel.kmSplits ?? []).filter(
+              (s) => s.paceSecPerKm > 0 && s.distanceM >= 500,
+            );
+            const fastestKmLabel =
+              kmPool.length > 0
+                ? kmPool.reduce((best, s) =>
+                    s.paceSecPerKm < best.paceSecPerKm ? s : best,
+                  ).kmLabel
+                : null;
+            const hrKmPool = (tel.kmSplits ?? []).filter(
+              (s) => (s.avgHr ?? 0) > 0,
+            );
+            const peakHrKmLabel =
+              hrKmPool.length > 0
+                ? hrKmPool.reduce((best, s) =>
+                    (s.avgHr ?? 0) > (best.avgHr ?? 0) ? s : best,
+                  ).kmLabel
+                : null;
+
+            return (
+              <TelemetrySection
+                topBorder
+                className="space-y-3 pt-6"
+                title="Rincian Lap, Detak Jantung & Cadence"
+                action={
+                  hasLaps && hasKm ? (
+                    <SegmentedTabs
+                      ariaLabel="Mode rincian split lari"
+                      layoutGroupId={`lap-mode-${session.id}`}
+                      value={activeLapMode}
+                      onChange={(val) => setLapTab(val as "laps" | "km")}
+                      options={[
+                        { value: "laps", label: "Per Lap Jam" },
+                        { value: "km", label: "Per Km" },
+                      ]}
+                    />
+                  ) : undefined
+                }
+              >
+                <div className="overflow-x-auto rounded-xl border border-border bg-surface">
+                  <table className="w-full text-left text-xs tabular-nums">
+                    <thead className="border-b border-border bg-surface-2 text-muted">
+                      <tr>
+                        <th className="px-3.5 py-2.5 font-semibold">
+                          {activeLapMode === "laps" ? "Lap" : "Split"}
+                        </th>
+                        <th className="px-3.5 py-2.5 font-semibold">Jarak</th>
+                        <th className="px-3.5 py-2.5 font-semibold">Waktu</th>
+                        <th className="px-3.5 py-2.5 font-semibold">Pace</th>
+                        <th className="px-3.5 py-2.5 font-semibold">
+                          Detak Jantung
+                        </th>
+                        <th className="px-3.5 py-2.5 font-semibold">Cadence</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {activeLapMode === "laps"
+                        ? (tel.laps ?? []).map((lap) => {
+                            const mins = Math.floor(lap.durationS / 60);
+                            const secs = lap.durationS % 60;
+                            const isFastest = fastestLapNum === lap.lapNumber;
+                            const isPeakHr = peakHrLapNum === lap.lapNumber;
+                            const isRecovery = lap.type === "recovery";
+                            return (
+                              <tr
+                                key={lap.lapNumber}
+                                className={
+                                  isRecovery ? "bg-surface-2/50" : undefined
+                                }
+                              >
+                                <td className="px-3.5 py-2.5 font-semibold whitespace-nowrap text-foreground">
+                                  Lap {lap.lapNumber}
+                                  {isRecovery ? (
+                                    <span className="ml-1.5 rounded bg-zone-easy/15 px-1.5 py-0.5 text-[10px] font-semibold text-zone-easy-strong dark:text-zone-easy">
+                                      Pulih
+                                    </span>
+                                  ) : null}
+                                </td>
+                                <td className="px-3.5 py-2.5 whitespace-nowrap text-muted">
+                                  {lap.distanceM >= 1000
+                                    ? `${(lap.distanceM / 1000)
+                                        .toFixed(2)
+                                        .replace(".", ",")} km`
+                                    : `${lap.distanceM} m`}
+                                </td>
+                                <td className="px-3.5 py-2.5 whitespace-nowrap text-muted">
+                                  {mins}:{String(secs).padStart(2, "0")}
+                                </td>
+                                <td
+                                  className={
+                                    isFastest
+                                      ? "bg-accent/10 px-3.5 py-2.5 font-bold whitespace-nowrap text-accent"
+                                      : "px-3.5 py-2.5 font-semibold whitespace-nowrap text-foreground"
+                                  }
+                                >
+                                  {formatPaceSecPerKmId(lap.paceSecPerKm)}
+                                </td>
+                                <td
+                                  className={
+                                    isPeakHr
+                                      ? "px-3.5 py-2.5 font-bold whitespace-nowrap text-zone-tempo-strong dark:text-zone-tempo"
+                                      : "px-3.5 py-2.5 whitespace-nowrap text-muted"
+                                  }
+                                >
+                                  {lap.avgHr
+                                    ? `${lap.avgHr}${lap.maxHr ? ` / ${lap.maxHr}` : ""}`
+                                    : "—"}
+                                </td>
+                                <td className="px-3.5 py-2.5 whitespace-nowrap text-muted">
+                                  {lap.avgCadenceSpm
+                                    ? `${lap.avgCadenceSpm} spm`
+                                    : "—"}
+                                </td>
+                              </tr>
+                            );
+                          })
+                        : (tel.kmSplits ?? []).map((sp) => {
+                            const mins = Math.floor(sp.durationS / 60);
+                            const secs = sp.durationS % 60;
+                            const isFastest = fastestKmLabel === sp.kmLabel;
+                            const isPeakHr = peakHrKmLabel === sp.kmLabel;
+                            return (
+                              <tr key={sp.kmLabel}>
+                                <td className="px-3.5 py-2.5 font-semibold whitespace-nowrap text-foreground">
+                                  {sp.kmLabel}
+                                </td>
+                                <td className="px-3.5 py-2.5 whitespace-nowrap text-muted">
+                                  {(sp.distanceM / 1000)
+                                    .toFixed(2)
+                                    .replace(".", ",")}{" "}
+                                  km
+                                </td>
+                                <td className="px-3.5 py-2.5 whitespace-nowrap text-muted">
+                                  {mins}:{String(secs).padStart(2, "0")}
+                                </td>
+                                <td
+                                  className={
+                                    isFastest
+                                      ? "bg-accent/10 px-3.5 py-2.5 font-bold whitespace-nowrap text-accent"
+                                      : "px-3.5 py-2.5 font-semibold whitespace-nowrap text-foreground"
+                                  }
+                                >
+                                  {formatPaceSecPerKmId(sp.paceSecPerKm)}
+                                </td>
+                                <td
+                                  className={
+                                    isPeakHr
+                                      ? "px-3.5 py-2.5 font-bold whitespace-nowrap text-zone-tempo-strong dark:text-zone-tempo"
+                                      : "px-3.5 py-2.5 whitespace-nowrap text-muted"
+                                  }
+                                >
+                                  {sp.avgHr
+                                    ? `${sp.avgHr}${sp.maxHr ? ` / ${sp.maxHr}` : ""}`
+                                    : "—"}
+                                </td>
+                                <td className="px-3.5 py-2.5 whitespace-nowrap text-muted">
+                                  {sp.avgCadenceSpm
+                                    ? `${sp.avgCadenceSpm} spm`
+                                    : "—"}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className="h-2 w-2 rounded-full bg-accent"
+                      aria-hidden="true"
+                    />
+                    Pace tercepat
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className="h-2 w-2 rounded-full bg-zone-tempo-strong dark:bg-zone-tempo"
+                      aria-hidden="true"
+                    />
+                    Detak jantung tertinggi
+                  </span>
+                  {activeLapMode === "laps" ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <span
+                        className="h-2 w-2 rounded-full bg-zone-easy-strong dark:bg-zone-easy"
+                        aria-hidden="true"
+                      />
+                      Segmen pemulihan
+                    </span>
+                  ) : null}
+                </div>
+              </TelemetrySection>
+            );
+          })()
+        : null}
 
       {/* Full-Width Runner Strength & Mobility Exercise Library */}
       <SessionExercisesSection bundle={bundle.exercisesBundle} columns={4} />
