@@ -1724,10 +1724,42 @@ export function SessionDetailView({
                 ? restSet.has(selectedDate)
                 : false;
 
+              const week1Dates = calendarDates.slice(0, 7);
+              const week2Dates = calendarDates.slice(7, 14);
+              const weekRows = [
+                {
+                  label: `Minggu Ini · ${formatIsoDateShortId(week1Dates[0]!)}–${formatIsoDateShortId(week1Dates[6]!)}`,
+                  dates: week1Dates,
+                },
+                {
+                  label: `Minggu Depan · ${formatIsoDateShortId(week2Dates[0]!)}–${formatIsoDateShortId(week2Dates[6]!)}`,
+                  dates: week2Dates,
+                },
+              ];
+
               return (
-                <div className="space-y-3">
-                  <div className="rounded-xl border border-border bg-surface-2 p-2.5">
-                    <div className="mb-1.5 grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-muted">
+                <div className="space-y-3.5">
+                  <div className="space-y-3 rounded-2xl border border-border bg-surface-2 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-medium text-muted">
+                      <span className="inline-flex items-center gap-1">
+                        <span className="h-2 w-2 rounded-full bg-accent" />
+                        Sesi ini
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <span className="h-2 w-2 rounded-full bg-zone-easy-strong dark:bg-zone-easy" />
+                        Easy
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <span className="h-2 w-2 rounded-full bg-zone-tempo-strong dark:bg-zone-tempo" />
+                        Tempo/Long
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <span className="h-2 w-2 rounded-full bg-secondary" />
+                        Rest Day
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-bold tracking-wide text-muted">
                       <span>Sn</span>
                       <span>Sl</span>
                       <span>Rb</span>
@@ -1736,73 +1768,100 @@ export function SessionDetailView({
                       <span>Sb</span>
                       <span>Mg</span>
                     </div>
-                    <div className="grid grid-cols-7 gap-1">
-                      {calendarDates.map((dateIso) => {
-                        const dayNum = Number(dateIso.slice(8, 10));
-                        const isPast = dateIso < bundle.todayIso;
-                        const isCurrent = dateIso === session.date;
-                        const isRest = restSet.has(dateIso);
-                        const dayCands = candsByDate.get(dateIso) ?? [];
-                        const isSelectable =
-                          !isPast && (isRest || dayCands.length > 0);
-                        const isSelected = selectedDate === dateIso;
 
-                        const firstRun = dayCands.find((c) =>
-                          isRunningSessionType(c.type),
-                        );
-                        const badgeText = isCurrent
-                          ? "Sesi"
-                          : isRest
-                            ? "Rest"
-                            : firstRun
-                              ? firstRun.plannedDistanceM
-                                ? `${Math.round(firstRun.plannedDistanceM / 1000)}k`
-                                : "Lari"
-                              : dayCands.length > 0
-                                ? "Lat"
-                                : "—";
+                    {weekRows.map((wk) => (
+                      <div key={wk.label} className="space-y-1.5">
+                        <p className="text-[10px] font-semibold text-muted">
+                          {wk.label}
+                        </p>
+                        <div className="grid grid-cols-7 gap-1.5">
+                          {wk.dates.map((dateIso) => {
+                            const dayNum = Number(dateIso.slice(8, 10));
+                            const isPast = dateIso < bundle.todayIso;
+                            const isCurrent = dateIso === session.date;
+                            const isRest = restSet.has(dateIso);
+                            const dayCands = candsByDate.get(dateIso) ?? [];
+                            const isSelectable =
+                              !isPast && (isRest || dayCands.length > 0);
+                            const isSelected = selectedDate === dateIso;
 
-                        return (
-                          <button
-                            key={dateIso}
-                            type="button"
-                            disabled={!isSelectable}
-                            aria-pressed={isSelected}
-                            onClick={() => {
-                              if (isRest) {
-                                setSwapTargetId(`rest:${dateIso}`);
-                              } else if (dayCands[0]) {
-                                setSwapTargetId(dayCands[0].id);
-                              }
-                            }}
-                            className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-lg border px-1 py-1 text-center transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
-                              !isSelectable
-                                ? "cursor-not-allowed border-transparent opacity-35"
-                                : isSelected
-                                  ? "cursor-pointer border-accent bg-accent/15 text-foreground shadow-sm"
+                            const firstRun = dayCands.find((c) =>
+                              isRunningSessionType(c.type),
+                            );
+                            const isHardRun =
+                              firstRun &&
+                              (firstRun.type === "tempo" ||
+                                firstRun.type === "interval" ||
+                                firstRun.type === "hill_strides" ||
+                                firstRun.type === "long_run");
+
+                            const badgeText = isCurrent
+                              ? "Sesi"
+                              : isRest
+                                ? "Rest"
+                                : firstRun
+                                  ? firstRun.plannedDistanceM
+                                    ? `${Math.round(firstRun.plannedDistanceM / 1000)}k`
+                                    : "Lari"
+                                  : dayCands.length > 0
+                                    ? "Lat"
+                                    : "—";
+
+                            const cellToneClass = !isSelectable
+                              ? "cursor-not-allowed border-transparent bg-surface/40 opacity-35"
+                              : isSelected
+                                ? "cursor-pointer border-accent bg-accent/15 ring-2 ring-accent shadow-sm"
+                                : isCurrent
+                                  ? "cursor-pointer border-accent/45 bg-accent/10 hover:border-accent"
                                   : isRest
-                                    ? "cursor-pointer border-dashed border-border-strong bg-surface hover:border-accent"
-                                    : "cursor-pointer border-border bg-surface hover:bg-surface-3"
-                            }`}
-                          >
-                            <span className="font-mono text-xs font-bold tabular-nums">
-                              {dayNum}
-                            </span>
-                            <span
-                              className={`text-[9px] font-semibold ${
-                                isSelected
-                                  ? "text-accent"
-                                  : isRest
-                                    ? "text-zone-easy-strong dark:text-zone-easy"
-                                    : "text-muted"
-                              }`}
-                            >
-                              {badgeText}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                                    ? "cursor-pointer border-dashed border-secondary/45 bg-secondary/10 hover:border-secondary"
+                                    : isHardRun
+                                      ? "cursor-pointer border-zone-tempo-strong/35 bg-zone-tempo/10 hover:border-zone-tempo-strong dark:border-zone-tempo/40"
+                                      : firstRun
+                                        ? "cursor-pointer border-zone-easy-strong/35 bg-zone-easy/10 hover:border-zone-easy-strong dark:border-zone-easy/40"
+                                        : "cursor-pointer border-accent/30 bg-accent/5 hover:border-accent";
+
+                            const badgeToneClass = isSelected
+                              ? "text-accent"
+                              : isCurrent
+                                ? "text-accent"
+                                : isRest
+                                  ? "text-secondary"
+                                  : isHardRun
+                                    ? "text-zone-tempo-strong dark:text-zone-tempo"
+                                    : firstRun
+                                      ? "text-zone-easy-strong dark:text-zone-easy"
+                                      : "text-muted";
+
+                            return (
+                              <button
+                                key={dateIso}
+                                type="button"
+                                disabled={!isSelectable}
+                                aria-pressed={isSelected}
+                                onClick={() => {
+                                  if (isRest) {
+                                    setSwapTargetId(`rest:${dateIso}`);
+                                  } else if (dayCands[0]) {
+                                    setSwapTargetId(dayCands[0].id);
+                                  }
+                                }}
+                                className={`flex min-h-[58px] flex-col items-center justify-center gap-0.5 rounded-xl border px-1 py-1.5 text-center transition-all focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${cellToneClass}`}
+                              >
+                                <span className="font-mono text-xs font-extrabold text-foreground tabular-nums">
+                                  {dayNum}
+                                </span>
+                                <span
+                                  className={`text-[10px] font-bold ${badgeToneClass}`}
+                                >
+                                  {badgeText}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
                   </div>
 
                   {selectedDate ? (

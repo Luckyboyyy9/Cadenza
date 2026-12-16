@@ -52,13 +52,84 @@ function formatEquipmentList(equipment: string[]): string {
   return equipment.map((e) => EXERCISE_EQUIPMENT_LABELS[e] ?? e).join(", ");
 }
 
+const SPECIFIC_PRESCRIPTIONS: Record<
+  string,
+  { setsReps: string; rest: string }
+> = {
+  "bulgarian-split-squat": {
+    setsReps: "3 set × 8–10 rep / kaki",
+    rest: "Istirahat 60–90 detik",
+  },
+  "single-leg-rdl": {
+    setsReps: "3 set × 8–10 rep / kaki",
+    rest: "Istirahat 60 detik",
+  },
+  "glute-bridge-single": {
+    setsReps: "3 set × 10–12 rep / kaki",
+    rest: "Istirahat 45–60 detik",
+  },
+  "bent-knee-calf-raise": {
+    setsReps: "3 set × 12–15 rep / kaki",
+    rest: "Istirahat 45 detik",
+  },
+  "side-lying-hip-abduction": {
+    setsReps: "3 set × 12–15 rep / sisi",
+    rest: "Istirahat 45 detik",
+  },
+  "dead-bug": {
+    setsReps: "3 set × 10–12 rep / sisi",
+    rest: "Istirahat 45 detik",
+  },
+};
+
+function getRecommendedPrescription(
+  exercise: ExerciseItem,
+  mode: "primary" | "warmup",
+): { setsReps: string; rest: string } {
+  if (mode === "warmup") {
+    if (exercise.category === "plyometrics") {
+      return { setsReps: "2 set × 20–30 m", rest: "Istirahat 30 detik" };
+    }
+    if (exercise.category === "mobility" || exercise.category === "yoga") {
+      return {
+        setsReps: "1–2 set × 8–10 rep / sisi",
+        rest: "Gerak terkontrol",
+      };
+    }
+    return { setsReps: "2 set × 10 rep / sisi", rest: "Istirahat 30 detik" };
+  }
+
+  const specific = SPECIFIC_PRESCRIPTIONS[exercise.slug];
+  if (specific) return specific;
+
+  if (exercise.category === "strength") {
+    return { setsReps: "3 set × 10–12 repetisi", rest: "Istirahat 60 detik" };
+  }
+  if (exercise.category === "pilates") {
+    return { setsReps: "3 set × 10–12 rep / sisi", rest: "Istirahat 45 detik" };
+  }
+  if (exercise.category === "plyometrics") {
+    return {
+      setsReps: "3 set × 15–20 kontak / sisi",
+      rest: "Istirahat 60 detik",
+    };
+  }
+  return {
+    setsReps: "2–3 set × 8–10 rep atau tahan 30–45 dtk",
+    rest: "Napas tenang",
+  };
+}
+
 function ExerciseGridCard({
   exercise,
+  mode,
   onSelect,
 }: {
   exercise: ExerciseItem;
+  mode: "primary" | "warmup";
   onSelect: (ex: ExerciseItem) => void;
 }) {
+  const prescription = getRecommendedPrescription(exercise, mode);
   return (
     <article className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface-2 transition-colors hover:border-border-strong/30">
       <div className="p-2.5 pb-0">
@@ -96,6 +167,10 @@ function ExerciseGridCard({
 
           <p className="line-clamp-1 font-sans text-xs text-muted">
             {formatMuscleList(exercise.muscles)}
+          </p>
+
+          <p className="rounded-lg border-l-2 border-accent bg-accent/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-accent">
+            {prescription.setsReps}
           </p>
         </div>
 
@@ -275,6 +350,7 @@ export function SessionExercisesSection({
           <ExerciseGridCard
             key={exercise.id}
             exercise={exercise}
+            mode={bundle.mode}
             onSelect={setSelectedExercise}
           />
         ))}
@@ -324,6 +400,21 @@ export function SessionExercisesSection({
               className="aspect-[16/10] w-full"
               sizes="(max-width: 640px) 100vw, 480px"
             />
+
+            <div className="rounded-2xl border border-l-4 border-border border-l-accent bg-accent/10 p-3.5 text-xs">
+              <p className="font-semibold text-accent">
+                Target Set &amp; Repetisi
+              </p>
+              <p className="mt-1 font-mono text-sm font-bold text-foreground">
+                {
+                  getRecommendedPrescription(selectedExercise, bundle.mode)
+                    .setsReps
+                }
+              </p>
+              <p className="mt-0.5 text-[11px] text-muted">
+                {getRecommendedPrescription(selectedExercise, bundle.mode).rest}
+              </p>
+            </div>
 
             <div className="space-y-2 rounded-2xl border border-border bg-surface-2 p-3.5 text-xs">
               <p className="font-semibold text-foreground">Cara Melakukan</p>
