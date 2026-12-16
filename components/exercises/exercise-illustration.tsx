@@ -3,6 +3,10 @@
 import * as React from "react";
 import Image from "next/image";
 import { Dumbbell, Pause, Play } from "lucide-react";
+import {
+  SvgAthleteDemo,
+  type MovementPhase,
+} from "@/components/exercises/svg-athlete-demo";
 
 interface ExerciseIllustrationProps {
   slug: string;
@@ -14,15 +18,23 @@ interface ExerciseIllustrationProps {
   compactControls?: boolean;
 }
 
+/** Slugs that currently have 2D SVG athletic human animation demos. */
+const AVAILABLE_EXERCISE_SVG_SLUGS = new Set<string>(["bulgarian-split-squat"]);
+
 /** Slugs that currently have verified MP4 demo clips under /exercises/videos/. */
-const AVAILABLE_EXERCISE_VIDEO_SLUGS = new Set<string>([
-  "bulgarian-split-squat",
-]);
+const AVAILABLE_EXERCISE_VIDEO_SLUGS = new Set<string>([]);
+
+const PHASE_LABELS: Record<MovementPhase, string> = {
+  start: "Posisi Awal",
+  eccentric: "Turun Terkontrol",
+  peak: "Posisi Puncak",
+  concentric: "Dorong Naik",
+};
 
 /**
- * Displays looping MP4 exercise demonstration videos when available, with
- * automatic fallback to real human athlete start & peak demonstration photos
- * and a Pause/Play control respecting prefers-reduced-motion.
+ * Displays interactive 2D SVG human athlete animations or MP4 demonstration
+ * videos when available, with automatic fallback to real human athlete start &
+ * peak demonstration photos and a Pause/Play control respecting prefers-reduced-motion.
  */
 export function ExerciseIllustration({
   slug,
@@ -33,6 +45,7 @@ export function ExerciseIllustration({
   compactControls = false,
 }: ExerciseIllustrationProps) {
   const [frame, setFrame] = React.useState<0 | 1>(0);
+  const [svgPhase, setSvgPhase] = React.useState<MovementPhase>("start");
   const [isPlaying, setIsPlaying] = React.useState(autoPlay);
   const [loadedPeakSlug, setLoadedPeakSlug] = React.useState<string | null>(
     null,
@@ -43,12 +56,17 @@ export function ExerciseIllustration({
   );
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
 
+  const hasSvgDemo = AVAILABLE_EXERCISE_SVG_SLUGS.has(slug);
   const hasVideo =
-    AVAILABLE_EXERCISE_VIDEO_SLUGS.has(slug) && videoFailedSlug !== slug;
+    !hasSvgDemo &&
+    AVAILABLE_EXERCISE_VIDEO_SLUGS.has(slug) &&
+    videoFailedSlug !== slug;
   const frame1Loaded = loadedPeakSlug === slug;
   const failed = failedSlug === slug;
 
   React.useEffect(() => {
+    if (hasSvgDemo) return;
+
     const prefersReducedMotion =
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -71,9 +89,9 @@ export function ExerciseIllustration({
       setFrame((prev) => (prev === 0 ? 1 : 0));
     }, 1100);
     return () => window.clearInterval(timer);
-  }, [hasVideo, isPlaying, failed]);
+  }, [hasSvgDemo, hasVideo, isPlaying, failed]);
 
-  if (failed && !hasVideo) {
+  if (failed && !hasVideo && !hasSvgDemo) {
     return (
       <div
         className={`flex items-center justify-center rounded-xl border border-border bg-surface-3 text-muted ${className}`}
@@ -85,19 +103,30 @@ export function ExerciseIllustration({
   }
 
   const showPeak = frame === 1 && frame1Loaded;
-  const statusLabel = hasVideo
+  const statusLabel = hasSvgDemo
     ? isPlaying
-      ? "Video Gerakan"
-      : "Video Dijeda"
-    : frame === 0
-      ? "Posisi Awal"
-      : "Posisi Puncak";
+      ? PHASE_LABELS[svgPhase]
+      : "Animasi Dijeda"
+    : hasVideo
+      ? isPlaying
+        ? "Video Gerakan"
+        : "Video Dijeda"
+      : frame === 0
+        ? "Posisi Awal"
+        : "Posisi Puncak";
 
   return (
     <div
       className={`group relative overflow-hidden rounded-xl border border-border bg-surface-3 ${className}`}
     >
-      {hasVideo ? (
+      {hasSvgDemo ? (
+        <SvgAthleteDemo
+          slug={slug}
+          name={name}
+          isPlaying={isPlaying}
+          onPhaseChange={setSvgPhase}
+        />
+      ) : hasVideo ? (
         <video
           ref={videoRef}
           src={`/exercises/videos/${slug}.mp4`}
@@ -153,11 +182,15 @@ export function ExerciseIllustration({
           <span className="inline-flex items-center gap-1.5 rounded-md bg-ink/80 px-2 py-0.5 font-sans text-[10px] font-semibold text-white backdrop-blur-sm">
             <span
               className={`h-1.5 w-1.5 rounded-full ${
-                hasVideo
-                  ? "bg-accent"
-                  : frame === 0
+                hasSvgDemo
+                  ? svgPhase === "peak"
                     ? "bg-volt"
-                    : "bg-secondary"
+                    : "bg-accent"
+                  : hasVideo
+                    ? "bg-accent"
+                    : frame === 0
+                      ? "bg-volt"
+                      : "bg-secondary"
               }`}
               aria-hidden="true"
             />
@@ -171,6 +204,10 @@ export function ExerciseIllustration({
           type="button"
           onClick={(e) => {
             e.stopPropagation();
+            if (hasSvgDemo) {
+              setIsPlaying((prev) => !prev);
+              return;
+            }
             if (hasVideo) {
               const video = videoRef.current;
               if (isPlaying) {
