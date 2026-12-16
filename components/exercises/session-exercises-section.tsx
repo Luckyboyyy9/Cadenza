@@ -416,6 +416,23 @@ export function SessionExercisesSection({
               </p>
             </div>
 
+            <div className="space-y-1.5 rounded-2xl border border-l-4 border-border border-l-secondary bg-secondary/10 p-3.5 text-xs">
+              <p className="font-semibold text-secondary">
+                Progresi di Rumah (Tanpa Alat)
+              </p>
+              <ul className="space-y-1 leading-relaxed text-foreground">
+                <li>
+                  • Turun perlahan <strong>3–4 detik</strong> dan tahan{" "}
+                  <strong>2 detik</strong> di posisi puncak/bawah bila terasa
+                  ringan.
+                </li>
+                <li>
+                  • Naikkan repetisi bertahap ke rentang atas atau tambah beban
+                  seadanya (mis. tas berisi buku/botol air) saat RPE &lt; 4.
+                </li>
+              </ul>
+            </div>
+
             <div className="space-y-2 rounded-2xl border border-border bg-surface-2 p-3.5 text-xs">
               <p className="font-semibold text-foreground">Cara Melakukan</p>
               <p className="leading-relaxed text-foreground">
