@@ -111,9 +111,10 @@ Proyek Stitch: Cadenza, ID 15753568771127320977
 Gunakan skill yang relevan di `.agents/skills/` sebelum mengerjakan tugas pada domain terkait:
 
 - **Database, Migrasi & RLS (Prompt 0.3+):** `supabase-postgres-best-practices` (plus skill resmi `supabase`) — wajib `(SELECT auth.uid()) = user_id`, `TO authenticated`, `WITH CHECK`, indeks berawalan `user_id`, dan audit `get_advisors`.
-- **Mesin Latihan & Kontrak TS (Fase 1+):** `typescript-strict-contracts`, `superpowers-systematic-debugging`, `incremental-implementation`, `code-review-and-quality`.
-- **UI, Mobile & Aksesibilitas (Fase 2 & 6):** `vercel-react-best-practices`, `frontend-ui-engineering`, `emil-design-eng`, `taste-design`, `mobile-responsive`, `responsive-craft`, `accessibility-engineering`, `performance-optimization`, `webapp-testing`, serta suite `antislop` (`antislop`, `antislop-ui`, `antislop-copywriting`, `antislop-layoutmobile`, `antislop-code`).
-- **Keamanan, Auth, Webhook & LLM (Prompt 0.3, Fase 4 & 5):** `security-and-hardening`, `sharp-edges` (dan `threat-model` global).
+- **Mesin Latihan, Next.js & Kontrak TS (Fase 1+):** `typescript-strict-contracts`, `nextjs-turbopack`, `superpowers-systematic-debugging`, `incremental-implementation`, `search-first`, `code-review-and-quality`.
+- **UI, Mobile, Aksesibilitas & Alur Klik (Fase 2 & 6):** `vercel-react-best-practices`, `frontend-ui-engineering`, `emil-design-eng`, `taste-design`, `mobile-responsive`, `responsive-craft`, `accessibility-engineering`, `performance-optimization`, `webapp-testing`, `e2e-testing`, `click-path-audit`, serta suite `antislop` (`antislop`, `antislop-ui`, `antislop-copywriting`, `antislop-layoutmobile`, `antislop-code`).
+- **Keamanan, Auth, Webhook, Audit Produksi & LLM (Prompt 0.3, Fase 4 & 5):** `security-and-hardening`, `sharp-edges`, `cost-aware-llm-pipeline`, `production-audit`, `web-perimeter-owasp-2025-audit` (dan `threat-model` global).
+- **Verifikasi & Pengujian Regresi:** `verification-loop`, `ai-regression-testing` (dijalankan bersama `./scripts/verify_all.sh`).
 - **Ilustrasi Gerakan Strength/Mobility (Fase 5.1):** `create-svg-illustrations`.
 
 <!-- BEGIN:nextjs-agent-rules -->
