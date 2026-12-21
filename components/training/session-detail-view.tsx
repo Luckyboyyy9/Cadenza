@@ -839,61 +839,6 @@ export function SessionDetailView({
                           const maxZoneSec = zoneTimes
                             .slice(0, 5)
                             .reduce((max, s) => (s > max ? s : max), 0);
-                          const hasLaps = (tel.laps?.length ?? 0) > 0;
-                          const hasKm = (tel.kmSplits?.length ?? 0) > 0;
-                          const activeLapMode =
-                            lapTab === "laps" && hasLaps
-                              ? "laps"
-                              : hasKm
-                                ? "km"
-                                : "laps";
-
-                          const workLaps = (tel.laps ?? []).filter(
-                            (l) =>
-                              l.paceSecPerKm > 0 &&
-                              l.type !== "recovery" &&
-                              l.distanceM >= 200,
-                          );
-                          const lapPool =
-                            workLaps.length > 0
-                              ? workLaps
-                              : (tel.laps ?? []).filter(
-                                  (l) => l.paceSecPerKm > 0,
-                                );
-                          const fastestLapNum =
-                            lapPool.length > 0
-                              ? lapPool.reduce((best, l) =>
-                                  l.paceSecPerKm < best.paceSecPerKm ? l : best,
-                                ).lapNumber
-                              : null;
-                          const hrLaps = (tel.laps ?? []).filter(
-                            (l) => (l.avgHr ?? 0) > 0,
-                          );
-                          const peakHrLapNum =
-                            hrLaps.length > 0
-                              ? hrLaps.reduce((best, l) =>
-                                  (l.avgHr ?? 0) > (best.avgHr ?? 0) ? l : best,
-                                ).lapNumber
-                              : null;
-
-                          const kmPool = (tel.kmSplits ?? []).filter(
-                            (s) => s.paceSecPerKm > 0 && s.distanceM >= 500,
-                          );
-                          const fastestKmLabel =
-                            kmPool.length > 0
-                              ? kmPool.reduce((best, s) =>
-                                  s.paceSecPerKm < best.paceSecPerKm ? s : best,
-                                ).kmLabel
-                              : null;
-                          const hrKmPool = (tel.kmSplits ?? []).filter(
-                            (s) => (s.avgHr ?? 0) > 0,
-                          );
-                          const peakHrKmLabel =
-                            hrKmPool.length > 0
-                              ? hrKmPool.reduce((best, s) =>
-                                  (s.avgHr ?? 0) > (best.avgHr ?? 0) ? s : best,
-                                ).kmLabel
-                              : null;
 
                           return (
                             <div className="space-y-3 pt-1">

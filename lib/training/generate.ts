@@ -1760,11 +1760,6 @@ export function generatePlan(input: PlanInput): GeneratedPlan {
           ? 2
           : 1;
 
-      const weekPhaseQualitySeq =
-        canDoQuality && qualityDayIndices.length > 0
-          ? phaseQualityCounts[meta.phase]
-          : 0;
-      const weekGlobalQualitySeq = globalQualitySeq;
       if (canDoQuality && qualityDayIndices.length > 0) {
         phaseQualityCounts[meta.phase] += 1;
         globalQualitySeq += 1;
