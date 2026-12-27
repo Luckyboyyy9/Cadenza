@@ -6,6 +6,7 @@ import {
 import {
   buildSanitizedCoachContext,
   generateFallbackCoachExplanation,
+  parseAndSanitizeCoachJson,
   type RawCoachCandidateLog,
   type SanitizedCoachContext,
 } from "@/lib/coach/prompt-firewall";
@@ -71,9 +72,7 @@ async function callGeminiProvider(
   const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!rawText) return null;
 
-  const parsedJson = JSON.parse(rawText) as unknown;
-  const validated = coachExplanationSchema.safeParse(parsedJson);
-  return validated.success ? validated.data : null;
+  return parseAndSanitizeCoachJson(rawText);
 }
 
 async function callOpenAiCompatibleProvider(options: {
@@ -112,9 +111,7 @@ async function callOpenAiCompatibleProvider(options: {
   const rawText = payload.choices?.[0]?.message?.content;
   if (!rawText) return null;
 
-  const parsedJson = JSON.parse(rawText) as unknown;
-  const validated = coachExplanationSchema.safeParse(parsedJson);
-  return validated.success ? validated.data : null;
+  return parseAndSanitizeCoachJson(rawText);
 }
 
 const DEFAULT_MONTHLY_LLM_MAX_CALLS = 1_500;

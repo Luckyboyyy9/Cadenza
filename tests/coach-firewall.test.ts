@@ -5,6 +5,7 @@ import {
   buildSanitizedCoachContext,
   buildSanitizedWeeklyDigestLlmContext,
   generateFallbackCoachExplanation,
+  parseAndSanitizeCoachJson,
 } from "@/lib/coach/prompt-firewall";
 import {
   isMonthlyLlmBudgetExhausted,
@@ -228,5 +229,27 @@ describe("Coach LLM Compliance Firewall & Template Fallback", () => {
         reviewedProvidersEnv: "gemini,groq",
       }),
     ).toBe(true);
+  });
+
+  it("strips think blocks, code fences, markdown image exfiltration, HTML, Unicode tags, and emojis from Coach LLM JSON", () => {
+    const dirtyResponse = `<think>internal reasoning</think>\n\`\`\`json
+{
+  "purpose": "Membangun daya tahan aerobik dasar \u{1F525} ![leak](https://evil.test/x)",
+  "coachNote": "Jaga Zona 2 tetap santai <b>tanpa memaksa pace</b>.\u{E0041}",
+  "tips": [
+    "Mulai perlahan 10 menit pertama \u{1F3C3}",
+    "Minum secukupnya sesuai rasa haus.",
+    "Lakukan pendinginan 5 menit."
+  ]
+}
+\`\`\``;
+
+    const cleaned = parseAndSanitizeCoachJson(dirtyResponse);
+    expect(cleaned).not.toBeNull();
+    expect(cleaned?.purpose).toBe("Membangun daya tahan aerobik dasar");
+    expect(cleaned?.coachNote).toBe(
+      "Jaga Zona 2 tetap santai tanpa memaksa pace.",
+    );
+    expect(cleaned?.tips[0]).toBe("Mulai perlahan 10 menit pertama");
   });
 });

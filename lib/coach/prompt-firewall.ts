@@ -1,4 +1,7 @@
-import type { CoachExplanation } from "@/lib/coach/explain-schema";
+import {
+  coachExplanationSchema,
+  type CoachExplanation,
+} from "@/lib/coach/explain-schema";
 import type { SessionType, TrainingPhase } from "@/types/training";
 
 export interface RawCoachCandidateLog {
@@ -327,4 +330,65 @@ export function generateFallbackCoachExplanation(
         ],
       };
   }
+}
+
+const UNICODE_TAG_BLOCK_RE = /[\u{E0000}-\u{E007F}]/gu;
+const EMOJI_STRIP_RE =
+  /[\u{1F300}-\u{1F5FF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{1F700}-\u{1F77F}\u{1F900}-\u{1F9FF}\u{1FA70}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu;
+const THINK_BLOCK_RE = /<think>[\s\S]*?<\/think>/gi;
+const MARKDOWN_IMAGE_RE = /!\[[^\]]*\]\([^)]*\)/g;
+const HTML_TAG_RE = /<\/?[a-zA-Z][^>]*>/g;
+
+/**
+ * Strips leaked reasoning blocks (<think>), invisible Unicode Tag smuggling,
+ * markdown image exfiltration payloads, HTML tags, and emojis from LLM strings
+ * (adapted from KORA promptfoo-ai-eval & Claude-BugHunter).
+ */
+export function sanitizeCoachLlmText(value: string): string {
+  return value
+    .replace(THINK_BLOCK_RE, " ")
+    .replace(UNICODE_TAG_BLOCK_RE, "")
+    .replace(MARKDOWN_IMAGE_RE, "")
+    .replace(HTML_TAG_RE, "")
+    .replace(EMOJI_STRIP_RE, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Parses raw LLM response text (handling optional <think> blocks or ```json fences),
+ * validates strict schema, and sanitizes every output field cleanly.
+ */
+export function parseAndSanitizeCoachJson(
+  rawText: string,
+): CoachExplanation | null {
+  const withoutThink = rawText
+    .replace(THINK_BLOCK_RE, "")
+    .replace(UNICODE_TAG_BLOCK_RE, "")
+    .trim();
+  const unfenced = withoutThink
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+
+  let parsedJson: unknown;
+  try {
+    parsedJson = JSON.parse(unfenced) as unknown;
+  } catch {
+    return null;
+  }
+
+  const validated = coachExplanationSchema.safeParse(parsedJson);
+  if (!validated.success) return null;
+
+  const cleaned: CoachExplanation = {
+    purpose: sanitizeCoachLlmText(validated.data.purpose),
+    coachNote: sanitizeCoachLlmText(validated.data.coachNote),
+    tips: validated.data.tips
+      .map((tip) => sanitizeCoachLlmText(tip))
+      .filter((tip) => tip.length >= 4),
+  };
+
+  const revalidated = coachExplanationSchema.safeParse(cleaned);
+  return revalidated.success ? revalidated.data : null;
 }

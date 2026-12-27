@@ -1,0 +1,16 @@
+title = "Cadenza Gitleaks Secret Scanning Config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allowlist non-secret lockfiles, public assets, and test fixtures"
+paths = [
+  '''package-lock\.json$''',
+  '''\.env\.example$''',
+  '''public/''',
+  '''tests/''',
+]
+regexes = [
+  '''ci-ephemeral-test-key-minimum-32-chars!!''',
+]
