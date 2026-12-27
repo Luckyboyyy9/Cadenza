@@ -383,6 +383,15 @@ export async function sendCoachChatTurn(options: {
     dataPeriod = safetyCheck.response.dataPeriod;
     metricsUsed = safetyCheck.response.metricsUsed;
   } else {
+    const monthStartIso = `${new Date().toISOString().slice(0, 7)}-01T00:00:00.000Z`;
+    const { count: monthLlmCount } = await options.supabase
+      .from("coach_chat_messages")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", options.userId)
+      .eq("role", "assistant")
+      .eq("source", "llm")
+      .gte("created_at", monthStartIso);
+
     const rawLlmText = await runConfiguredLlmTextCascade({
       systemPrompt: buildInteractiveCoachSystemPrompt(),
       userPrompt: [
@@ -390,6 +399,7 @@ export async function sendCoachChatTurn(options: {
         `Konteks terstruktur (bebas identitas, bebas GPS, dan bebas data Strava):\n${JSON.stringify(loaded.context)}`,
       ].join("\n\n"),
       userId: options.userId,
+      monthCallsUsed: monthLlmCount ?? 0,
       temperature: 0.25,
     });
 

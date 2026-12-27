@@ -39,8 +39,9 @@ export interface RaceDayPlan {
 
 function formatHoursMinutes(seconds: number): string {
   const safeS = Math.max(600, Math.round(seconds));
-  const hrs = Math.floor(safeS / 3600);
-  const mins = Math.round((safeS % 3600) / 60);
+  const totalMins = Math.max(10, Math.round(safeS / 60));
+  const hrs = Math.floor(totalMins / 60);
+  const mins = totalMins % 60;
   if (hrs <= 0) return `${mins} menit`;
   return mins > 0 ? `${hrs} jam ${mins} menit` : `${hrs} jam`;
 }

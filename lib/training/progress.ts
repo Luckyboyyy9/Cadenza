@@ -196,8 +196,9 @@ export function computeGradeAdjustedPaceSecPerKm(options: {
 }
 
 export function formatPaceSecPerKmId(secPerKm: number): string {
-  const m = Math.floor(secPerKm / 60);
-  const s = Math.round(secPerKm % 60);
+  const rounded = Math.max(0, Math.round(secPerKm));
+  const m = Math.floor(rounded / 60);
+  const s = rounded % 60;
   return `${m}:${String(s).padStart(2, "0")}/km`;
 }
 

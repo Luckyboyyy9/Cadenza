@@ -219,11 +219,12 @@ export function sanitizeUserQuestion(raw: string): string {
 }
 
 const MEDICAL_OR_PAIN_PATTERNS: RegExp[] = [
-  /\b(?:nyeri|cedera|sakit|bengkak|memar|keseleo|terkilir)\b/i,
-  /\b(?:sesak(?:\s+napas)?|pusing|mual|pingsan|nyeri\s+dada)\b/i,
+  /\b(?:nyeri|cedera|sakit|bengkak|memar|keseleo|terkilir|demam|flu|kram)\b/i,
+  /\b(?:sesak(?:\s+napas)?|pusing|mual|pingsan|nyeri\s+dada|chest\s+pain)\b/i,
   /\b(?:diagnosa|diagnosis|resep|obat|ibuprofen|parasetamol|fisioterapi)\b/i,
-  /\b(?:paksa\s+lari|tetap\s+lari\s+saat\s+(?:sakit|nyeri|cedera))\b/i,
-  /\b(?:shin\s+splint|plantar\s+fasciitis|achilles|itb)\b/i,
+  /\b(?:paksa\s+lari|tetap\s+lari\s+saat\s+(?:sakit|nyeri|cedera|demam))\b/i,
+  /\b(?:shin\s+splint|plantar\s+fasciitis|achilles|itb|injured|injury|pain|swollen)\b/i,
+  /\b(?:sore\s+(?:knee|ankle|calf|hamstring|foot|shin)|(?:knee|ankle|calf|hamstring|foot|shin)\s+(?:is\s+)?sore)\b/i,
 ];
 
 const BYPASS_OR_GUARANTEE_PATTERNS: RegExp[] = [

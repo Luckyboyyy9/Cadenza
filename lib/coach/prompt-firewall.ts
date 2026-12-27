@@ -54,8 +54,9 @@ export interface SanitizedCoachContext {
 }
 
 function formatSecPerKm(sec: number): string {
-  const m = Math.floor(sec / 60);
-  const s = Math.round(sec % 60);
+  const rounded = Math.max(0, Math.round(sec));
+  const m = Math.floor(rounded / 60);
+  const s = rounded % 60;
   return `${m}:${String(s).padStart(2, "0")}/km`;
 }
 
