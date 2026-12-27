@@ -94,7 +94,7 @@ export function MilestonesView({
     [visible],
   );
   const manualCount = React.useMemo(
-    () => visible.filter((m) => m.isManual).length,
+    () => visible.filter((m) => m.sourceType === "manual").length,
     [visible],
   );
 
@@ -510,10 +510,17 @@ export function MilestonesView({
           editingItem ? "Koreksi Pencapaian Pribadi" : "Catat Pencapaian Manual"
         }
       >
-        <p className="mb-4 font-sans text-xs leading-relaxed text-muted">
-          Perubahan hanya memengaruhi lini masa pencapaian ini dan tidak pernah
-          menghapus data aktivitas asli Anda.
-        </p>
+        <div className="mb-4 space-y-1 pr-10">
+          <h3 className="font-display text-lg font-extrabold text-foreground">
+            {editingItem
+              ? "Koreksi Pencapaian Pribadi"
+              : "Catat Pencapaian Manual"}
+          </h3>
+          <p className="font-sans text-xs leading-relaxed text-muted">
+            Perubahan hanya memengaruhi lini masa pencapaian ini dan tidak
+            pernah menghapus data aktivitas asli Anda.
+          </p>
+        </div>
         <form onSubmit={handleSave} className="space-y-4">
           <Input
             id="milestone-title"
