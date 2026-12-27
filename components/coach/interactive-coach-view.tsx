@@ -375,11 +375,16 @@ export function InteractiveCoachView({
         title="Hapus Seluruh Riwayat Coach?"
       >
         <div className="space-y-4">
-          <p className="text-xs leading-relaxed text-muted">
-            Seluruh pesan percakapan di Coach akan dihapus permanen dari akun
-            Anda. Riwayat aktivitas lari, rencana latihan, dan hasil lomba tetap
-            tersimpan.
-          </p>
+          <div className="space-y-1">
+            <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground">
+              Hapus Seluruh Riwayat Coach?
+            </h2>
+            <p className="text-xs leading-relaxed text-muted">
+              Seluruh pesan percakapan di Coach akan dihapus permanen dari akun
+              Anda. Riwayat aktivitas lari, rencana latihan, dan hasil lomba
+              tetap tersimpan.
+            </p>
+          </div>
           <CalloutNote
             tone="warning"
             className="flex items-start gap-2 text-xs"

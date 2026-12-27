@@ -14,6 +14,7 @@ const PROTECTED_PREFIXES = [
   "/plan",
   "/progress",
   "/profile",
+  "/coach",
   "/onboarding",
 ];
 

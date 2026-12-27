@@ -43,7 +43,9 @@ export function ShareRaceCardSheet({
     DEFAULT_RACE_CARD_PRIVACY,
   );
   const [exporting, setExporting] = React.useState(false);
-  const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const [canvasNode, setCanvasNode] = React.useState<HTMLCanvasElement | null>(
+    null,
+  );
 
   const model = React.useMemo(
     () => (race ? buildShareableRaceCardModel(race, options) : null),
@@ -51,9 +53,9 @@ export function ShareRaceCardSheet({
   );
 
   React.useEffect(() => {
-    if (!open || !model || !canvasRef.current) return;
+    if (!open || !model || !canvasNode) return;
     let active = true;
-    void renderRaceCardToCanvas(canvasRef.current, model).catch(() => {
+    void renderRaceCardToCanvas(canvasNode, model).catch(() => {
       if (active) {
         toast.error("Gagal merender pratinjau kartu lomba.");
       }
@@ -61,7 +63,7 @@ export function ShareRaceCardSheet({
     return () => {
       active = false;
     };
-  }, [open, model]);
+  }, [open, model, canvasNode]);
 
   const handleDownloadPng = async () => {
     if (!model || exporting) return;
@@ -138,10 +140,15 @@ export function ShareRaceCardSheet({
       title="Kartu Bagikan Hasil Lomba (9:16)"
     >
       <div className="space-y-5">
-        <p className="text-xs leading-relaxed text-muted">
-          Dirender lokal di browser Anda dalam format 1080 × 1920 piksel tanpa
-          mengirim data ke layanan luar.
-        </p>
+        <div className="space-y-1">
+          <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground">
+            Kartu Bagikan Hasil Lomba (9:16)
+          </h2>
+          <p className="text-xs leading-relaxed text-muted">
+            Dirender lokal di browser Anda dalam format 1080 × 1920 piksel tanpa
+            mengirim data ke layanan luar.
+          </p>
+        </div>
         {/* Privacy Guarantee Notice */}
         <CalloutNote tone="neutral" className="flex items-start gap-2 text-xs">
           <ShieldCheck
@@ -160,7 +167,7 @@ export function ShareRaceCardSheet({
           <div className="flex justify-center sm:col-span-6">
             <div className="w-full max-w-[240px] overflow-hidden rounded-2xl border border-border bg-surface-2 shadow-sm">
               <canvas
-                ref={canvasRef}
+                ref={setCanvasNode}
                 aria-label={`Pratinjau kartu 9:16 untuk ${model.eventTitle}`}
                 className="block aspect-[9/16] h-auto w-full"
               />
