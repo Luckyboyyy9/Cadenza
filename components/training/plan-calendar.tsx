@@ -7,10 +7,12 @@ import { toast } from "sonner";
 import {
   ArrowRight,
   Calendar as CalendarIcon,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Coffee,
   Crown,
+  Flag,
   Loader2,
   Mountain,
   Pencil,
@@ -20,6 +22,7 @@ import {
   ShieldCheck,
   Trash2,
   Trophy,
+  Watch,
 } from "lucide-react";
 import {
   DAY_SHORT_MON_FIRST,
@@ -33,12 +36,15 @@ import {
   type ZoneStyleVariant,
 } from "@/lib/i18n/training-ui";
 import {
-  buildMonthGrid,
   isRunningSessionType,
   type DbPlanWeekRow,
   type DbSessionLogSummary,
   type DbSessionRow,
 } from "@/lib/training/dashboard";
+import {
+  buildIntegratedCalendarData,
+  type IntegratedCalendarActivity,
+} from "@/lib/training/calendar-v2";
 import {
   addDaysIso,
   diffDaysIso,
@@ -77,9 +83,11 @@ import { SessionCard } from "./session-card";
 
 interface PlanCalendarProps {
   todayIso: string;
+  timezone?: string;
   weeks: DbPlanWeekRow[];
   sessions: DbSessionRow[];
   logs: DbSessionLogSummary[];
+  calendarActivities?: IntegratedCalendarActivity[];
   raceDate: string | null;
   trainingZones?: TrainingZones | null;
   goalMeta?: {
@@ -168,16 +176,23 @@ function summarizePlanPhaseRoadmap(weeks: DbPlanWeekRow[]): string {
  */
 export function PlanCalendar({
   todayIso,
+  timezone = "Asia/Jakarta",
   weeks,
   sessions,
   logs,
+  calendarActivities = [],
   raceDate,
   trainingZones = null,
   goalMeta = null,
 }: PlanCalendarProps) {
   const router = useRouter();
   const copy = TRAINING_UI_COPY.plan;
-  const [viewMode, setViewMode] = React.useState<"week" | "month">("week");
+  const [viewMode, setViewMode] = React.useState<"week" | "month" | "agenda">(
+    "week",
+  );
+  const [calendarFilter, setCalendarFilter] = React.useState<
+    "all" | "planned" | "completed" | "races"
+  >("all");
   const [weekFilter, setWeekFilter] = React.useState<WeekFilterKey>("all");
   const [editGoalSheetOpen, setEditGoalSheetOpen] = React.useState(false);
   const [editGoalForceRaceMode, setEditGoalForceRaceMode] =
@@ -583,20 +598,50 @@ export function PlanCalendar({
       ? Math.min(100, Math.round((weekCompletedKm / activeWeek.targetKm) * 100))
       : 0;
 
-  const monthCells = React.useMemo(
+  const monthAnchorDate = `${monthCursor.year}-${String(monthCursor.month0 + 1).padStart(2, "0")}-01`;
+
+  const integratedMonth = React.useMemo(
     () =>
-      buildMonthGrid({
-        year: monthCursor.year,
-        monthIndex0: monthCursor.month0,
+      buildIntegratedCalendarData({
+        monthAnchorDate,
         todayIso,
+        timezone,
+        weeks,
         sessions,
+        logs,
+        activities: calendarActivities,
+        mainRaceDate: raceDate,
+        mainRaceTitle:
+          goalMeta?.eventName || formatDistanceLabelKm(goalMeta?.distanceM),
+        mainRaceDistanceM: goalMeta?.distanceM ?? 10_000,
+        secondaryRaces: goalMeta?.secondaryRaces ?? [],
       }),
-    [monthCursor, todayIso, sessions],
+    [
+      monthAnchorDate,
+      todayIso,
+      timezone,
+      weeks,
+      sessions,
+      logs,
+      calendarActivities,
+      raceDate,
+      goalMeta,
+    ],
   );
+
+  const monthCells = integratedMonth.monthCells;
 
   const selectedDaySessions = React.useMemo(
     () => sessions.filter((s) => s.date === selectedDate),
     [sessions, selectedDate],
+  );
+  const selectedDayActivities = React.useMemo(
+    () => integratedMonth.activitiesByDate.get(selectedDate) ?? [],
+    [integratedMonth, selectedDate],
+  );
+  const selectedDayRaces = React.useMemo(
+    () => integratedMonth.racesByDate.get(selectedDate) ?? [],
+    [integratedMonth, selectedDate],
   );
 
   const raceDaysRemaining = raceDate ? diffDaysIso(todayIso, raceDate) : null;
@@ -630,6 +675,7 @@ export function PlanCalendar({
             options={[
               { value: "week", label: copy.viewWeek },
               { value: "month", label: copy.viewMonth },
+              { value: "agenda", label: "Agenda" },
             ]}
           />
 
@@ -1008,7 +1054,7 @@ export function PlanCalendar({
               </div>
             </>
           ) : (
-            /* Real Multi-Month Calendar Grid */
+            /* Unified Multi-Month & Agenda Calendar (FR-62) */
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -1016,7 +1062,8 @@ export function PlanCalendar({
                     {formatMonthYearId(monthCursor.year, monthCursor.month0)}
                   </h2>
                   <p className="mt-0.5 text-xs text-muted">
-                    Ketuk tanggal untuk melihat rincian sesi pada hari tersebut.
+                    Ketuk tanggal untuk melihat sesi rencana, aktivitas selesai,
+                    atau jadwal lomba.
                   </p>
                 </div>
 
@@ -1040,119 +1087,333 @@ export function PlanCalendar({
                 </div>
               </div>
 
-              <div className="space-y-2 border-y border-border py-4">
-                <div className="grid grid-cols-7 gap-1 text-center">
-                  {DAY_SHORT_MON_FIRST.map((day) => (
-                    <span
-                      key={day}
-                      className="text-[11px] font-bold text-muted uppercase"
-                    >
-                      {day}
-                    </span>
-                  ))}
-                </div>
-
-                <div className="grid grid-cols-7 gap-1">
-                  {monthCells.map((cell) => {
-                    const isSelected = cell.date === selectedDate;
-                    const dayNum = cell.date.slice(8, 10).replace(/^0/, "");
-                    const nonRest = cell.sessions.filter(
-                      (s) => s.type !== "rest",
-                    );
-
-                    return (
-                      <button
-                        key={cell.date}
-                        type="button"
-                        onClick={() => setSelectedDate(cell.date)}
-                        aria-pressed={isSelected}
-                        aria-label={`${formatIsoDateShortId(cell.date)}${nonRest.length > 0 ? `, ${nonRest.length} sesi` : ""}`}
-                        className={`flex min-h-[52px] cursor-pointer flex-col items-center justify-between rounded-xl border p-1.5 transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
-                          isSelected
-                            ? "border-accent bg-surface-2 shadow-xs"
-                            : cell.isToday
-                              ? "border-accent/50 bg-accent/5"
-                              : "border-transparent hover:bg-surface-2"
-                        } ${!cell.inCurrentMonth ? "opacity-40" : ""}`}
-                      >
-                        <span
-                          className={`text-xs font-bold tabular-nums ${
-                            cell.isToday
-                              ? "rounded-full bg-accent px-2 py-0.5 text-on-accent"
-                              : "text-foreground"
-                          }`}
-                        >
-                          {dayNum}
-                        </span>
-
-                        <div className="flex items-center gap-0.5">
-                          {nonRest.slice(0, 3).map((s) => (
-                            <span
-                              key={s.id}
-                              aria-hidden="true"
-                              className={`h-1.5 w-1.5 rounded-full ${DOT_CLASS[SESSION_TYPE_ZONE_VARIANT[s.type]]}`}
-                            />
-                          ))}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-3 text-[11px] text-muted">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span
-                      className={`h-2 w-2 rounded-full ${DOT_CLASS.easy}`}
-                    />
-                    Lari Santai
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span
-                      className={`h-2 w-2 rounded-full ${DOT_CLASS.steady}`}
-                    />
-                    Lari Panjang
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span
-                      className={`h-2 w-2 rounded-full ${DOT_CLASS.tempo}`}
-                    />
-                    Lari Tempo &amp; Cepat
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span
-                      className={`h-2 w-2 rounded-full ${DOT_CLASS.strength}`}
-                    />
-                    Kekuatan
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span
-                      className={`h-2 w-2 rounded-full ${DOT_CLASS.mobility}`}
-                    />
-                    Mobilitas
-                  </span>
-                </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { key: "all", label: "Semua" },
+                    { key: "planned", label: "Sesi Rencana" },
+                    { key: "completed", label: "Aktivitas Selesai" },
+                    { key: "races", label: "Lomba" },
+                  ] as const
+                ).map((item) => (
+                  <ChoicePill
+                    key={item.key}
+                    active={calendarFilter === item.key}
+                    tone="accent"
+                    onClick={() => setCalendarFilter(item.key)}
+                  >
+                    <span>{item.label}</span>
+                  </ChoicePill>
+                ))}
               </div>
 
-              <section aria-live="polite" className="space-y-3">
-                <h3 className="text-sm font-bold text-foreground">
-                  Jadwal {formatIsoDateShortId(selectedDate)}
-                </h3>
-                {selectedDaySessions.length > 0 ? (
-                  selectedDaySessions.map((session) => (
-                    <SessionCard
-                      key={session.id}
-                      session={session}
-                      isToday={session.date === todayIso}
-                      hrBySessionId={hrBySessionId}
-                      appearance="card"
-                    />
-                  ))
-                ) : (
-                  <p className="rounded-xl bg-surface-2 p-4 text-sm text-muted">
-                    {copy.emptyDay}
-                  </p>
-                )}
-              </section>
+              {viewMode === "month" ? (
+                <>
+                  <div className="space-y-2 border-y border-border py-4">
+                    <div className="grid grid-cols-7 gap-1 text-center">
+                      {DAY_SHORT_MON_FIRST.map((day) => (
+                        <span
+                          key={day}
+                          className="text-[11px] font-bold text-muted uppercase"
+                        >
+                          {day}
+                        </span>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-7 gap-1">
+                      {monthCells.map((cell) => {
+                        const isSelected = cell.date === selectedDate;
+                        const dayNum = cell.date.slice(8, 10).replace(/^0/, "");
+                        const nonRest = cell.sessions.filter(
+                          (s) => s.type !== "rest",
+                        );
+                        const dayActs =
+                          integratedMonth.activitiesByDate.get(cell.date) ?? [];
+                        const dayRaces =
+                          integratedMonth.racesByDate.get(cell.date) ?? [];
+                        const hasCompleted =
+                          nonRest.some((s) => s.status === "completed") ||
+                          dayActs.length > 0;
+                        const matchesFilter =
+                          calendarFilter === "all" ||
+                          (calendarFilter === "planned" &&
+                            nonRest.some((s) => s.status !== "completed")) ||
+                          (calendarFilter === "completed" && hasCompleted) ||
+                          (calendarFilter === "races" && dayRaces.length > 0);
+
+                        return (
+                          <button
+                            key={cell.date}
+                            type="button"
+                            onClick={() => setSelectedDate(cell.date)}
+                            aria-pressed={isSelected}
+                            aria-label={`${formatIsoDateShortId(cell.date)}${nonRest.length > 0 ? `, ${nonRest.length} sesi` : ""}${dayRaces.length > 0 ? ", hari lomba" : ""}`}
+                            className={`flex min-h-[58px] cursor-pointer flex-col items-center justify-between rounded-xl border p-1.5 transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
+                              isSelected
+                                ? "border-accent bg-surface-2 shadow-xs"
+                                : dayRaces.length > 0
+                                  ? "border-volt/60 bg-volt/10"
+                                  : cell.isToday
+                                    ? "border-accent/50 bg-accent/5"
+                                    : "border-transparent hover:bg-surface-2"
+                            } ${!cell.inCurrentMonth || !matchesFilter ? "opacity-35" : ""}`}
+                          >
+                            <div className="flex w-full items-center justify-between gap-0.5">
+                              <span
+                                className={`text-xs font-bold tabular-nums ${
+                                  cell.isToday
+                                    ? "rounded-full bg-accent px-1.5 py-0.5 text-on-accent"
+                                    : "text-foreground"
+                                }`}
+                              >
+                                {dayNum}
+                              </span>
+                              {dayRaces.length > 0 ? (
+                                <Trophy
+                                  className="h-3 w-3 shrink-0 text-accent"
+                                  aria-hidden="true"
+                                />
+                              ) : hasCompleted ? (
+                                <CheckCircle2
+                                  className="h-3 w-3 shrink-0 text-zone-easy-strong dark:text-zone-easy"
+                                  aria-hidden="true"
+                                />
+                              ) : null}
+                            </div>
+
+                            <div className="flex items-center gap-0.5">
+                              {nonRest.slice(0, 3).map((s) => (
+                                <span
+                                  key={s.id}
+                                  aria-hidden="true"
+                                  className={`h-1.5 w-1.5 rounded-full ${DOT_CLASS[SESSION_TYPE_ZONE_VARIANT[s.type]]}`}
+                                />
+                              ))}
+                              {dayActs.some((a) => !a.isMatched) && (
+                                <span
+                                  aria-hidden="true"
+                                  className="h-1.5 w-1.5 rounded-full border border-accent bg-transparent"
+                                />
+                              )}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-3 text-[11px] text-muted">
+                      <span className="inline-flex items-center gap-1.5">
+                        <CheckCircle2
+                          className="h-3 w-3 text-zone-easy-strong dark:text-zone-easy"
+                          aria-hidden="true"
+                        />
+                        Selesai / Terekam
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <Trophy
+                          className="h-3 w-3 text-accent"
+                          aria-hidden="true"
+                        />
+                        Hari Lomba
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span
+                          className={`h-2 w-2 rounded-full ${DOT_CLASS.easy}`}
+                        />
+                        Lari Santai
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span
+                          className={`h-2 w-2 rounded-full ${DOT_CLASS.steady}`}
+                        />
+                        Lari Panjang
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span
+                          className={`h-2 w-2 rounded-full ${DOT_CLASS.tempo}`}
+                        />
+                        Tempo &amp; Cepat
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Weekly Km Summary Rows across the month */}
+                  {integratedMonth.weekRowSummaries.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="text-xs font-semibold text-muted">
+                        Ringkasan Jarak Mingguan Bulan Ini
+                      </p>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {integratedMonth.weekRowSummaries.map((wSum) => (
+                          <div
+                            key={wSum.weekStartIso}
+                            className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <p className="font-semibold text-foreground">
+                                {wSum.planWeekIndex
+                                  ? `Minggu ${wSum.planWeekIndex}`
+                                  : `${formatIsoDateShortId(wSum.weekStartIso)}`}
+                                {wSum.isCutback ? " · Pemulihan" : ""}
+                                {wSum.phase === "taper" ? " · Taper" : ""}
+                              </p>
+                              <p className="text-[11px] text-muted">
+                                {wSum.completedSessionCount}/
+                                {wSum.totalActiveSessionCount} sesi selesai
+                                {wSum.unmatchedRunCount > 0
+                                  ? ` + ${wSum.unmatchedRunCount} aktivitas tambahan`
+                                  : ""}
+                              </p>
+                            </div>
+                            <span className="shrink-0 font-bold text-accent tabular-nums">
+                              {wSum.completedKm.toFixed(1).replace(".", ",")} /{" "}
+                              {wSum.plannedKm.toFixed(1).replace(".", ",")} km
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <section aria-live="polite" className="space-y-3">
+                    <h3 className="text-sm font-bold text-foreground">
+                      Jadwal {formatIsoDateShortId(selectedDate)}
+                    </h3>
+
+                    {selectedDayRaces.map((r) => (
+                      <Link
+                        key={`${r.dateIso}-${r.title}`}
+                        href="/plan/races"
+                        className="flex items-center justify-between gap-3 rounded-xl border border-volt/50 bg-volt/10 p-3.5 transition-colors hover:bg-volt/15"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <Flag
+                            className="h-4 w-4 text-accent"
+                            aria-hidden="true"
+                          />
+                          <div>
+                            <p className="text-sm font-bold text-foreground">
+                              {r.title}
+                            </p>
+                            <p className="text-xs text-muted">
+                              {r.priorityLabel} · {r.distanceKm} km
+                            </p>
+                          </div>
+                        </div>
+                        <ArrowRight
+                          className="h-4 w-4 text-accent"
+                          aria-hidden="true"
+                        />
+                      </Link>
+                    ))}
+
+                    {selectedDaySessions.length > 0 ? (
+                      selectedDaySessions.map((session) => (
+                        <SessionCard
+                          key={session.id}
+                          session={session}
+                          isToday={session.date === todayIso}
+                          hrBySessionId={hrBySessionId}
+                          appearance="card"
+                        />
+                      ))
+                    ) : selectedDayActivities.length === 0 &&
+                      selectedDayRaces.length === 0 ? (
+                      <p className="rounded-xl bg-surface-2 p-4 text-sm text-muted">
+                        {copy.emptyDay}
+                      </p>
+                    ) : null}
+
+                    {selectedDayActivities
+                      .filter((a) => !a.isMatched)
+                      .map((act) => (
+                        <Link
+                          key={act.activityId}
+                          href={`/progress/compare?a=${act.activityId}`}
+                          className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-2 p-3.5 transition-colors hover:border-border-strong"
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <Watch
+                              className="h-4 w-4 text-accent"
+                              aria-hidden="true"
+                            />
+                            <div>
+                              <p className="text-sm font-bold text-foreground">
+                                Aktivitas {act.sourceLabel} ·{" "}
+                                {act.distanceKm.toFixed(1).replace(".", ",")} km
+                              </p>
+                              <p className="text-xs text-muted">
+                                {act.durationLabel} · {act.paceLabel}
+                                {act.avgHr ? ` · ${act.avgHr} bpm` : ""}
+                              </p>
+                            </div>
+                          </div>
+                          <ArrowRight
+                            className="h-4 w-4 text-muted"
+                            aria-hidden="true"
+                          />
+                        </Link>
+                      ))}
+                  </section>
+                </>
+              ) : (
+                <section
+                  aria-label="Agenda kronologis bulan ini"
+                  className="divide-y divide-border rounded-2xl border border-border bg-surface"
+                >
+                  {integratedMonth.agendaEntries
+                    .filter((entry) => {
+                      if (calendarFilter === "all") return true;
+                      if (calendarFilter === "planned") {
+                        return entry.kind === "session" && !entry.isCompleted;
+                      }
+                      if (calendarFilter === "completed") {
+                        return entry.isCompleted;
+                      }
+                      return entry.isRace;
+                    })
+                    .map((entry, idx) => (
+                      <Link
+                        key={`${entry.dateIso}-${entry.title}-${idx}`}
+                        href={entry.href}
+                        className="flex min-h-[56px] items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-surface-2"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-sans text-xs font-semibold text-muted tabular-nums">
+                              {formatIsoDateShortId(entry.dateIso)}
+                            </span>
+                            <StickerChip
+                              variant={
+                                entry.isRace
+                                  ? "volt"
+                                  : entry.isCompleted
+                                    ? "easy"
+                                    : entry.isHard
+                                      ? "tempo"
+                                      : "outline"
+                              }
+                              size="sm"
+                            >
+                              {entry.statusTag}
+                            </StickerChip>
+                          </div>
+                          <p className="truncate font-sans text-sm font-bold text-foreground">
+                            {entry.title}
+                          </p>
+                          <p className="font-sans text-xs text-muted">
+                            {entry.subtitle}
+                          </p>
+                        </div>
+                        <ArrowRight
+                          className="h-4 w-4 shrink-0 text-muted"
+                          aria-hidden="true"
+                        />
+                      </Link>
+                    ))}
+                </section>
+              )}
             </div>
           )}
         </div>
@@ -1207,6 +1468,18 @@ export function PlanCalendar({
                 </p>
               </div>
             )}
+
+            <Link href="/plan/races" className="block pt-1">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="min-h-[44px] w-full justify-between"
+              >
+                <span>Countdown &amp; Persiapan Lomba</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            </Link>
 
             {/* Dynamic N-Week Progression Strip */}
             {weeks.length > 0 ? (

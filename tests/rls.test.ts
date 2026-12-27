@@ -203,5 +203,44 @@ describe.skipIf(!hasLiveRlsCredentials)(
       });
       expect(spoofInsert.error).not.toBeNull();
     });
+
+    it("enforces cross-user RLS isolation on race_prep_checklists (FR-63)", async () => {
+      const insertB = await clientB
+        .from("race_prep_checklists")
+        .insert({
+          user_id: userBId,
+          goal_id: goalBId,
+          race_key: `main:${goalBId}`,
+          item_key: `prep_rls_${Date.now()}`,
+          completed: true,
+        })
+        .select("id")
+        .single();
+      expect(insertB.error).toBeNull();
+      const checklistBId = insertB.data!.id;
+
+      const seenByA = await clientA
+        .from("race_prep_checklists")
+        .select("id")
+        .eq("user_id", userBId);
+      expect(seenByA.error).toBeNull();
+      expect(seenByA.data).toEqual([]);
+
+      const updateByA = await clientA
+        .from("race_prep_checklists")
+        .update({ completed: false })
+        .eq("id", checklistBId)
+        .select("id");
+      expect(updateByA.data).toEqual([]);
+
+      const spoofInsert = await clientA.from("race_prep_checklists").insert({
+        user_id: userBId,
+        goal_id: goalBId,
+        race_key: `main:${goalBId}`,
+        item_key: `spoof_${Date.now()}`,
+        completed: true,
+      });
+      expect(spoofInsert.error).not.toBeNull();
+    });
   },
 );

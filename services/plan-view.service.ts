@@ -7,8 +7,10 @@ import {
   deriveTrainingZonesFromVdot,
   getDayOfWeekIso,
   parseCustomHeartRateZones,
+  predictRaceTimeRange,
   resolveTrainingZones,
 } from "@/lib/training";
+import type { IntegratedCalendarActivity } from "@/lib/training/calendar-v2";
 import type { ActivityTelemetrySummary } from "@/lib/training/match";
 import type {
   DbPlanWeekRow,
@@ -19,6 +21,10 @@ import {
   buildSimilarSessionComparison,
   type SimilarSessionComparison,
 } from "@/lib/training/progress-v5";
+import {
+  buildRacePreparationHub,
+  type RacePrepEntry,
+} from "@/lib/training/race-prep";
 import { fetchRunWeatherContext } from "@/services/weather.service";
 import { getTodayIsoInTimezone } from "@/services/onboarding.service";
 import {
@@ -119,6 +125,11 @@ export interface ActivePlanBundle {
   weeks: DbPlanWeekRow[];
   sessions: DbSessionRow[];
   logs: DbSessionLogSummary[];
+  activities?: IntegratedCalendarActivity[];
+  fitnessMeta?: {
+    vdot: number | null;
+    longestRunM: number | null;
+  };
   userHr?: {
     hrMax: number | null;
     hrRest: number | null;
@@ -162,6 +173,7 @@ export async function fetchActivePlanBundle(
     { data: weekRows },
     { data: logRows },
     { data: fitnessRow },
+    { data: activityRows },
   ] = await Promise.all([
     supabase
       .from("goals")
@@ -190,12 +202,20 @@ export async function fetchActivePlanBundle(
     supabase
       .from("fitness_snapshots")
       .select(
-        "hr_max, hr_rest, hr_zones, hr_zones_source, captured_at, resting_hr_latest, resting_hr_baseline, hrv_rmssd, hrv_baseline, sleep_secs, wellness_date",
+        "vdot, longest_run_m, hr_max, hr_rest, hr_zones, hr_zones_source, captured_at, resting_hr_latest, resting_hr_baseline, hrv_rmssd, hrv_baseline, sleep_secs, wellness_date",
       )
       .eq("user_id", userId)
       .order("captured_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
+    supabase
+      .from("activities")
+      .select(
+        "id, provider, matched_session_id, started_at, distance_m, moving_time_s, avg_hr, elevation_m",
+      )
+      .eq("user_id", userId)
+      .order("started_at", { ascending: false })
+      .limit(200),
   ]);
 
   const weeks: DbPlanWeekRow[] = (weekRows ?? []).map((w) => ({
@@ -270,6 +290,23 @@ export async function fetchActivePlanBundle(
     weeks,
     sessions,
     logs,
+    activities: (activityRows ?? []).map((a) => ({
+      id: a.id,
+      provider: a.provider,
+      matchedSessionId: a.matched_session_id,
+      startedAt: a.started_at,
+      distanceM: a.distance_m,
+      movingTimeS: a.moving_time_s,
+      avgHr: a.avg_hr,
+      elevationM: a.elevation_m,
+    })),
+    fitnessMeta: {
+      vdot:
+        fitnessRow?.vdot !== null && fitnessRow?.vdot !== undefined
+          ? Number(fitnessRow.vdot)
+          : null,
+      longestRunM: fitnessRow?.longest_run_m ?? null,
+    },
     userHr: fitnessRow
       ? {
           hrMax: fitnessRow.hr_max,
@@ -698,5 +735,88 @@ export async function fetchPlanValidationContext(
     input,
     zones,
     level: classifyRunnerLevel(fitnessInput),
+  };
+}
+
+export interface RacePrepBundle {
+  todayIso: string;
+  timezone: string;
+  goalId: string | null;
+  races: RacePrepEntry[];
+}
+
+/**
+ * FR-63: Fetches Countdown & Preparation hub data for active goal + secondary races,
+ * reusing active plan bundle, longest verified activity distance, FR-51/FR-52 planner,
+ * and persisted race_prep_checklists rows.
+ */
+export async function fetchRacePrepBundle(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+): Promise<RacePrepBundle | null> {
+  const [bundle, { data: checklistRows }] = await Promise.all([
+    fetchActivePlanBundle(supabase, userId),
+    supabase
+      .from("race_prep_checklists")
+      .select("race_key, item_key, completed, completed_at")
+      .eq("user_id", userId),
+  ]);
+
+  if (!bundle) {
+    return null;
+  }
+
+  const maxActivityDist = (bundle.activities ?? []).reduce(
+    (max, act) => (act.distanceM > max ? act.distanceM : max),
+    0,
+  );
+  const longestVerifiedRunM = Math.max(
+    maxActivityDist,
+    bundle.fitnessMeta?.longestRunM ?? 0,
+  );
+
+  const vdot = bundle.fitnessMeta?.vdot ?? null;
+  let predictedExpectedS: number | null = null;
+  if (
+    bundle.goal &&
+    bundle.goal.surface === "road" &&
+    bundle.goal.distanceM <= 42_195 &&
+    vdot &&
+    vdot > 0
+  ) {
+    const derived = deriveTrainingZonesFromVdot(vdot);
+    const knownTimeS = Math.round(
+      derived.zones.threshold.slowSecPerKm * 5 * 0.94,
+    );
+    predictedExpectedS = predictRaceTimeRange({
+      knownDistanceM: 5_000,
+      knownTimeS,
+      targetDistanceM: bundle.goal.distanceM,
+    }).expectedTimeS;
+  }
+
+  const targetHr = bundle.userHr?.hrZones?.marathon ?? null;
+
+  const hub = buildRacePreparationHub({
+    todayIso: bundle.todayIso,
+    goal: bundle.goal,
+    weeks: bundle.weeks,
+    sessions: bundle.sessions,
+    longestVerifiedRunM: longestVerifiedRunM > 0 ? longestVerifiedRunM : null,
+    predictedExpectedS,
+    targetHr,
+    checklists: (checklistRows ?? []).map((r) => ({
+      raceKey: r.race_key,
+      itemKey: r.item_key,
+      completed: r.completed,
+      completedAt: r.completed_at,
+    })),
+  });
+
+  return {
+    todayIso: bundle.todayIso,
+    timezone: bundle.timezone,
+    goalId: hub.goalId,
+    races: hub.races,
   };
 }

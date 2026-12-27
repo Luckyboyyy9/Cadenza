@@ -597,6 +597,51 @@ export type Database = {
         };
         Relationships: [];
       };
+      race_prep_checklists: {
+        Row: {
+          completed: boolean;
+          completed_at: string | null;
+          created_at: string;
+          goal_id: string | null;
+          id: string;
+          item_key: string;
+          race_key: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          completed?: boolean;
+          completed_at?: string | null;
+          created_at?: string;
+          goal_id?: string | null;
+          id?: string;
+          item_key: string;
+          race_key: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          completed?: boolean;
+          completed_at?: string | null;
+          created_at?: string;
+          goal_id?: string | null;
+          id?: string;
+          item_key?: string;
+          race_key?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "race_prep_checklists_goal_id_fkey";
+            columns: ["goal_id"];
+            isOneToOne: false;
+            referencedRelation: "goals";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       session_logs: {
         Row: {
           actual_distance_m: number | null;

@@ -79,9 +79,11 @@ export default async function PlanPage() {
             ) : null}
             <PlanCalendar
               todayIso={bundle.todayIso}
+              timezone={bundle.timezone}
               weeks={bundle.weeks}
               sessions={bundle.sessions}
               logs={bundle.logs}
+              calendarActivities={bundle.activities ?? []}
               raceDate={bundle.goal?.raceDate ?? null}
               trainingZones={trainingZones}
               goalMeta={
