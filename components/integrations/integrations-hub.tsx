@@ -20,6 +20,7 @@ import {
   Watch,
 } from "lucide-react";
 import { INTEGRATIONS_UI_COPY } from "@/lib/i18n/integrations";
+import { buildWatchEcosystemStatuses } from "@/lib/integrations/providers";
 import {
   formatDurationMinutesId,
   formatIsoDateShortId,
@@ -38,6 +39,8 @@ interface IntegrationsHubProps {
   overview: IntegrationOverviewData;
   stravaServerConfigured: boolean;
   stravaQueryStatus?: string;
+  fitbitServerConfigured?: boolean;
+  fitbitQueryStatus?: string;
   stravaImportedCount?: number;
   stravaMatchedCount?: number;
 }
@@ -46,6 +49,8 @@ export function IntegrationsHub({
   overview,
   stravaServerConfigured,
   stravaQueryStatus,
+  fitbitServerConfigured = false,
+  fitbitQueryStatus,
   stravaImportedCount = 0,
   stravaMatchedCount = 0,
 }: IntegrationsHubProps) {
@@ -75,6 +80,75 @@ export function IntegrationsHub({
       toast.error(copy.strava.errorMessages[stravaQueryStatus]);
     }
   }, [stravaQueryStatus, stravaImportedCount, stravaMatchedCount, copy.strava]);
+
+  const fitbitBannerHandledRef = React.useRef(false);
+  React.useEffect(() => {
+    if (!fitbitQueryStatus || fitbitBannerHandledRef.current) return;
+    fitbitBannerHandledRef.current = true;
+    if (fitbitQueryStatus === "connected") {
+      toast.success(
+        copy.fitbit.connectedToast(stravaImportedCount, stravaMatchedCount),
+      );
+    } else if (fitbitQueryStatus === "not_configured") {
+      toast.info(copy.fitbit.notConfiguredNotice);
+    } else if (copy.fitbit.errorMessages[fitbitQueryStatus]) {
+      toast.error(copy.fitbit.errorMessages[fitbitQueryStatus]);
+    }
+  }, [fitbitQueryStatus, stravaImportedCount, stravaMatchedCount, copy.fitbit]);
+
+  const ecosystemProviders = React.useMemo(
+    () =>
+      buildWatchEcosystemStatuses(overview, {
+        stravaConfigured: stravaServerConfigured,
+        fitbitConfigured: fitbitServerConfigured,
+      }),
+    [overview, stravaServerConfigured, fitbitServerConfigured],
+  );
+
+  const handleFitbitSync = async () => {
+    if (isBusy) return;
+    setIsBusy(true);
+    try {
+      const res = await fetch("/api/integrations/fitbit/sync", {
+        method: "POST",
+      });
+      const data = (await res.json()) as {
+        importedCount?: number;
+        matchedCount?: number;
+        error?: string;
+      };
+      if (!res.ok) {
+        toast.error(data.error ?? "Gagal menyinkronkan Fitbit.");
+        return;
+      }
+      toast.success(
+        `Sync Fitbit selesai: ${data.importedCount ?? 0} aktivitas baru (${data.matchedCount ?? 0} cocok).`,
+      );
+      router.refresh();
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleFitbitDisconnect = async () => {
+    if (isBusy) return;
+    setIsBusy(true);
+    try {
+      const res = await fetch("/api/integrations/fitbit/disconnect", {
+        method: "POST",
+      });
+      if (!res.ok) {
+        toast.error("Gagal memutus koneksi Fitbit.");
+        return;
+      }
+      toast.success(
+        "Koneksi Fitbit diputuskan. Riwayat lari terdahulu tetap tersimpan.",
+      );
+      router.refresh();
+    } finally {
+      setIsBusy(false);
+    }
+  };
 
   const handleStravaSync = async () => {
     if (isBusy) return;
@@ -517,15 +591,18 @@ export function IntegrationsHub({
               </li>
               <li>
                 <strong className="text-foreground">
-                  Via iPhone Shortcuts (file .FIT/.GPX):
+                  Via iPhone Shortcuts (file .FIT/.GPX + Anti-Replay):
                 </strong>{" "}
                 buat Shortcut menerima file dari menu Bagikan lalu jalankan{" "}
                 <em>Get Contents of URL</em> (POST Form dengan field{" "}
-                <code className="font-mono">file</code> dan header{" "}
+                <code className="font-mono">file</code>), sertakan header{" "}
                 <code className="font-mono">
                   Authorization: Bearer &lt;token&gt;
                 </code>
-                ).
+                , serta header opsional anti-replay{" "}
+                <code className="font-mono">x-cadenza-timestamp</code> (UNIX
+                detik) dan <code className="font-mono">x-cadenza-nonce</code>{" "}
+                (UUID unik minimal 12 karakter).
               </li>
             </ol>
           </details>
@@ -561,7 +638,144 @@ export function IntegrationsHub({
         </div>
       </details>
 
-      {/* 3. Strava OAuth & Webhook */}
+      {/* 3. Fitbit Web API & Smartwatch Ecosystem Status (FR-66) */}
+      <section className="space-y-4 border-t border-border pt-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <StickerChip variant="steady" className="gap-1.5">
+            <Watch className="h-3.5 w-3.5" aria-hidden="true" />
+            {copy.fitbit.badge}
+          </StickerChip>
+          {overview.fitbitConnected ? (
+            <StickerChip variant="success" size="sm">
+              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+              {copy.fitbit.connectedStatus()}
+            </StickerChip>
+          ) : null}
+        </div>
+
+        <div>
+          <h2 className="font-display text-base font-bold text-foreground">
+            {copy.fitbit.title}
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-muted">
+            {copy.fitbit.subtitle}
+          </p>
+        </div>
+
+        {!fitbitServerConfigured && !overview.fitbitConnected ? (
+          <CalloutNote
+            tone="neutral"
+            className="flex items-start gap-2 text-xs text-muted"
+          >
+            <AlertCircle
+              className="mt-0.5 h-4 w-4 shrink-0 text-accent"
+              aria-hidden="true"
+            />
+            <span>{copy.fitbit.notConfiguredNotice}</span>
+          </CalloutNote>
+        ) : null}
+
+        {overview.fitbitLastError ? (
+          <CalloutNote tone="warning" className="text-xs text-foreground">
+            Catatan sinkron Fitbit terakhir: {overview.fitbitLastError}
+          </CalloutNote>
+        ) : null}
+
+        {overview.fitbitConnected ? (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={isBusy}
+              onClick={() => void handleFitbitSync()}
+              className="min-h-[44px] gap-1.5"
+            >
+              {isBusy ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span>{copy.fitbit.syncNowBtn}</span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={isBusy}
+              onClick={() => void handleFitbitDisconnect()}
+              className="min-h-[44px] gap-1.5 border border-border text-danger"
+            >
+              <Unlink className="h-4 w-4" aria-hidden="true" />
+              <span>{copy.fitbit.disconnectBtn}</span>
+            </Button>
+          </div>
+        ) : fitbitServerConfigured ? (
+          <a href="/api/integrations/fitbit/connect" className="inline-block">
+            <Button
+              type="button"
+              variant="primary"
+              className="min-h-[44px] gap-2"
+            >
+              <Link2 className="h-4 w-4" aria-hidden="true" />
+              <span>{copy.fitbit.connectBtn}</span>
+            </Button>
+          </a>
+        ) : null}
+
+        <div className="space-y-2 border-t border-border pt-4">
+          <p className="text-xs font-bold text-foreground">
+            Matriks Kelayakan Ekosistem Smartwatch
+          </p>
+          <ul className="divide-y divide-border border-y border-border">
+            {ecosystemProviders.map((prov) => (
+              <li
+                key={prov.key}
+                className="flex flex-col gap-1.5 py-3 text-xs sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-foreground">
+                      {prov.name}
+                    </span>
+                    <span className="text-[11px] text-muted">
+                      · {prov.pathwayLabel}
+                    </span>
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-muted">
+                    {prov.notes}
+                  </p>
+                  <p className="font-mono text-[10px] text-muted">
+                    Izin: {prov.requestedScopeLabel}
+                    {prov.lastSyncedAt
+                      ? ` · Terakhir sinkron: ${formatIsoDateShortId(prov.lastSyncedAt.slice(0, 10))}`
+                      : ""}
+                  </p>
+                </div>
+                <StickerChip
+                  variant={
+                    prov.connected
+                      ? "easy"
+                      : prov.availability === "available"
+                        ? "volt"
+                        : "outline"
+                  }
+                  size="sm"
+                  className="self-start sm:self-center"
+                >
+                  {prov.connected
+                    ? "Aktif"
+                    : prov.availability === "available"
+                      ? "Tersedia"
+                      : prov.availability === "gated"
+                        ? "Terkunci Flag Server"
+                        : "Menunggu API Resmi"}
+                </StickerChip>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* 4. Strava OAuth & Webhook */}
       <section className="space-y-3.5 border-t border-border pt-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <StickerChip variant="tempo" className="gap-1.5">

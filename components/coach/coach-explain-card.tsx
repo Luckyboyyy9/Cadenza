@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
+  ArrowRight,
   CheckCircle2,
   Loader2,
   RefreshCw,
@@ -170,6 +172,16 @@ export function CoachExplainCard({
           />
           <span>{copy.firewallNote}</span>
         </span>
+      </div>
+
+      <div className="border-t border-border pt-2.5">
+        <Link
+          href={`/coach?sessionId=${sessionId}`}
+          className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-semibold text-accent hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+        >
+          <span>Lanjutkan tanya-jawab sesi ini di Coach AI</span>
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </Link>
       </div>
     </TelemetrySection>
   );

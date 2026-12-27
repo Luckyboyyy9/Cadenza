@@ -153,6 +153,57 @@ export type Database = {
         };
         Relationships: [];
       };
+      coach_chat_messages: {
+        Row: {
+          content: string;
+          created_at: string;
+          data_period: string | null;
+          expires_at: string;
+          grounding_kind: string;
+          id: string;
+          metrics_used: NonNullable<Json>;
+          role: string;
+          session_id: string | null;
+          source: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          content: string;
+          created_at?: string;
+          data_period?: string | null;
+          expires_at?: string;
+          grounding_kind?: string;
+          id?: string;
+          metrics_used?: NonNullable<Json>;
+          role: string;
+          session_id?: string | null;
+          source?: string;
+          user_id: string;
+        };
+        Update: {
+          content?: string;
+          created_at?: string;
+          data_period?: string | null;
+          expires_at?: string;
+          grounding_kind?: string;
+          id?: string;
+          metrics_used?: NonNullable<Json>;
+          role?: string;
+          session_id?: string | null;
+          source?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "coach_chat_messages_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: false;
+            referencedRelation: "sessions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       exercises: {
         Row: {
           body_part: string | null;
@@ -328,6 +379,8 @@ export type Database = {
           expires_at: string;
           external_user_id: string;
           id: string;
+          last_sync_error: string | null;
+          last_synced_at: string | null;
           provider: string;
           refresh_token_enc: string;
           scope: string | null;
@@ -342,6 +395,8 @@ export type Database = {
           expires_at: string;
           external_user_id: string;
           id?: string;
+          last_sync_error?: string | null;
+          last_synced_at?: string | null;
           provider: string;
           refresh_token_enc: string;
           scope?: string | null;
@@ -355,6 +410,8 @@ export type Database = {
           expires_at?: string;
           external_user_id?: string;
           id?: string;
+          last_sync_error?: string | null;
+          last_synced_at?: string | null;
           provider?: string;
           refresh_token_enc?: string;
           scope?: string | null;
@@ -761,6 +818,31 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      watch_ingest_nonces: {
+        Row: {
+          created_at: string;
+          expires_at: string;
+          id: string;
+          nonce_hash: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          expires_at?: string;
+          id?: string;
+          nonce_hash: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          expires_at?: string;
+          id?: string;
+          nonce_hash?: string;
+          user_id?: string;
+        };
+        Relationships: [];
       };
     };
     Views: {

@@ -18,7 +18,7 @@ function parseTipsJson(raw: Json): string[] {
   return raw.filter((item): item is string => typeof item === "string");
 }
 
-function buildSystemPrompt(): string {
+function buildSessionExplainSystemPrompt(): string {
   return [
     "Anda adalah pelatih lari Cadenza berbahasa Indonesia yang hangat, akurat secara fisiologi, dan bebas emotikon/emoji.",
     "Tugas Anda: tulis ulang penjelasan kualitatif sesi latihan dalam JSON ketat.",
@@ -30,10 +30,12 @@ function buildSystemPrompt(): string {
   ].join("\n");
 }
 
-async function callGeminiProvider(
-  apiKey: string,
-  context: SanitizedCoachContext,
-): Promise<CoachExplanation | null> {
+async function callGeminiTextProvider(options: {
+  apiKey: string;
+  systemPrompt: string;
+  userPrompt: string;
+  temperature?: number;
+}): Promise<string | null> {
   const model = process.env.LLM_MODEL || "gemini-2.5-flash";
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
@@ -41,24 +43,20 @@ async function callGeminiProvider(
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-goog-api-key": apiKey,
+      "x-goog-api-key": options.apiKey,
     },
     signal: AbortSignal.timeout(8_000),
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: buildSystemPrompt() }] },
+      systemInstruction: { parts: [{ text: options.systemPrompt }] },
       contents: [
         {
           role: "user",
-          parts: [
-            {
-              text: `Ringkasan sesi terstruktur (tanpa identitas & tanpa GPS):\n${JSON.stringify(context)}`,
-            },
-          ],
+          parts: [{ text: options.userPrompt }],
         },
       ],
       generationConfig: {
         responseMimeType: "application/json",
-        temperature: 0.3,
+        temperature: options.temperature ?? 0.3,
       },
     }),
   });
@@ -69,19 +67,18 @@ async function callGeminiProvider(
       content?: { parts?: Array<{ text?: string }> };
     }>;
   };
-  const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!rawText) return null;
-
-  return parseAndSanitizeCoachJson(rawText);
+  return payload.candidates?.[0]?.content?.parts?.[0]?.text ?? null;
 }
 
-async function callOpenAiCompatibleProvider(options: {
+async function callOpenAiCompatibleTextProvider(options: {
   apiKey: string;
   baseUrl: string;
   model: string;
-  context: SanitizedCoachContext;
+  systemPrompt: string;
+  userPrompt: string;
+  temperature?: number;
   extraHeaders?: Record<string, string>;
-}): Promise<CoachExplanation | null> {
+}): Promise<string | null> {
   const response = await fetch(options.baseUrl, {
     method: "POST",
     headers: {
@@ -92,14 +89,11 @@ async function callOpenAiCompatibleProvider(options: {
     signal: AbortSignal.timeout(8_000),
     body: JSON.stringify({
       model: options.model,
-      temperature: 0.3,
+      temperature: options.temperature ?? 0.3,
       response_format: { type: "json_object" },
       messages: [
-        { role: "system", content: buildSystemPrompt() },
-        {
-          role: "user",
-          content: `Ringkasan sesi terstruktur (tanpa identitas & tanpa GPS):\n${JSON.stringify(options.context)}`,
-        },
+        { role: "system", content: options.systemPrompt },
+        { role: "user", content: options.userPrompt },
       ],
     }),
   });
@@ -108,10 +102,7 @@ async function callOpenAiCompatibleProvider(options: {
   const payload = (await response.json()) as {
     choices?: Array<{ message?: { content?: string } }>;
   };
-  const rawText = payload.choices?.[0]?.message?.content;
-  if (!rawText) return null;
-
-  return parseAndSanitizeCoachJson(rawText);
+  return payload.choices?.[0]?.message?.content ?? null;
 }
 
 const DEFAULT_MONTHLY_LLM_MAX_CALLS = 1_500;
@@ -191,14 +182,17 @@ export function isProviderAllowedForAccount(options: {
 }
 
 /**
- * Resolves KORA-compatible LLM provider cascade (Gemini -> Groq -> OpenRouter -> generic LLM_API_KEY).
- * Never throws: returns null if monthly budget is exhausted or no provider succeeds so deterministic templates take over.
+ * Shared KORA-compatible LLM provider cascade (Gemini -> Groq -> OpenRouter -> generic LLM_API_KEY).
+ * Enforces monthly call budget and provider privacy allow-list. Never throws.
  */
-async function callConfiguredLlmCascade(
-  context: SanitizedCoachContext,
-  userId?: string,
-): Promise<CoachExplanation | null> {
-  if (isMonthlyLlmBudgetExhausted()) {
+export async function runConfiguredLlmTextCascade(options: {
+  systemPrompt: string;
+  userPrompt: string;
+  userId?: string;
+  monthCallsUsed?: number;
+  temperature?: number;
+}): Promise<string | null> {
+  if (isMonthlyLlmBudgetExhausted({ monthCallsUsed: options.monthCallsUsed })) {
     return null;
   }
 
@@ -209,10 +203,15 @@ async function callConfiguredLlmCascade(
 
   if (
     geminiKey.length > 0 &&
-    isProviderAllowedForAccount({ provider: "gemini", userId })
+    isProviderAllowedForAccount({ provider: "gemini", userId: options.userId })
   ) {
     try {
-      const res = await callGeminiProvider(geminiKey, context);
+      const res = await callGeminiTextProvider({
+        apiKey: geminiKey,
+        systemPrompt: options.systemPrompt,
+        userPrompt: options.userPrompt,
+        temperature: options.temperature,
+      });
       if (res) return res;
     } catch {
       // Fall through cleanly to next provider in KORA cascade
@@ -221,14 +220,16 @@ async function callConfiguredLlmCascade(
 
   if (
     groqKey.length > 0 &&
-    isProviderAllowedForAccount({ provider: "groq", userId })
+    isProviderAllowedForAccount({ provider: "groq", userId: options.userId })
   ) {
     try {
-      const res = await callOpenAiCompatibleProvider({
+      const res = await callOpenAiCompatibleTextProvider({
         apiKey: groqKey,
         baseUrl: "https://api.groq.com/openai/v1/chat/completions",
         model: process.env.GROQ_MODEL || "llama-3.3-70b-versatile",
-        context,
+        systemPrompt: options.systemPrompt,
+        userPrompt: options.userPrompt,
+        temperature: options.temperature,
       });
       if (res) return res;
     } catch {
@@ -238,14 +239,19 @@ async function callConfiguredLlmCascade(
 
   if (
     openRouterKey.length > 0 &&
-    isProviderAllowedForAccount({ provider: "openrouter", userId })
+    isProviderAllowedForAccount({
+      provider: "openrouter",
+      userId: options.userId,
+    })
   ) {
     try {
-      const res = await callOpenAiCompatibleProvider({
+      const res = await callOpenAiCompatibleTextProvider({
         apiKey: openRouterKey,
         baseUrl: "https://openrouter.ai/api/v1/chat/completions",
         model: process.env.OPENROUTER_MODEL || "google/gemini-2.5-flash",
-        context,
+        systemPrompt: options.systemPrompt,
+        userPrompt: options.userPrompt,
+        temperature: options.temperature,
         extraHeaders: {
           "X-Title": "Cadenza",
         },
@@ -258,19 +264,26 @@ async function callConfiguredLlmCascade(
 
   if (
     genericKey.length > 0 &&
-    isProviderAllowedForAccount({ provider: "generic", userId })
+    isProviderAllowedForAccount({ provider: "generic", userId: options.userId })
   ) {
     try {
       if (genericKey.startsWith("AIza")) {
-        return await callGeminiProvider(genericKey, context);
+        return await callGeminiTextProvider({
+          apiKey: genericKey,
+          systemPrompt: options.systemPrompt,
+          userPrompt: options.userPrompt,
+          temperature: options.temperature,
+        });
       }
-      return await callOpenAiCompatibleProvider({
+      return await callOpenAiCompatibleTextProvider({
         apiKey: genericKey,
         baseUrl:
           process.env.LLM_BASE_URL ||
           "https://api.openai.com/v1/chat/completions",
         model: process.env.LLM_MODEL || "gpt-4o-mini",
-        context,
+        systemPrompt: options.systemPrompt,
+        userPrompt: options.userPrompt,
+        temperature: options.temperature,
       });
     } catch {
       return null;
@@ -278,6 +291,23 @@ async function callConfiguredLlmCascade(
   }
 
   return null;
+}
+
+/**
+ * Resolves KORA-compatible LLM provider cascade (Gemini -> Groq -> OpenRouter -> generic LLM_API_KEY).
+ * Never throws: returns null if monthly budget is exhausted or no provider succeeds so deterministic templates take over.
+ */
+async function callConfiguredLlmCascade(
+  context: SanitizedCoachContext,
+  userId?: string,
+): Promise<CoachExplanation | null> {
+  const rawText = await runConfiguredLlmTextCascade({
+    systemPrompt: buildSessionExplainSystemPrompt(),
+    userPrompt: `Ringkasan sesi terstruktur (tanpa identitas & tanpa GPS):\n${JSON.stringify(context)}`,
+    userId,
+  });
+  if (!rawText) return null;
+  return parseAndSanitizeCoachJson(rawText);
 }
 
 export async function generateAndCacheSessionExplanation(options: {

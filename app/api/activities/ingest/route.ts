@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { createAdminClient } from "@/lib/db/admin";
 import { hashSha256Hex } from "@/lib/auth/token-crypto";
+import { createAdminClient } from "@/lib/db/admin";
+import { validateIngestAntiReplayHeaders } from "@/lib/integrations/ingest-replay";
 import { MAX_ACTIVITY_FILE_BYTES } from "@/lib/integrations/parsers/activity-parser";
 import {
   importUploadedActivityFile,
@@ -11,7 +12,7 @@ import {
 import { evaluateAndApplyAdaptation } from "@/services/adaptation.service";
 
 const jsonIngestSchema = z.object({
-  provider: z.enum(["garmin", "coros"]).default("garmin"),
+  provider: z.enum(["garmin", "coros", "apple_health"]).default("apple_health"),
   externalId: z.string().min(2).max(160),
   startedAtIso: z.string().datetime(),
   distanceM: z.number().int().min(0).max(300_000),
@@ -34,12 +35,29 @@ export async function POST(request: Request) {
     );
   }
 
+  const strictReplay =
+    (process.env.CADENZA_STRICT_INGEST_REPLAY ?? "").trim().toLowerCase() ===
+    "true";
+
+  const replayCheck = validateIngestAntiReplayHeaders({
+    timestampHeader: request.headers.get("x-cadenza-timestamp"),
+    nonceHeader: request.headers.get("x-cadenza-nonce"),
+    strictMode: strictReplay,
+  });
+
+  if (!replayCheck.ok) {
+    return NextResponse.json(
+      { error: replayCheck.error },
+      { status: replayCheck.status },
+    );
+  }
+
   const admin = createAdminClient();
   const tokenHash = hashSha256Hex(rawToken);
 
   const { data: integration } = await admin
     .from("integrations")
-    .select("user_id, status")
+    .select("id, user_id, status")
     .eq("provider", "garmin")
     .eq("external_user_id", tokenHash)
     .eq("status", "active")
@@ -50,6 +68,35 @@ export async function POST(request: Request) {
       { error: "Token sinkronisasi tidak valid atau sudah dicabut." },
       { status: 401 },
     );
+  }
+
+  if (
+    replayCheck.usedReplayHeaders &&
+    replayCheck.nonceHash &&
+    replayCheck.expiresAtIso
+  ) {
+    const nowIso = new Date().toISOString();
+    await admin
+      .from("watch_ingest_nonces")
+      .delete()
+      .eq("user_id", integration.user_id)
+      .lte("expires_at", nowIso);
+
+    const { error: nonceErr } = await admin.from("watch_ingest_nonces").insert({
+      user_id: integration.user_id,
+      nonce_hash: replayCheck.nonceHash,
+      expires_at: replayCheck.expiresAtIso,
+    });
+
+    if (nonceErr) {
+      return NextResponse.json(
+        {
+          error:
+            "Nonce anti-replay sudah pernah dipakai (permintaan duplikat ditolak).",
+        },
+        { status: 409 },
+      );
+    }
   }
 
   const contentType = request.headers.get("content-type") ?? "";
@@ -79,18 +126,31 @@ export async function POST(request: Request) {
         buffer,
       });
 
-      await evaluateAndApplyAdaptation({
-        supabase: admin,
-        userId: integration.user_id,
-      }).catch(() => {});
+      await Promise.all([
+        admin
+          .from("integrations")
+          .update({
+            last_synced_at: new Date().toISOString(),
+            last_sync_error: null,
+          })
+          .eq("id", integration.id)
+          .eq("user_id", integration.user_id),
+        evaluateAndApplyAdaptation({
+          supabase: admin,
+          userId: integration.user_id,
+        }).catch(() => {}),
+        notifyNewActivityReceived({
+          supabase: admin,
+          userId: integration.user_id,
+          result: res,
+        }),
+      ]);
 
-      await notifyNewActivityReceived({
-        supabase: admin,
-        userId: integration.user_id,
-        result: res,
+      return NextResponse.json({
+        ok: true,
+        replayProtected: replayCheck.usedReplayHeaders,
+        ...res,
       });
-
-      return NextResponse.json({ ok: true, ...res });
     }
 
     const body = await request.json();
@@ -121,18 +181,31 @@ export async function POST(request: Request) {
       },
     });
 
-    await evaluateAndApplyAdaptation({
-      supabase: admin,
-      userId: integration.user_id,
-    }).catch(() => {});
+    await Promise.all([
+      admin
+        .from("integrations")
+        .update({
+          last_synced_at: new Date().toISOString(),
+          last_sync_error: null,
+        })
+        .eq("id", integration.id)
+        .eq("user_id", integration.user_id),
+      evaluateAndApplyAdaptation({
+        supabase: admin,
+        userId: integration.user_id,
+      }).catch(() => {}),
+      notifyNewActivityReceived({
+        supabase: admin,
+        userId: integration.user_id,
+        result: res,
+      }),
+    ]);
 
-    await notifyNewActivityReceived({
-      supabase: admin,
-      userId: integration.user_id,
-      result: res,
+    return NextResponse.json({
+      ok: true,
+      replayProtected: replayCheck.usedReplayHeaders,
+      ...res,
     });
-
-    return NextResponse.json({ ok: true, ...res });
   } catch (err: unknown) {
     return NextResponse.json(
       {

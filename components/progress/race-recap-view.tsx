@@ -14,6 +14,7 @@ import {
   PlusCircle,
   Route,
   Search,
+  Share2,
   Timer,
   Trash2,
   TrendingDown,
@@ -38,6 +39,7 @@ import type {
 import type { RaceSurface } from "@/types/training";
 import { DurationInputs } from "@/components/onboarding/onboarding-fields";
 import { ProgressSubnav } from "@/components/progress/progress-subnav";
+import { ShareRaceCardSheet } from "@/components/progress/share-race-card-sheet";
 import { BentoCard } from "@/components/ui/bento-card";
 import { Button } from "@/components/ui/button";
 import { ChoicePill } from "@/components/ui/choice-pill";
@@ -134,6 +136,8 @@ export function RaceRecapView({
     null,
   );
   const [busyActionId, setBusyActionId] = React.useState<string | null>(null);
+  const [sharingRace, setSharingRace] =
+    React.useState<RaceReportSummary | null>(null);
 
   // Sheet 1: Unified Manual Race Entry & Edit Modal
   const [raceSheetOpen, setRaceSheetOpen] = React.useState(false);
@@ -836,7 +840,19 @@ export function RaceRecapView({
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      disabled={busyActionId === report.activityId}
+                      onClick={() => setSharingRace(report)}
+                      aria-label={`Buat kartu bagikan 9:16 untuk ${titleText}`}
+                      className="min-h-[44px] gap-1.5"
+                    >
+                      <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Kartu 9:16</span>
+                    </Button>
                     <Button
                       type="button"
                       variant="secondary"
@@ -1463,6 +1479,15 @@ export function RaceRecapView({
           </ul>
         </div>
       </Sheet>
+
+      <ShareRaceCardSheet
+        key={sharingRace?.activityId ?? "none"}
+        open={Boolean(sharingRace)}
+        onOpenChange={(open) => {
+          if (!open) setSharingRace(null);
+        }}
+        race={sharingRace}
+      />
     </div>
   );
 }

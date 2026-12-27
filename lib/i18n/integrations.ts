@@ -79,5 +79,26 @@ export const INTEGRATIONS_UI_COPY = {
     garmin: "Garmin Bridge",
     coros: "COROS Bridge",
     intervals_icu: "Intervals.icu",
+    fitbit: "Fitbit",
+    apple_health: "Apple Watch",
   } as Record<string, string>,
+  fitbit: {
+    badge: "FITBIT RESMI",
+    title: "Sambungkan Akun Fitbit",
+    subtitle:
+      "Sinkronkan aktivitas lari dari Fitbit Web API lewat OAuth 2.0 PKCE terenkripsi. Memutus koneksi tetap menyimpan riwayat lari terdahulu.",
+    connectBtn: "Hubungkan Fitbit",
+    syncNowBtn: "Sinkronkan Fitbit",
+    disconnectBtn: "Putuskan Fitbit",
+    connectedStatus: () => "Terhubung",
+    notConfiguredNotice:
+      "Adapter resmi Fitbit siap dipakai, namun saat ini belum diaktifkan di server ini. Gunakan impor file .FIT/.GPX/.TCX atau Intervals.icu yang sudah aktif.",
+    connectedToast: (imported: number, matched: number) =>
+      `Fitbit terhubung! ${imported} lari disinkronkan (${matched} cocok jadwal).`,
+    errorMessages: {
+      access_denied: "Otorisasi Fitbit dibatalkan.",
+      invalid_state: "Sesi verifikasi Fitbit tidak valid. Coba ulang.",
+      exchange_failed: "Gagal menukar token otorisasi Fitbit.",
+    } as Record<string, string>,
+  },
 } as const;

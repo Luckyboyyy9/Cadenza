@@ -458,14 +458,23 @@ export function TodayBento({
         <aside className="divide-y divide-border lg:col-span-5">
           {/* 1. Catatan Coach */}
           <section className="space-y-2 pb-5">
-            <div className="flex items-center gap-2">
-              <MessageSquareText
-                className="h-4 w-4 shrink-0 text-accent"
-                aria-hidden="true"
-              />
-              <h3 className="text-sm font-bold text-foreground">
-                {copy.coachTitle}
-              </h3>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <MessageSquareText
+                  className="h-4 w-4 shrink-0 text-accent"
+                  aria-hidden="true"
+                />
+                <h3 className="text-sm font-bold text-foreground">
+                  {copy.coachTitle}
+                </h3>
+              </div>
+              <Link
+                href="/coach"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-xs font-semibold text-accent hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+              >
+                <span>Tanya Coach AI</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
             </div>
             <p className="text-sm leading-relaxed text-muted">
               {dashboard.coachMessages.join(" ")}

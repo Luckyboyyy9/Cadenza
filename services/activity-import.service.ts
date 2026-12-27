@@ -19,7 +19,9 @@ export type ActivityProvider =
   | "tcx_file"
   | "garmin"
   | "coros"
-  | "intervals_icu";
+  | "intervals_icu"
+  | "fitbit"
+  | "apple_health";
 
 export interface NormalizedActivityInput {
   provider: ActivityProvider;
@@ -453,9 +455,14 @@ export interface IntegrationOverviewData {
   intervalsConnected: boolean;
   intervalsAthleteId: string | null;
   intervalsUpdatedAt: string | null;
+  intervalsLastError: string | null;
   stravaConnected: boolean;
   stravaAthleteId: string | null;
   stravaUpdatedAt: string | null;
+  stravaLastError: string | null;
+  fitbitConnected: boolean;
+  fitbitUpdatedAt: string | null;
+  fitbitLastError: string | null;
   watchTokenConfigured: boolean;
   watchTokenUpdatedAt: string | null;
   recentActivities: Array<{
@@ -478,7 +485,9 @@ export async function fetchIntegrationOverview(
   const [{ data: integrations }, { data: recentRows }] = await Promise.all([
     supabase
       .from("integrations")
-      .select("provider, external_user_id, status, updated_at")
+      .select(
+        "provider, external_user_id, status, updated_at, last_synced_at, last_sync_error",
+      )
       .eq("user_id", userId),
     supabase
       .from("activities")
@@ -496,6 +505,9 @@ export async function fetchIntegrationOverview(
   const strava = (integrations ?? []).find(
     (i) => i.provider === "strava" && i.status === "active",
   );
+  const fitbit = (integrations ?? []).find(
+    (i) => i.provider === "fitbit" && i.status === "active",
+  );
   const watchToken = (integrations ?? []).find(
     (i) => i.provider === "garmin" && i.status === "active",
   );
@@ -503,12 +515,19 @@ export async function fetchIntegrationOverview(
   return {
     intervalsConnected: Boolean(intervals),
     intervalsAthleteId: intervals?.external_user_id ?? null,
-    intervalsUpdatedAt: intervals?.updated_at ?? null,
+    intervalsUpdatedAt:
+      intervals?.last_synced_at ?? intervals?.updated_at ?? null,
+    intervalsLastError: intervals?.last_sync_error ?? null,
     stravaConnected: Boolean(strava),
     stravaAthleteId: strava?.external_user_id ?? null,
-    stravaUpdatedAt: strava?.updated_at ?? null,
+    stravaUpdatedAt: strava?.last_synced_at ?? strava?.updated_at ?? null,
+    stravaLastError: strava?.last_sync_error ?? null,
+    fitbitConnected: Boolean(fitbit),
+    fitbitUpdatedAt: fitbit?.last_synced_at ?? fitbit?.updated_at ?? null,
+    fitbitLastError: fitbit?.last_sync_error ?? null,
     watchTokenConfigured: Boolean(watchToken),
-    watchTokenUpdatedAt: watchToken?.updated_at ?? null,
+    watchTokenUpdatedAt:
+      watchToken?.last_synced_at ?? watchToken?.updated_at ?? null,
     recentActivities: (recentRows ?? []).map((row) => ({
       id: row.id,
       provider: row.provider,

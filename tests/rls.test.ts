@@ -242,5 +242,59 @@ describe.skipIf(!hasLiveRlsCredentials)(
       });
       expect(spoofInsert.error).not.toBeNull();
     });
+
+    it("enforces cross-user RLS isolation on coach_chat_messages (FR-64) & watch_ingest_nonces (FR-66)", async () => {
+      const insertChatB = await clientB
+        .from("coach_chat_messages")
+        .insert({
+          user_id: userBId,
+          role: "user",
+          content: "Pertanyaan rahasia User B",
+          source: "template",
+          grounding_kind: "measured_data",
+        })
+        .select("id")
+        .single();
+      expect(insertChatB.error).toBeNull();
+      const chatBId = insertChatB.data!.id;
+
+      const chatSeenByA = await clientA
+        .from("coach_chat_messages")
+        .select("id")
+        .eq("user_id", userBId);
+      expect(chatSeenByA.error).toBeNull();
+      expect(chatSeenByA.data).toEqual([]);
+
+      const deleteChatByA = await clientA
+        .from("coach_chat_messages")
+        .delete()
+        .eq("id", chatBId)
+        .select("id");
+      expect(deleteChatByA.data).toEqual([]);
+
+      const spoofChatA = await clientA.from("coach_chat_messages").insert({
+        user_id: userBId,
+        role: "user",
+        content: "Spoof",
+      });
+      expect(spoofChatA.error).not.toBeNull();
+
+      const insertNonceB = await clientB
+        .from("watch_ingest_nonces")
+        .insert({
+          user_id: userBId,
+          nonce_hash: `hash_${Date.now()}`,
+        })
+        .select("id")
+        .single();
+      expect(insertNonceB.error).toBeNull();
+
+      const nonceSeenByA = await clientA
+        .from("watch_ingest_nonces")
+        .select("id")
+        .eq("user_id", userBId);
+      expect(nonceSeenByA.error).toBeNull();
+      expect(nonceSeenByA.data).toEqual([]);
+    });
   },
 );

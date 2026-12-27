@@ -3,6 +3,7 @@ import { ArrowRight } from "lucide-react";
 import { redirect } from "next/navigation";
 import { createClient, getAuthenticatedUser } from "@/lib/db/server";
 import { maskEmail } from "@/lib/auth/security";
+import { getFitbitConfig } from "@/lib/integrations/fitbit/client";
 import { getStravaConfig } from "@/lib/integrations/strava/client";
 import {
   computeHeartRateZones,
@@ -28,6 +29,7 @@ export const dynamic = "force-dynamic";
 export default async function ProfilePage(props: {
   searchParams: Promise<{
     strava?: string;
+    fitbit?: string;
     imported?: string;
     matched?: string;
     setupPassword?: string;
@@ -57,6 +59,7 @@ export default async function ProfilePage(props: {
         .maybeSingle(),
     ]);
   const stravaConfig = getStravaConfig();
+  const fitbitConfig = getFitbitConfig();
   const zoneRecheck = shouldSuggestZoneRecheck({
     latestCapturedAtIso: latestFitness?.captured_at,
     todayIso: getTodayIsoInTimezone(profileRow?.timezone ?? "Asia/Jakarta"),
@@ -173,6 +176,8 @@ export default async function ProfilePage(props: {
             overview={overview}
             stravaServerConfigured={stravaConfig.configured}
             stravaQueryStatus={searchParams.strava}
+            fitbitServerConfigured={fitbitConfig.configured}
+            fitbitQueryStatus={searchParams.fitbit}
             stravaImportedCount={Number(searchParams.imported ?? 0)}
             stravaMatchedCount={Number(searchParams.matched ?? 0)}
           />
