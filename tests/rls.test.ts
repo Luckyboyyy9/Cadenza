@@ -156,5 +156,52 @@ describe.skipIf(!hasLiveRlsCredentials)(
       expect(exRes.error).toBeNull();
       expect((exRes.data ?? []).length).toBeGreaterThan(0);
     });
+
+    it("enforces cross-user RLS isolation on personal_milestones (FR-65)", async () => {
+      const insertB = await clientB
+        .from("personal_milestones")
+        .insert({
+          user_id: userBId,
+          milestone_key: `custom:rls-${Date.now()}`,
+          category: "custom",
+          title: "Private Milestone B",
+          achieved_date: "2026-12-20",
+          source_type: "manual",
+        })
+        .select("id, title")
+        .single();
+      expect(insertB.error).toBeNull();
+      const milestoneBId = insertB.data!.id;
+
+      const seenByA = await clientA
+        .from("personal_milestones")
+        .select("id")
+        .eq("user_id", userBId);
+      expect(seenByA.error).toBeNull();
+      expect(seenByA.data).toEqual([]);
+
+      const updateByA = await clientA
+        .from("personal_milestones")
+        .update({ title: "Hijacked" })
+        .eq("id", milestoneBId)
+        .select("id");
+      expect(updateByA.data).toEqual([]);
+
+      const deleteByA = await clientA
+        .from("personal_milestones")
+        .delete()
+        .eq("id", milestoneBId)
+        .select("id");
+      expect(deleteByA.data).toEqual([]);
+
+      const spoofInsert = await clientA.from("personal_milestones").insert({
+        user_id: userBId,
+        milestone_key: `custom:spoof-${Date.now()}`,
+        category: "custom",
+        title: "Spoof",
+        achieved_date: "2026-12-20",
+      });
+      expect(spoofInsert.error).not.toBeNull();
+    });
   },
 );

@@ -7,6 +7,7 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowLeft,
+  ArrowRight,
   ArrowRightLeft,
   Calendar,
   CalendarClock,
@@ -820,6 +821,15 @@ export function SessionDetailView({
                         </span>
                         {autoReview.recommendation}
                       </p>
+                      <div className="pt-1">
+                        <Link
+                          href={`/progress/compare?a=${matchedActivity.id}`}
+                          className="inline-flex items-center gap-1 font-sans text-xs font-semibold text-accent hover:underline"
+                        >
+                          Bandingkan dengan sesi lain secara berdampingan
+                          <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                        </Link>
+                      </div>
                     </div>
 
                     {matchedActivity.telemetry

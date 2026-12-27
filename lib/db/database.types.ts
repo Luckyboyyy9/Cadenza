@@ -364,6 +364,60 @@ export type Database = {
         };
         Relationships: [];
       };
+      personal_milestones: {
+        Row: {
+          achieved_date: string;
+          category: string;
+          created_at: string;
+          description: string | null;
+          id: string;
+          is_hidden: boolean;
+          milestone_key: string;
+          source_activity_id: string | null;
+          source_type: string;
+          title: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          achieved_date: string;
+          category: string;
+          created_at?: string;
+          description?: string | null;
+          id?: string;
+          is_hidden?: boolean;
+          milestone_key: string;
+          source_activity_id?: string | null;
+          source_type?: string;
+          title: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          achieved_date?: string;
+          category?: string;
+          created_at?: string;
+          description?: string | null;
+          id?: string;
+          is_hidden?: boolean;
+          milestone_key?: string;
+          source_activity_id?: string | null;
+          source_type?: string;
+          title?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "personal_milestones_source_activity_id_fkey";
+            columns: ["source_activity_id"];
+            isOneToOne: false;
+            referencedRelation: "activities";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       plan_weeks: {
         Row: {
           id: string;

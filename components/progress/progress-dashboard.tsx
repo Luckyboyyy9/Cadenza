@@ -1699,13 +1699,40 @@ export function ProgressDashboard({ progress }: ProgressDashboardProps) {
 
       {/* Section 9: Personal Records (FR-44) — clean typographic strip */}
       <section className="space-y-4 border-t border-border pt-7">
-        <div>
-          <h2 className="text-lg font-bold tracking-tight text-foreground">
-            Rekor pribadi (5K · 10K · 21K)
-          </h2>
-          <p className="mt-0.5 text-xs text-muted">
-            Catatan waktu tercepat dari jarak penuh atau segmen lari yang valid.
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold tracking-tight text-foreground">
+              Rekor pribadi (5K · 10K · 21K)
+            </h2>
+            <p className="mt-0.5 text-xs text-muted">
+              Catatan waktu tercepat dari jarak penuh atau segmen lari yang
+              valid.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/progress/compare" className="shrink-0">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="min-h-[44px] gap-1.5"
+              >
+                <span>Bandingkan Dua Sesi</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            </Link>
+            <Link href="/progress/milestones" className="shrink-0">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="min-h-[44px] gap-1.5"
+              >
+                <span>Lini Masa Pencapaian</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            </Link>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-3 sm:divide-x sm:divide-border">
