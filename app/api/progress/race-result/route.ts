@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database, Json } from "@/lib/db/database.types";
 import { createClient, getAuthenticatedUser } from "@/lib/db/server";
-import { addDaysIso } from "@/lib/training/date";
+import { addDaysIso, formatTimestampDateInTimezone } from "@/lib/training/date";
 import { findMatchingWatchActivityForRace } from "@/lib/training/progress-v5";
 import { calculateVdot } from "@/lib/training/zones";
 import { getTodayIsoInTimezone } from "@/services/onboarding.service";
@@ -372,7 +372,10 @@ export async function PATCH(request: Request) {
     const nextDateIso =
       parsed.data.raceDate && parsed.data.raceDate.length === 10
         ? parsed.data.raceDate
-        : act.started_at.slice(0, 10);
+        : formatTimestampDateInTimezone(
+            act.started_at,
+            profile?.timezone ?? "Asia/Jakarta",
+          );
 
     if (parsed.data.raceDate && parsed.data.raceDate.length === 10) {
       updateFields.started_at = `${parsed.data.raceDate}T06:00:00Z`;

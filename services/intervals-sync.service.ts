@@ -310,6 +310,7 @@ export async function syncIntervalsRecentActivities(options: {
       summaryMeta: {
         source: "intervals_icu",
         type: act.type ?? (isRun ? "Run" : "WeightTraining"),
+        activityName: act.name ?? null,
         icu_training_load: act.icu_training_load ?? null,
       },
     });

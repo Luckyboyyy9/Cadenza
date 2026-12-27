@@ -23,8 +23,10 @@ export interface WorkoutComparisonCandidate {
   dateIso: string;
   sessionId: string | null;
   sessionType: SessionType | "unmatched_run";
+  surface: "road" | "trail";
   categoryLabel: string;
   title: string;
+  activityName: string | null;
   provider: string;
   sourceKind: "watch" | "manual";
   sourceLabel: string;
@@ -202,18 +204,35 @@ export function buildComparableWorkoutCandidates(options: {
 
     const sessionType: SessionType | "unmatched_run" =
       matchedSession?.type ?? (act.isRaceFlag ? "race" : "unmatched_run");
+    const surface: "road" | "trail" =
+      act.surface === "trail" ||
+      (act.activityType ?? "").toLowerCase().includes("trail")
+        ? "trail"
+        : "road";
 
-    const categoryLabel = WORKOUT_CATEGORY_LABELS[sessionType];
+    const categoryLabel =
+      surface === "trail" && sessionType === "unmatched_run"
+        ? "Lari Trail"
+        : WORKOUT_CATEGORY_LABELS[sessionType];
+    const cleanActName = act.activityName?.trim() || null;
     const title =
-      act.raceName ?? matchedSession?.title ?? `${categoryLabel} (${dateIso})`;
+      act.raceName ??
+      (matchedSession
+        ? cleanActName &&
+          cleanActName.toLowerCase() !== matchedSession.title.toLowerCase()
+          ? `${matchedSession.title} · ${cleanActName}`
+          : matchedSession.title
+        : (cleanActName ?? `${categoryLabel} (${dateIso})`));
 
     candidates.push({
       activityId: act.id,
       dateIso,
       sessionId: matchedSession?.id ?? null,
       sessionType,
+      surface,
       categoryLabel,
       title,
+      activityName: cleanActName,
       provider: act.provider,
       sourceKind: resolveSourceKind(act.provider),
       sourceLabel: resolveProviderLabel(act.provider),
@@ -250,17 +269,27 @@ function classifyComparability(
   const bothSpecificTypes =
     a.sessionType !== "unmatched_run" && b.sessionType !== "unmatched_run";
 
+  const surfaceDiffers = a.surface !== b.surface;
+  const elevDiff =
+    a.elevationM !== null && b.elevationM !== null
+      ? Math.abs(a.elevationM - b.elevationM)
+      : 0;
+  const terrainWarningSuffix =
+    surfaceDiffers || elevDiff >= 150
+      ? ` Selain itu, medan/tanjakan berbeda jauh (${a.surface === "trail" ? "Trail" : "Road"} +${a.elevationM ?? 0} m vs ${b.surface === "trail" ? "Trail" : "Road"} +${b.elevationM ?? 0} m).`
+      : "";
+
   if (bothSpecificTypes && a.sessionType !== b.sessionType) {
     return {
       level: "different_category",
-      reason: `Kategori berbeda (${a.categoryLabel} vs ${b.categoryLabel}) — tidak bisa dianggap setara secara langsung.`,
+      reason: `Kategori berbeda (${a.categoryLabel} vs ${b.categoryLabel}) — tidak bisa dianggap setara secara langsung.${terrainWarningSuffix}`,
     };
   }
 
   if (a.sessionType !== b.sessionType) {
     return {
       level: "different_category",
-      reason: `Salah satu sesi belum terpasang pada kategori latihan yang sama (${a.categoryLabel} vs ${b.categoryLabel}).`,
+      reason: `Salah satu sesi belum terpasang pada kategori latihan yang sama (${a.categoryLabel} vs ${b.categoryLabel}).${terrainWarningSuffix}`,
     };
   }
 
@@ -274,13 +303,20 @@ function classifyComparability(
   if (distDiffPct > 0.35 || durDiffPct > 0.35) {
     return {
       level: "partial",
-      reason: "Kategori sama, tetapi selisih jarak atau durasi > 35%.",
+      reason: `Kategori sama, tetapi selisih jarak atau durasi > 35%.${terrainWarningSuffix}`,
+    };
+  }
+
+  if (surfaceDiffers || elevDiff >= 150) {
+    return {
+      level: "partial",
+      reason: `Kategori sama, namun medan/tanjakan berbeda signifikan (${a.surface === "trail" ? "Trail" : "Road"} +${a.elevationM ?? 0} m vs ${b.surface === "trail" ? "Trail" : "Road"} +${b.elevationM ?? 0} m).`,
     };
   }
 
   return {
     level: "high",
-    reason: "Kategori dan durasi/jarak sebanding.",
+    reason: "Kategori, medan, dan durasi/jarak sebanding.",
   };
 }
 
@@ -328,63 +364,80 @@ export function suggestComparablePartners(
     .map((entry) => entry.item);
 }
 
+interface ReliableSplitEntry {
+  label: string;
+  paceSecPerKm: number | null;
+  avgHr: number | null;
+}
+
+function resolveReliablePerSegmentSplits(cand: WorkoutComparisonCandidate): {
+  mode: "km" | "laps" | "none";
+  items: ReliableSplitEntry[];
+} {
+  const kmSplits = cand.telemetrySummary?.kmSplits ?? [];
+  const rawLaps = (cand.telemetrySummary?.laps ?? []).filter(
+    (l) => l.distanceM >= 200 || l.durationS >= 15,
+  );
+
+  const kmTotalS = kmSplits.reduce((sum, s) => sum + (s.durationS ?? 0), 0);
+  const lapsTotalS = rawLaps.reduce((sum, l) => sum + (l.durationS ?? 0), 0);
+
+  // Guard against elapsed watch-pause inflation in stored kmSplits:
+  // if kmSplits exceeds actual moving_time by >25% and Garmin laps align closer, prefer Garmin laps.
+  const kmInflatedByPause =
+    kmSplits.length > 0 &&
+    cand.movingTimeS > 0 &&
+    kmTotalS > cand.movingTimeS * 1.25 &&
+    rawLaps.length > 0 &&
+    Math.abs(lapsTotalS - cand.movingTimeS) <
+      Math.abs(kmTotalS - cand.movingTimeS);
+
+  if (kmSplits.length > 0 && !kmInflatedByPause) {
+    return {
+      mode: "km",
+      items: kmSplits.map((s) => ({
+        label: s.kmLabel,
+        paceSecPerKm:
+          s.paceSecPerKm >= MIN_COMPARABLE_PACE_SEC_KM ? s.paceSecPerKm : null,
+        avgHr: sanitizeObservedHeartRate(s.avgHr ?? null),
+      })),
+    };
+  }
+
+  if (rawLaps.length > 0) {
+    return {
+      mode: "laps",
+      items: rawLaps.map((l, idx) => ({
+        label: `Lap ${idx + 1}`,
+        paceSecPerKm:
+          l.paceSecPerKm >= MIN_COMPARABLE_PACE_SEC_KM ? l.paceSecPerKm : null,
+        avgHr: sanitizeObservedHeartRate(l.avgHr ?? null),
+      })),
+    };
+  }
+
+  return { mode: "none", items: [] };
+}
+
 function buildSplitComparisonRows(
   a: WorkoutComparisonCandidate,
   b: WorkoutComparisonCandidate,
 ): { lapModeLabel: string | null; splitRows: WorkoutSplitComparisonRow[] } {
-  const kmA = a.telemetrySummary?.kmSplits ?? [];
-  const kmB = b.telemetrySummary?.kmSplits ?? [];
-  if (kmA.length > 0 || kmB.length > 0) {
-    const count = Math.min(25, Math.max(kmA.length, kmB.length));
-    const rows: WorkoutSplitComparisonRow[] = [];
-    for (let i = 0; i < count; i += 1) {
-      const sa = kmA[i] ?? null;
-      const sb = kmB[i] ?? null;
-      const pA =
-        sa && sa.paceSecPerKm >= MIN_COMPARABLE_PACE_SEC_KM
-          ? sa.paceSecPerKm
-          : null;
-      const pB =
-        sb && sb.paceSecPerKm >= MIN_COMPARABLE_PACE_SEC_KM
-          ? sb.paceSecPerKm
-          : null;
-      const hA = sanitizeObservedHeartRate(sa?.avgHr ?? null);
-      const hB = sanitizeObservedHeartRate(sb?.avgHr ?? null);
-      rows.push({
-        label: sa?.kmLabel ?? sb?.kmLabel ?? `Km ${i + 1}`,
-        paceASecPerKm: pA,
-        paceBSecPerKm: pB,
-        paceALabel: pA !== null ? formatPaceSecPerKmId(pA) : "—",
-        paceBLabel: pB !== null ? formatPaceSecPerKmId(pB) : "—",
-        deltaPaceSec: pA !== null && pB !== null ? pB - pA : null,
-        hrA: hA,
-        hrB: hB,
-        deltaHr: hA !== null && hB !== null ? hB - hA : null,
-      });
-    }
-    return { lapModeLabel: "Per Kilometer", splitRows: rows };
-  }
+  const relA = resolveReliablePerSegmentSplits(a);
+  const relB = resolveReliablePerSegmentSplits(b);
 
-  const lapsA = a.telemetrySummary?.laps ?? [];
-  const lapsB = b.telemetrySummary?.laps ?? [];
-  if (lapsA.length > 0 || lapsB.length > 0) {
-    const count = Math.min(25, Math.max(lapsA.length, lapsB.length));
+  if (relA.items.length > 0 || relB.items.length > 0) {
+    const count = Math.min(25, Math.max(relA.items.length, relB.items.length));
     const rows: WorkoutSplitComparisonRow[] = [];
     for (let i = 0; i < count; i += 1) {
-      const la = lapsA[i] ?? null;
-      const lb = lapsB[i] ?? null;
-      const pA =
-        la && la.paceSecPerKm >= MIN_COMPARABLE_PACE_SEC_KM
-          ? la.paceSecPerKm
-          : null;
-      const pB =
-        lb && lb.paceSecPerKm >= MIN_COMPARABLE_PACE_SEC_KM
-          ? lb.paceSecPerKm
-          : null;
-      const hA = sanitizeObservedHeartRate(la?.avgHr ?? null);
-      const hB = sanitizeObservedHeartRate(lb?.avgHr ?? null);
+      const sa = relA.items[i] ?? null;
+      const sb = relB.items[i] ?? null;
+      const pA = sa?.paceSecPerKm ?? null;
+      const pB = sb?.paceSecPerKm ?? null;
+      const hA = sa?.avgHr ?? null;
+      const hB = sb?.avgHr ?? null;
       rows.push({
-        label: `Lap ${i + 1}`,
+        label: sa?.label ?? sb?.label ?? `Segmen ${i + 1}`,
         paceASecPerKm: pA,
         paceBSecPerKm: pB,
         paceALabel: pA !== null ? formatPaceSecPerKmId(pA) : "—",
@@ -395,7 +448,13 @@ function buildSplitComparisonRows(
         deltaHr: hA !== null && hB !== null ? hB - hA : null,
       });
     }
-    return { lapModeLabel: "Per Lap Jam Tangan", splitRows: rows };
+    const modeLabel =
+      relA.mode === "km" && relB.mode === "km"
+        ? "Per Kilometer"
+        : relA.mode === "laps" && relB.mode === "laps"
+          ? "Per Lap Jam Tangan"
+          : "Per Kilometer / Lap Moving Time";
+    return { lapModeLabel: modeLabel, splitRows: rows };
   }
 
   const fiveA = a.telemetrySummary?.fiveKmSplits ?? [];

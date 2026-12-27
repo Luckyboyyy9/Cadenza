@@ -11,7 +11,7 @@ import {
   type GroundingKind,
 } from "@/lib/coach/interactive-coach";
 import type { Database } from "@/lib/db/database.types";
-import { addDaysIso } from "@/lib/training/date";
+import { addDaysIso, formatTimestampDateInTimezone } from "@/lib/training/date";
 import { runConfiguredLlmTextCascade } from "@/services/coach.service";
 import { getTodayIsoInTimezone } from "@/services/onboarding.service";
 import { fetchActivePlanBundle } from "@/services/plan-view.service";
@@ -239,7 +239,10 @@ async function loadPermittedCoachData(options: {
   }
 
   const filteredActivities = (nonStravaActivities ?? [])
-    .filter((row) => row.started_at.slice(0, 10) >= cutoff28Iso)
+    .filter(
+      (row) =>
+        formatTimestampDateInTimezone(row.started_at, timezone) >= cutoff28Iso,
+    )
     .map((row) => ({
       provider: row.provider,
       startedAtIso: row.started_at,

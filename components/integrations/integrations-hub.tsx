@@ -19,6 +19,7 @@ import {
   Unlink,
   Watch,
 } from "lucide-react";
+import { formatTimestampDateInTimezone } from "@/lib/training/date";
 import { INTEGRATIONS_UI_COPY } from "@/lib/i18n/integrations";
 import { buildWatchEcosystemStatuses } from "@/lib/integrations/providers";
 import {
@@ -37,6 +38,7 @@ import { ActivityImportSheet } from "./activity-import-sheet";
 
 interface IntegrationsHubProps {
   overview: IntegrationOverviewData;
+  timezone?: string;
   stravaServerConfigured: boolean;
   stravaQueryStatus?: string;
   fitbitServerConfigured?: boolean;
@@ -47,6 +49,7 @@ interface IntegrationsHubProps {
 
 export function IntegrationsHub({
   overview,
+  timezone = "Asia/Jakarta",
   stravaServerConfigured,
   stravaQueryStatus,
   fitbitServerConfigured = false,
@@ -886,7 +889,9 @@ export function IntegrationsHub({
                       {copy.providerLabels[act.provider] ?? act.provider}
                     </span>
                     <span className="font-mono text-muted">
-                      {formatIsoDateShortId(act.startedAt.slice(0, 10))}
+                      {formatIsoDateShortId(
+                        formatTimestampDateInTimezone(act.startedAt, timezone),
+                      )}
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-3 font-mono text-[11px] text-muted tabular-nums">

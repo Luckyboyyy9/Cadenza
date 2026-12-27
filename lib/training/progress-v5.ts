@@ -83,7 +83,9 @@ export function buildTwelveWeekCalendarHeatmap(options: {
   todayIso: string;
   hasActivePlan: boolean;
   activities?: ProgressActivityInput[];
+  timezone?: string;
 }): TwelveWeekConsistencyCalendar {
+  const timezone = options.timezone ?? "Asia/Jakarta";
   const todayDow = getDayOfWeekIso(options.todayIso); // 0=Sun..6=Sat
   const offsetToMonday = todayDow === 0 ? -6 : 1 - todayDow;
   const currentMonday = addDaysIso(options.todayIso, offsetToMonday);
@@ -100,7 +102,7 @@ export function buildTwelveWeekCalendarHeatmap(options: {
 
   const activityByDate = new Map<string, ProgressActivityInput>();
   for (const act of options.activities ?? []) {
-    const iso = act.startedAt.slice(0, 10);
+    const iso = formatTimestampDateInTimezone(act.startedAt, timezone);
     if (!activityByDate.has(iso)) {
       activityByDate.set(iso, act);
     }
@@ -236,7 +238,7 @@ export function buildTwelveWeekCalendarHeatmap(options: {
       const wStart = addDaysIso(baseHistAnchor, -offset * 7);
       const wEnd = addDaysIso(wStart, 6);
       const weekActs = (options.activities ?? []).filter((a) => {
-        const iso = a.startedAt.slice(0, 10);
+        const iso = formatTimestampDateInTimezone(a.startedAt, timezone);
         return iso >= wStart && iso <= wEnd;
       });
       const runs = weekActs.length;
@@ -300,8 +302,13 @@ export function buildSimilarSessionComparison(options: {
   };
   historicalSessions: DbSessionRow[];
   historicalActivities: ProgressActivityInput[];
+  timezone?: string;
 }): SimilarSessionComparison {
-  const { currentSession, currentActivity } = options;
+  const {
+    currentSession,
+    currentActivity,
+    timezone = "Asia/Jakarta",
+  } = options;
   const currHr = sanitizeObservedHeartRate(currentActivity.avgHr);
   if (
     !currHr ||
@@ -319,7 +326,10 @@ export function buildSimilarSessionComparison(options: {
 
   const currentPaceSec =
     currentActivity.movingTimeS / (currentActivity.distanceM / 1000);
-  const currentDateIso = currentActivity.startedAt.slice(0, 10);
+  const currentDateIso = formatTimestampDateInTimezone(
+    currentActivity.startedAt,
+    timezone,
+  );
   const sessionMap = new Map(options.historicalSessions.map((s) => [s.id, s]));
 
   const candidates = options.historicalActivities
@@ -327,7 +337,7 @@ export function buildSimilarSessionComparison(options: {
       if (act.id === currentActivity.id) return false;
       if (act.distanceM < 300 || act.movingTimeS < 180) return false;
 
-      const actDate = act.startedAt.slice(0, 10);
+      const actDate = formatTimestampDateInTimezone(act.startedAt, timezone);
       const ageDays = diffDaysIso(actDate, currentDateIso);
       if (ageDays < 1 || ageDays > 42) return false;
 
@@ -361,7 +371,7 @@ export function buildSimilarSessionComparison(options: {
   // Negative means current run is faster (fewer seconds per km)
   const deltaPace = Math.round(currentPaceSec - histPaceSec);
   const typeLabel = SESSION_TYPE_LABELS[currentSession.type] ?? "sesi sejenis";
-  const compDate = latest.startedAt.slice(0, 10);
+  const compDate = formatTimestampDateInTimezone(latest.startedAt, timezone);
 
   if (deltaPace <= -3) {
     return {
@@ -428,6 +438,8 @@ export interface RaceActivityWithRaw extends ProgressActivityInput {
   raceName?: string | null;
   surface?: RaceSurface | null;
   notes?: string | null;
+  activityType?: string | null;
+  activityName?: string | null;
 }
 
 export interface RaceRecapStats {
@@ -473,7 +485,9 @@ export function buildRaceReports(options: {
   secondaryRaceDates?: string[];
   suppressPredictions?: boolean;
   limit?: number;
+  timezone?: string;
 }): RaceReportSummary[] {
+  const timezone = options.timezone ?? "Asia/Jakarta";
   const sessionMap = new Map(options.sessions.map((s) => [s.id, s]));
   const secondarySet = new Set(options.secondaryRaceDates ?? []);
   const maxItems = Math.max(1, options.limit ?? 50);
@@ -583,7 +597,7 @@ export function buildRaceReports(options: {
         "Paruh akhir terasa lebih berat; setelah pemulihan penuh, blok berikutnya sebaiknya memperkuat Long Run santai dan strategi hidrasi.";
     }
 
-    const actDateIso = act.startedAt.slice(0, 10);
+    const actDateIso = formatTimestampDateInTimezone(act.startedAt, timezone);
     const isSecondaryMatch = secondarySet.has(actDateIso);
     const isMainRace =
       !isSecondaryMatch &&

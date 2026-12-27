@@ -66,6 +66,8 @@ export function parseRawActivityMeta(raw: Json): {
   raceName: string | null;
   surface: RaceSurface | null;
   notes: string | null;
+  activityType: string | null;
+  activityName: string | null;
 } {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return {
@@ -74,6 +76,8 @@ export function parseRawActivityMeta(raw: Json): {
       raceName: null,
       surface: null,
       notes: null,
+      activityType: null,
+      activityName: null,
     };
   }
   const obj = raw as Record<string, Json | undefined>;
@@ -105,6 +109,16 @@ export function parseRawActivityMeta(raw: Json): {
     };
   }
   const typeVal = typeof obj.type === "string" ? obj.type.toLowerCase() : "";
+  const activityType =
+    typeof obj.type === "string" && obj.type.trim().length > 0
+      ? obj.type.trim()
+      : null;
+  const activityName =
+    typeof obj.activityName === "string" && obj.activityName.trim().length > 0
+      ? obj.activityName.trim()
+      : typeof obj.name === "string" && obj.name.trim().length > 0
+        ? obj.name.trim()
+        : null;
   const isRaceFlag =
     obj.is_race_result === true || obj.is_race === true || typeVal === "race";
   const raceName =
@@ -112,7 +126,13 @@ export function parseRawActivityMeta(raw: Json): {
       ? obj.race_name.trim()
       : null;
   const surface: RaceSurface | null =
-    obj.surface === "trail" ? "trail" : obj.surface === "road" ? "road" : null;
+    obj.surface === "trail"
+      ? "trail"
+      : obj.surface === "road"
+        ? "road"
+        : typeVal.includes("trail")
+          ? "trail"
+          : null;
   const notes =
     typeof obj.notes === "string" && obj.notes.trim().length > 0
       ? obj.notes.trim()
@@ -124,6 +144,8 @@ export function parseRawActivityMeta(raw: Json): {
     raceName,
     surface,
     notes,
+    activityType,
+    activityName,
   };
 }
 
@@ -186,6 +208,8 @@ export async function fetchUserProgressBundle(
         raceName: meta.raceName,
         surface: meta.surface,
         notes: meta.notes,
+        activityType: meta.activityType,
+        activityName: meta.activityName,
       };
     },
   );
@@ -218,6 +242,7 @@ export async function fetchUserProgressBundle(
     logs: bundle?.logs ?? [],
     activities,
     todayIso,
+    timezone,
     nowHour,
     vdot: fitness?.vdot ? Number(fitness.vdot) : null,
     recentRace:
@@ -249,6 +274,7 @@ export async function fetchUserProgressBundle(
     todayIso,
     hasActivePlan: base.hasActivePlan,
     activities,
+    timezone,
   });
 
   // Fallback synthetic race entry from latest logged race result if no race activity matched that distance/time
@@ -304,6 +330,7 @@ export async function fetchUserProgressBundle(
     mainRaceDate: bundle?.goal?.raceDate ?? null,
     secondaryRaceDates: (bundle?.goal?.secondaryRaces ?? []).map((r) => r.date),
     suppressPredictions: Boolean(base.predictionsDisabledReason),
+    timezone,
   });
 
   const personalRecords = computePersonalRecords({
@@ -376,6 +403,8 @@ export async function fetchWorkoutComparisonBundle(
       raceName: meta.raceName,
       surface: meta.surface,
       notes: meta.notes,
+      activityType: meta.activityType,
+      activityName: meta.activityName,
     };
   });
 

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient, getAuthenticatedUser } from "@/lib/db/server";
-import { addDaysIso } from "@/lib/training/date";
+import { addDaysIso, formatTimestampDateInTimezone } from "@/lib/training/date";
 import {
   computePersonalRecords,
   type RaceActivityWithRaw,
@@ -113,11 +113,12 @@ export default async function OnboardingPage() {
   if (runs.length > 0) {
     const cutoff28Iso = addDaysIso(todayIso, -28);
     const cutoff30Iso = addDaysIso(todayIso, -30);
+    const tz = profile?.timezone ?? "Asia/Jakarta";
     const recent28 = runs.filter(
-      (r) => r.started_at.slice(0, 10) >= cutoff28Iso,
+      (r) => formatTimestampDateInTimezone(r.started_at, tz) >= cutoff28Iso,
     );
     const recent30Days = runs.filter(
-      (r) => r.started_at.slice(0, 10) >= cutoff30Iso,
+      (r) => formatTimestampDateInTimezone(r.started_at, tz) >= cutoff30Iso,
     );
     const total28Km = recent28.reduce((sum, r) => sum + r.distance_m / 1000, 0);
     const weeklyKm4w =

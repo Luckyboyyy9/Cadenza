@@ -92,11 +92,16 @@ export function WorkoutCompareView({
 
   const dropdownOptions = React.useMemo(
     () =>
-      candidates.map((c) => ({
-        value: c.activityId,
-        label: `${formatIsoDateShortId(c.dateIso)} · ${c.title}`,
-        subtitle: `${c.categoryLabel} · ${c.distanceKm.toFixed(1).replace(".", ",")} km · ${c.paceLabel} · ${c.sourceLabel}`,
-      })),
+      candidates.map((c) => {
+        const terrainLabel = c.surface === "trail" ? "Trail" : "Road";
+        const elevationLabel =
+          c.elevationM != null && c.elevationM > 0 ? ` +${c.elevationM} m` : "";
+        return {
+          value: c.activityId,
+          label: `${formatIsoDateShortId(c.dateIso)} · ${c.title}`,
+          subtitle: `${c.categoryLabel} · ${terrainLabel}${elevationLabel} · ${c.distanceKm.toFixed(1).replace(".", ",")} km · ${c.paceLabel} · ${c.sourceLabel}`,
+        };
+      }),
     [candidates],
   );
 

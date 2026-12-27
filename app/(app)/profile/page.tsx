@@ -174,6 +174,7 @@ export default async function ProfilePage(props: {
         <div className="lg:col-span-7">
           <IntegrationsHub
             overview={overview}
+            timezone={profileRow?.timezone ?? "Asia/Jakarta"}
             stravaServerConfigured={stravaConfig.configured}
             stravaQueryStatus={searchParams.strava}
             fitbitServerConfigured={fitbitConfig.configured}

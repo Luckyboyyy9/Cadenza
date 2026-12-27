@@ -71,8 +71,9 @@ export function extractActivityTelemetrySplits(
 ): ActivityTelemetrySummary | null {
   if (samples.length < 10) return null;
 
-  const points: Array<{ distM: number; elapsedSec: number }> = [];
+  const points: Array<{ distM: number; movingSec: number }> = [];
   let cumDistM = 0;
+  let cumMovingSec = 0;
   let prevElapsed = samples[0]!.elapsedSec;
   let spikeCount = 0;
 
@@ -83,15 +84,20 @@ export function extractActivityTelemetrySplits(
     }
     const dt = i === 0 ? 0 : Math.max(0, s.elapsedSec - prevElapsed);
     prevElapsed = s.elapsedSec;
-    if (dt > 300) continue; // ignore watch pause gaps > 5 min
+    if (dt > 15) continue; // ignore watch pause gaps > 15s
 
     if (s.speedMps > MAX_VALID_SPEED_MPS) {
       spikeCount += 1;
       continue;
     }
     const safeSpeed = Math.max(0, s.speedMps);
-    cumDistM += safeSpeed * dt;
-    points.push({ distM: cumDistM, elapsedSec: s.elapsedSec });
+    const dd = safeSpeed * dt;
+    // Count only active moving seconds (exclude stationary watch-pause segments)
+    if (i === 0 || (dt > 0 && (dd > 0.25 || safeSpeed >= 0.3))) {
+      cumDistM += dd;
+      cumMovingSec += dt;
+      points.push({ distM: cumDistM, movingSec: cumMovingSec });
+    }
   }
 
   let hasSpike = spikeCount > Math.max(3, Math.floor(samples.length * 0.05));
@@ -100,8 +106,8 @@ export function extractActivityTelemetrySplits(
     return null;
   }
 
-  const startSec = points[0]!.elapsedSec;
-  const totalDurS = points[points.length - 1]!.elapsedSec - startSec;
+  const startSec = points[0]!.movingSec;
+  const totalDurS = points[points.length - 1]!.movingSec - startSec;
   if (totalDurS <= 0) return null;
 
   const avgPaceSec = totalDurS / (cumDistM / 1000);
@@ -114,8 +120,8 @@ export function extractActivityTelemetrySplits(
   const midPoint =
     points.find((p) => p.distM >= halfDistM) ??
     points[Math.floor(points.length / 2)]!;
-  const half1DurS = midPoint.elapsedSec - startSec;
-  const half2DurS = points[points.length - 1]!.elapsedSec - midPoint.elapsedSec;
+  const half1DurS = midPoint.movingSec - startSec;
+  const half2DurS = points[points.length - 1]!.movingSec - midPoint.movingSec;
   const half2DistM = Math.max(1, cumDistM - midPoint.distM);
 
   const rawPace1 =
@@ -132,7 +138,7 @@ export function extractActivityTelemetrySplits(
   const secondHalfPaceSecPerKm =
     rawPace2 && rawPace2 >= MIN_VALID_PACE_SEC_PER_KM ? rawPace2 : null;
 
-  // 5 km cumulative splits
+  // 5 km cumulative splits (moving time)
   const fiveKmSplits: FiveKmSplitSummary[] = [];
   let prevSplitDist = 0;
   let prevSplitSec = startSec;
@@ -140,7 +146,7 @@ export function extractActivityTelemetrySplits(
   for (const p of points) {
     if (p.distM >= nextMark) {
       const segDistM = p.distM - prevSplitDist;
-      const segDurS = Math.round(p.elapsedSec - prevSplitSec);
+      const segDurS = Math.round(p.movingSec - prevSplitSec);
       if (segDistM >= 4_500 && segDurS > 0) {
         const pace = Math.round(segDurS / (segDistM / 1000));
         if (pace >= MIN_VALID_PACE_SEC_PER_KM) {
@@ -152,7 +158,7 @@ export function extractActivityTelemetrySplits(
         }
       }
       prevSplitDist = p.distM;
-      prevSplitSec = p.elapsedSec;
+      prevSplitSec = p.movingSec;
       nextMark += 5_000;
     }
   }
@@ -171,7 +177,7 @@ export function extractActivityTelemetrySplits(
       }
       const spanM = points[right]!.distM - points[left]!.distM;
       if (spanM >= targetM) {
-        const dt = points[right]!.elapsedSec - points[left]!.elapsedSec;
+        const dt = points[right]!.movingSec - points[left]!.movingSec;
         const normalizedSec = Math.round((dt / spanM) * targetM);
         const impliedPace = normalizedSec / (targetM / 1000);
         if (
@@ -387,11 +393,33 @@ export function extractKmSplitsFromStreams(options: {
   const splits: ActivityKmSplit[] = [];
   let targetKm = 1;
   let startIdx = 0;
+  let segMovingSec = 0;
 
   for (let i = 1; i < count; i++) {
     const distAtI = distStream[i];
-    const distAtStart = distStream[startIdx];
+    const distAtPrev = distStream[i - 1];
     const timeAtI = timeStream[i];
+    const timeAtPrev = timeStream[i - 1];
+
+    if (
+      typeof distAtI === "number" &&
+      typeof distAtPrev === "number" &&
+      typeof timeAtI === "number" &&
+      typeof timeAtPrev === "number"
+    ) {
+      const stepDt = timeAtI - timeAtPrev;
+      const stepDd = Math.max(0, distAtI - distAtPrev);
+      // Exclude watch pause gaps (> 15s gap or stationary segments with < 0.25 m advance)
+      if (
+        stepDt > 0 &&
+        stepDt <= 15 &&
+        (stepDd > 0.25 || stepDd / stepDt >= 0.3)
+      ) {
+        segMovingSec += stepDt;
+      }
+    }
+
+    const distAtStart = distStream[startIdx];
     const timeAtStart = timeStream[startIdx];
 
     if (
@@ -406,7 +434,8 @@ export function extractKmSplitsFromStreams(options: {
     const isLast = i === count - 1;
     if (distAtI >= targetKm * 1000 || isLast) {
       const distM = distAtI - distAtStart;
-      const dtS = timeAtI - timeAtStart;
+      const elapsedDtS = timeAtI - timeAtStart;
+      const dtS = segMovingSec > 0 ? segMovingSec : elapsedDtS;
       if (distM >= 80 && dtS > 0) {
         const hrs: number[] = [];
         const cads: number[] = [];
@@ -455,6 +484,7 @@ export function extractKmSplitsFromStreams(options: {
       }
       startIdx = i;
       targetKm += 1;
+      segMovingSec = 0;
     }
   }
 

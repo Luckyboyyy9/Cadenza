@@ -8,6 +8,7 @@ import { isRunningSessionType } from "@/lib/training/dashboard";
 import {
   addDaysIso,
   diffDaysIso,
+  formatTimestampDateInTimezone,
   getDayOfWeekIso,
   getMondayOfWeekIso,
 } from "@/lib/training/date";
@@ -219,8 +220,16 @@ export function computeWeeklyVolumeSeries(options: {
   logs: DbSessionLogSummary[];
   activities?: ProgressActivityInput[];
   todayIso: string;
+  timezone?: string;
 }): { series: WeeklyVolumePoint[]; summary: string } {
-  const { weeks, sessions, logs, activities = [], todayIso } = options;
+  const {
+    weeks,
+    sessions,
+    logs,
+    activities = [],
+    todayIso,
+    timezone = "Asia/Jakarta",
+  } = options;
   if (weeks.length === 0) {
     if (activities.length === 0) {
       return {
@@ -235,7 +244,7 @@ export function computeWeeklyVolumeSeries(options: {
     const oldestMonday = addDaysIso(currentMonday, -7 * 7);
     const bucketKm = new Array<number>(8).fill(0);
     for (const act of activities) {
-      const actIso = act.startedAt.slice(0, 10);
+      const actIso = formatTimestampDateInTimezone(act.startedAt, timezone);
       if (actIso > todayIso) continue;
       const daysSinceOldestMonday = diffDaysIso(oldestMonday, actIso);
       if (daysSinceOldestMonday < 0) continue;
@@ -310,7 +319,7 @@ export function computeWeeklyVolumeSeries(options: {
       ) {
         continue;
       }
-      const actIso = act.startedAt.slice(0, 10);
+      const actIso = formatTimestampDateInTimezone(act.startedAt, timezone);
       if (actIso >= weekMonday && actIso <= weekSunday) {
         actualM += act.distanceM;
       }
@@ -345,7 +354,7 @@ export function computeWeeklyVolumeSeries(options: {
       const weekSunday = addDaysIso(weekMonday, 6);
       let weekM = 0;
       for (const act of activities) {
-        const actIso = act.startedAt.slice(0, 10);
+        const actIso = formatTimestampDateInTimezone(act.startedAt, timezone);
         if (actIso >= weekMonday && actIso <= weekSunday) {
           weekM += act.distanceM;
         }
@@ -409,13 +418,21 @@ export function computeEasyPaceHrTrend(options: {
   activities: ProgressActivityInput[];
   hrMax?: number | null;
   easyHrMaxBpm?: number | null;
+  timezone?: string;
 }): {
   points: EasyEfficiencyPoint[];
   summary: string;
   verdict: EasyTrendVerdict;
   verdictLabel: string;
 } {
-  const { sessions, logs, activities, hrMax, easyHrMaxBpm } = options;
+  const {
+    sessions,
+    logs,
+    activities,
+    hrMax,
+    easyHrMaxBpm,
+    timezone = "Asia/Jakarta",
+  } = options;
 
   const activityBySession = new Map<string, ProgressActivityInput>();
   for (const act of activities) {
@@ -493,7 +510,7 @@ export function computeEasyPaceHrTrend(options: {
       });
       const metersPerMin = act.distanceM / (act.movingTimeS / 60);
       points.push({
-        date: act.startedAt.slice(0, 10),
+        date: formatTimestampDateInTimezone(act.startedAt, timezone),
         title: "Aktivitas Lari",
         provider: act.provider,
         distanceKm: Math.round((act.distanceM / 1000) * 10) / 10,
@@ -590,8 +607,15 @@ export function computeBanisterFitnessSeries(options: {
   logs: DbSessionLogSummary[];
   sessions: DbSessionRow[];
   todayIso: string;
+  timezone?: string;
 }): BanisterFitnessSnapshot {
-  const { activities, logs, sessions, todayIso } = options;
+  const {
+    activities,
+    logs,
+    sessions,
+    todayIso,
+    timezone = "Asia/Jakarta",
+  } = options;
   const loadByDate = new Map<string, number>();
 
   const addLoad = (dateIso: string, load: number) => {
@@ -601,7 +625,7 @@ export function computeBanisterFitnessSeries(options: {
 
   const matchedSessionIds = new Set<string>();
   for (const act of activities) {
-    const dateIso = act.startedAt.slice(0, 10);
+    const dateIso = formatTimestampDateInTimezone(act.startedAt, timezone);
     const load =
       act.trimp !== null && act.trimp > 0
         ? Math.round(act.trimp)
@@ -689,12 +713,19 @@ export function computeConsistencyMatrix(options: {
   sessions: DbSessionRow[];
   activities?: ProgressActivityInput[];
   todayIso: string;
+  timezone?: string;
 }): {
   points: ConsistencyWeekPoint[];
   overallPct: number;
   summary: string;
 } {
-  const { weeks, sessions, activities = [], todayIso } = options;
+  const {
+    weeks,
+    sessions,
+    activities = [],
+    todayIso,
+    timezone = "Asia/Jakarta",
+  } = options;
   const ordered = [...weeks]
     .sort((a, b) => a.weekIndex - b.weekIndex)
     .slice(0, 12);
@@ -712,7 +743,7 @@ export function computeConsistencyMatrix(options: {
     const runCounts = new Array<number>(8).fill(0);
     const runKm = new Array<number>(8).fill(0);
     for (const act of activities) {
-      const actIso = act.startedAt.slice(0, 10);
+      const actIso = formatTimestampDateInTimezone(act.startedAt, timezone);
       const ageDays = diffDaysIso(actIso, todayIso);
       if (ageDays < 0 || ageDays >= 56) continue;
       const bucketFromEnd = Math.floor(ageDays / 7);
@@ -806,10 +837,12 @@ export function computeConsistencyMatrix(options: {
 export function computeHrZoneDistribution(options: {
   activities: ProgressActivityInput[];
   todayIso: string;
+  timezone?: string;
   hrZones?: CustomHeartRateZones;
   hrMax?: number | null;
   hrRest?: number | null;
 }): { items: HrZoneDistributionItem[]; summary: string } {
+  const timezone = options.timezone ?? "Asia/Jakarta";
   const resolved =
     options.hrZones ??
     computeHeartRateZones({
@@ -865,7 +898,7 @@ export function computeHrZoneDistribution(options: {
   let countedRuns = 0;
 
   for (const act of options.activities) {
-    const actDate = act.startedAt.slice(0, 10);
+    const actDate = formatTimestampDateInTimezone(act.startedAt, timezone);
     const ageDays = diffDaysIso(actDate, options.todayIso);
     if (ageDays < 0 || ageDays > 180) continue;
 
@@ -918,7 +951,9 @@ export function computeEstimatedVo2max(options: {
   recentRace?: { distanceM: number; timeS: number };
   activities: ProgressActivityInput[];
   todayIso: string;
+  timezone?: string;
 }): EstimatedVo2maxSummary {
+  const timezone = options.timezone ?? "Asia/Jakarta";
   let rawScore: number | null =
     options.vdot && options.vdot >= 20 && options.vdot <= 85
       ? options.vdot
@@ -936,7 +971,10 @@ export function computeEstimatedVo2max(options: {
   if (rawScore === null) {
     const candidates = options.activities
       .filter((a) => {
-        const ageDays = diffDaysIso(a.startedAt.slice(0, 10), options.todayIso);
+        const ageDays = diffDaysIso(
+          formatTimestampDateInTimezone(a.startedAt, timezone),
+          options.todayIso,
+        );
         return (
           ageDays >= 0 &&
           ageDays <= 180 &&
@@ -1430,6 +1468,7 @@ export function computeProgressOverallVerdict(options: {
   easyTrendVerdictLabel: string;
   banister: BanisterFitnessSnapshot;
   todayIso: string;
+  timezone?: string;
 }): ProgressOverallVerdict {
   const {
     activities,
@@ -1438,6 +1477,7 @@ export function computeProgressOverallVerdict(options: {
     easyTrendVerdictLabel,
     banister,
     todayIso,
+    timezone = "Asia/Jakarta",
   } = options;
 
   const recent28Start = addDaysIso(todayIso, -27);
@@ -1447,7 +1487,7 @@ export function computeProgressOverallVerdict(options: {
   let recentM = 0;
   let prevM = 0;
   for (const act of activities) {
-    const iso = act.startedAt.slice(0, 10);
+    const iso = formatTimestampDateInTimezone(act.startedAt, timezone);
     if (iso >= recent28Start && iso <= todayIso) {
       recentM += act.distanceM;
     } else if (iso >= prev28Start && iso <= prev28End) {
@@ -1605,6 +1645,7 @@ export function buildProgressBundle(options: {
   logs: DbSessionLogSummary[];
   activities: ProgressActivityInput[];
   todayIso: string;
+  timezone?: string;
   nowHour?: number;
   vdot: number | null;
   recentRace?: { distanceM: number; timeS: number };
@@ -1614,6 +1655,7 @@ export function buildProgressBundle(options: {
   hrMax?: number | null;
   hrRest?: number | null;
 }): ProgressBundle {
+  const timezone = options.timezone ?? "Asia/Jakarta";
   const { series: weeklyVolume, summary: volumeSummary } =
     computeWeeklyVolumeSeries({
       weeks: options.weeks,
@@ -1621,6 +1663,7 @@ export function buildProgressBundle(options: {
       logs: options.logs,
       activities: options.activities,
       todayIso: options.todayIso,
+      timezone,
     });
 
   const {
@@ -1634,6 +1677,7 @@ export function buildProgressBundle(options: {
     activities: options.activities,
     hrMax: options.hrMax,
     easyHrMaxBpm: options.hrZones?.easy.maxBpm ?? null,
+    timezone,
   });
 
   const banister = computeBanisterFitnessSeries({
@@ -1641,6 +1685,7 @@ export function buildProgressBundle(options: {
     logs: options.logs,
     sessions: options.sessions,
     todayIso: options.todayIso,
+    timezone,
   });
 
   const {
@@ -1652,6 +1697,7 @@ export function buildProgressBundle(options: {
     sessions: options.sessions,
     activities: options.activities,
     todayIso: options.todayIso,
+    timezone,
   });
 
   // Derive benchmark 5K reference for Riegel/Vickers predictions
@@ -1717,6 +1763,7 @@ export function buildProgressBundle(options: {
     computeHrZoneDistribution({
       activities: options.activities,
       todayIso: options.todayIso,
+      timezone,
       hrZones: options.hrZones,
       hrMax: options.hrMax,
       hrRest: options.hrRest,
@@ -1734,6 +1781,7 @@ export function buildProgressBundle(options: {
         recentRace: options.recentRace,
         activities: options.activities,
         todayIso: options.todayIso,
+        timezone,
       });
 
   const weeklyDigest = buildWeeklyCoachDigest({
@@ -1759,6 +1807,7 @@ export function buildProgressBundle(options: {
     easyTrendVerdictLabel,
     banister,
     todayIso: options.todayIso,
+    timezone,
   });
 
   return {

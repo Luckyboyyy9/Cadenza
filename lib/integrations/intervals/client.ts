@@ -571,13 +571,13 @@ export async function fetchIntervalsActivityTelemetry(options: {
 
             const dt = t - prevTime;
             const dd = Math.max(0, d - prevDist);
-            if (dt > 0 && dt <= 300) {
+            if (dt > 0 && dt <= 15) {
               samples.push({
                 elapsedSec: t,
                 speedMps: dd / dt,
                 hr,
               });
-            } else if (dt > 300) {
+            } else if (dt > 15) {
               samples.push({ elapsedSec: t, speedMps: 0, hr });
             }
             prevTime = t;
